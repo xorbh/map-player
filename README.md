@@ -41,6 +41,7 @@ The address bar remembers the scenario and step (for example `index.html#mughal-
 | The Mughal Empire, 1526–1857 | From Babur at Panipat to the last emperor's exile, on historical borders |
 | How ideas travelled | Buddhism to Sri Lanka, China, Korea and Japan; Xuanzang; Borobudur and Angkor Wat; the Chola navy in 1025 |
 | The Silk Road, Indian numbers and the Gulf | Silk and pepper between China, India and Rome; zero's journey to Europe; Indians in the Gulf today; dhows |
+| Coffee: how it came to India | Ethiopia, Yemen and Baba Budan's seven beans; India's coffee goes to Java and the Americas; where it grows, why the hills, Monsooned Malabar, filter coffee. Contributed by Sam |
 
 ## Making a new scenario
 
@@ -56,6 +57,7 @@ Atlas.addScenario({
   title: 'The Silk Road',
   group: 'History',               // heading in the menu
   description: 'One line for the menu.',
+  contributor: { name: 'Sam', photo: 'media/coffee/contributor-sam.jpg' },  // optional: shown on the menu card
   projection: 'equalEarth',         // equalEarth (true sizes) · mercator · naturalEarth · equirectangular
   center: 80,                       // longitude at the middle of the world map (0 = Greenwich)
   steps: [
@@ -137,6 +139,8 @@ Atlas.addScenario({
 ```
 
 A step's pictures belong to that step only. On a whole-world view the panel floats over the map instead of pushing it aside. A card can also be written straight into a step (`media: [{ image: '…', title: '…' }]`).
+
+**Short clips:** a card can play a short, silent, looping clip instead of a picture: give it `video: 'media/…/clip.mp4'` and an `image` with a still from the clip (shown while it loads, and printed). Keep clips to a few seconds and about 1 MB: MP4 (H.264) plays in every browser. To cut one with ffmpeg: `ffmpeg -ss 0 -t 12 -i in.webm -an -vf scale=854:-2 -c:v libx264 -pix_fmt yuv420p -crf 27 -movflags +faststart clip.mp4`. An animated GIF also works as an ordinary `image`.
 
 **Picture rights:** this repo is public, so only add pictures you may share: public domain or freely licensed (Wikimedia Commons is the best source; old paintings are usually public domain). Keep each picture's credit on its card and in a `CREDITS.md` next to the files. Pictures you can't share go in `media/private/`, which git ignores: they work on your computer but are never published. Resize pictures to about 1400 px on the long side (on a Mac: `sips -Z 1400 picture.jpg`) so the page stays quick.
 

@@ -196,6 +196,8 @@ body.idle, body.idle #map { cursor: none; }
 .scenario b { font-size: calc(var(--u) * 1.0); }
 .scenario span { font-size: calc(var(--u) * 0.78); color: var(--muted); line-height: 1.35; }
 .scenario i { font-size: calc(var(--u) * 0.7); color: var(--muted); }
+.scenario .by { display: flex; align-items: center; gap: 0.5em; margin-top: 0.3em; font-style: normal; font-size: calc(var(--u) * 0.78); font-weight: 600; }
+.scenario .by img { width: calc(var(--u) * 2.2); height: calc(var(--u) * 2.2); border-radius: 50%; object-fit: cover; border: 2px solid var(--accent); }
 #help table { border-collapse: collapse; font-size: calc(var(--u) * 0.9); }
 #help td { padding: 4px 18px 4px 0; vertical-align: top; }
 #help kbd {
@@ -239,6 +241,8 @@ body.panel-open #notes { right: auto; left: calc(var(--u) * 1.2); }
 }
 #p-img { max-width: 100%; max-height: 100%; object-fit: contain; cursor: zoom-in; transition: opacity 0.3s; display: block; }
 #p-img.loading { opacity: 0.15; }
+#p-video { max-width: 100%; max-height: 100%; object-fit: contain; cursor: zoom-in; display: block; border-radius: 4px; }
+#p-card.has-video #p-img, #p-video[hidden] { display: none; }
 #p-card.no-image .p-frame { display: none; }
 #p-card figcaption { flex: none; display: flex; flex-direction: column; gap: 0.25em; }
 #p-card-title { font-size: calc(var(--u) * 1.05); }
@@ -267,7 +271,8 @@ body.panel-open #notes { right: auto; left: calc(var(--u) * 1.2); }
   display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: zoom-out;
 }
 #lightbox[hidden] { display: none; }
-#lightbox-img { max-width: 96vw; max-height: 90vh; object-fit: contain; box-shadow: 0 10px 50px rgba(0, 0, 0, 0.6); }
+#lightbox-img, #lightbox-video { max-width: 96vw; max-height: 90vh; object-fit: contain; box-shadow: 0 10px 50px rgba(0, 0, 0, 0.6); }
+#lightbox-img[hidden], #lightbox-video[hidden] { display: none; }
 #lightbox-cap { color: #ddd; font-size: calc(var(--u) * 0.85); margin-top: 10px; text-align: center; max-width: 90vw; }
 
 /* Print just the picture card (the 🖨 button) */
@@ -283,6 +288,8 @@ body.panel-open #notes { right: auto; left: calc(var(--u) * 1.2); }
   body.print-card #p-title { font-size: 20pt; }
   body.print-card .p-frame { background: none; display: block; }
   body.print-card #p-img { max-height: 15cm; max-width: 100%; margin: 0.5cm auto; }
+  body.print-card #p-card.has-video #p-img { display: block; } /* a clip prints as its still picture */
+  body.print-card #p-video { display: none; }
   body.print-card #p-card-title { font-size: 16pt; }
   body.print-card #p-card-text { font-size: 13pt; }
   body.print-card #p-credit { font-size: 8pt; color: #444; }

@@ -1118,8 +1118,12 @@
     for (const [group, list] of groups) {
       menu.append('h3').text(group);
       for (const s of list) {
+        // A scenario can credit who made it:  contributor: { name: 'Sam', photo: 'media/…/sam.jpg' }
+        const by = s.contributor
+          ? `<em class="by">${s.contributor.photo ? `<img src="${s.contributor.photo}" alt="">` : ''}Contributed by ${s.contributor.name}</em>`
+          : '';
         menu.append('button').attr('class', 'scenario')
-          .html(`<b>${s.title}</b><span>${s.description || ''}</span><i>${s.steps.length} steps</i>`)
+          .html(`<b>${s.title}</b><span>${s.description || ''}</span><i>${s.steps.length} steps</i>${by}`)
           .on('click', () => { closePanels(); load(s.id, 0); });
       }
     }
@@ -1143,7 +1147,7 @@
       const card = scenario.media && scenario.media[c];
       if (!card) warn(`Unknown picture "${c}" in ${where}. Add it to the scenario's media list.`);
       return card ? { id: c, ...card } : null;
-    }).filter((c) => c && (c.image || c.caption || c.title));
+    }).filter((c) => c && (c.image || c.video || c.caption || c.title));
   }
 
   function panelWidth() {
@@ -1161,6 +1165,7 @@
     el('panel').style.width = `${panelWidth()}px`;
     document.documentElement.style.setProperty('--panel-w', `${panelWidth()}px`);
     const changed = setViewport(panel.docked ? { x: 0, w: W - panelWidth() } : { x: 0, w: W });
+    playVideo();
     if (changed && animated) flyTo(current.view);
     return changed;
   }
@@ -1193,7 +1198,24 @@
   function showCard() {
     const c = panel.cards[panel.index];
     const img = el('p-img');
-    el('p-card').classList.toggle('no-image', !(c && c.image));
+    const video = el('p-video');
+    el('p-card').classList.toggle('no-image', !(c && (c.image || c.video)));
+    el('p-card').classList.toggle('has-video', !!(c && c.video));
+    // A card with  video  plays a short silent loop; its  image  is the still that shows first and prints.
+    if (c && c.video) {
+      if (video.getAttribute('src') !== c.video) {
+        video.onerror = () => warn(`Video not found: ${c.video}`);
+        if (c.image) video.poster = c.image; else video.removeAttribute('poster');
+        video.src = c.video;
+      }
+      video.hidden = false;
+      playVideo();
+    } else {
+      video.pause();
+      video.hidden = true;
+      video.removeAttribute('src');
+      video.load();
+    }
     if (!c) { img.removeAttribute('src'); return; }
     if (c.image && img.getAttribute('src') !== c.image) {
       img.classList.add('loading');
@@ -1208,6 +1230,14 @@
       .filter(Boolean).join(' · ');
     el('p-count').textContent = panel.cards.length > 1 ? `${panel.index + 1} / ${panel.cards.length}` : '';
     el('p-prev').hidden = el('p-next').hidden = panel.cards.length < 2;
+  }
+
+  // Play the panel's clip only while the panel is on screen.
+  function playVideo() {
+    const video = el('p-video');
+    if (video.hidden || !video.getAttribute('src')) return;
+    if (panel.hidden || !panel.cards.length) video.pause();
+    else video.play().catch(() => {});
   }
 
   function stepCard(d) {
@@ -1235,17 +1265,25 @@
     const nextStep = scenario.steps[stepIndex + 1];
     if (!nextStep) return;
     for (const c of resolveCards(nextStep.media, `step ${stepIndex + 2}`)) if (c.image) new Image().src = c.image;
+    // (clips are not preloaded: they load when their card opens)
   }
 
   // Full-screen look at the picture, to explore its details.
   function openLightbox() {
     const c = panel.cards[panel.index];
-    if (!c || !c.image) return;
-    el('lightbox-img').src = c.image;
+    if (!c || !(c.image || c.video)) return;
+    const lv = el('lightbox-video'), li = el('lightbox-img');
+    lv.hidden = !c.video;
+    li.hidden = !!c.video;
+    if (c.video) { lv.src = c.video; lv.play().catch(() => {}); } else li.src = c.image;
     el('lightbox-cap').textContent = [c.title, c.credit].filter(Boolean).join(' · ');
     el('lightbox').hidden = false;
   }
-  const closeLightbox = () => { el('lightbox').hidden = true; };
+  const closeLightbox = () => {
+    el('lightbox').hidden = true;
+    el('lightbox-video').pause();
+    el('lightbox-video').removeAttribute('src');
+  };
 
   function printCard() {
     if (!panel.cards[panel.index]) return;
@@ -1260,6 +1298,7 @@
   el('p-close').onclick = closePanel;
   el('p-print').onclick = printCard;
   el('p-img').onclick = openLightbox;
+  el('p-video').onclick = openLightbox;
   el('lightbox').onclick = closeLightbox;
 
   // ---------------------------------------------------------------------------

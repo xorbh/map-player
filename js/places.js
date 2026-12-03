@@ -185,3 +185,29 @@ Atlas.addPlaces({
   'Kiritimati': [-157.40, 1.87], // Kiribati: the first place to reach a new day
   'Honolulu': [-157.86, 21.31],
 });
+
+// Places for the coffee map.
+Atlas.addPlaces({
+  'Bonga': [36.24, 7.27], // Kaffa, Ethiopia: wild coffee forests
+  'Mocha': [43.25, 13.32], // al-Makha, Yemen: the old coffee port
+  'Mecca': [39.83, 21.42],
+  'Amsterdam': [4.90, 52.37],
+  'Martinique': [-61.02, 14.64],
+  'Belém': [-48.50, -1.46],
+  'Baba Budangiri': [75.72, 13.42],
+  'Chikkamagaluru': [75.77, 13.32],
+  'Hassan': [76.10, 13.01],
+  'Madikeri': [75.74, 12.42], // Kodagu (Coorg)
+  'Kalpetta': [76.08, 11.61], // Wayanad
+  'Ooty': [76.70, 11.41], // the Nilgiris
+  'Yercaud': [78.21, 11.78], // the Shevaroy hills
+  'Araku Valley': [82.87, 18.33],
+  'Koraput': [82.71, 18.81],
+  'Mangaluru': [74.86, 12.91],
+  'Thalassery': [75.49, 11.75],
+  'Kannur': [75.37, 11.87],
+  'Kumbakonam': [79.39, 10.96],
+  'Cape of Good Hope': [18.47, -34.36],
+  'Hamburg': [9.99, 53.55],
+  'Antwerp': [4.40, 51.22],
+});
