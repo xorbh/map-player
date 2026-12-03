@@ -43,6 +43,7 @@ The address bar remembers the scenario and step (for example `index.html#mughal-
 | How ideas travelled | Buddhism to Sri Lanka, China, Korea and Japan; Xuanzang; Borobudur and Angkor Wat; the Chola navy in 1025 |
 | The Silk Road, Indian numbers and the Gulf | Silk and pepper between China, India and Rome; zero's journey to Europe; Indians in the Gulf today; dhows |
 | Coffee: how it came to India | Ethiopia, Yemen and Baba Budan's seven beans; India's coffee goes to Java and the Americas; where it grows, why the hills, Monsooned Malabar, filter coffee. Contributed by Sam |
+| Beer: grain, yeast and a long voyage | Barley in the Fertile Crescent, Sumer and Egypt, monks and hops, lager and Pilsen, Pasteur's yeast; India's rice and millet beers, India Pale Ale, the hill breweries, barley farms and how beer is made. Contributed by Challa |
 
 ## Making a new scenario
 

@@ -211,3 +211,29 @@ Atlas.addPlaces({
   'Hamburg': [9.99, 53.55],
   'Antwerp': [4.40, 51.22],
 });
+
+// Places for the beer map.
+Atlas.addPlaces({
+  'Uruk': [45.64, 31.32], // Sumer, in today's Iraq
+  'Ur': [46.10, 30.96],
+  'Giza': [31.13, 29.98],
+  'Freising': [11.73, 48.40], // Weihenstephan
+  'Munich': [11.58, 48.14],
+  'Ingolstadt': [11.43, 48.77],
+  'Plzeň': [13.38, 49.75], // Pilsen
+  'Prague': [14.42, 50.08],
+  'Vienna': [16.37, 48.21],
+  'Berlin': [13.40, 52.52],
+  'Copenhagen': [12.57, 55.68],
+  'Kasauli': [76.96, 30.90],
+  'Solan': [77.10, 30.91],
+  'Shimla': [77.17, 31.10],
+  'Mussoorie': [78.07, 30.46],
+  'Murree': [73.39, 33.91],
+  'Majuli': [94.21, 26.95], // Mising villages, Assam
+  'Kohima': [94.11, 25.67],
+  'Ranchi': [85.31, 23.34],
+  'Gangtok': [88.61, 27.33],
+  'Darjeeling': [88.26, 27.04],
+  'Kaza': [78.07, 32.23], // Spiti
+});
