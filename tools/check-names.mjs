@@ -1,10 +1,11 @@
 // Checks every name a map uses, without opening a browser: places (markers, arrows, labels),
-// countries, states, continents, rivers, true-size ghosts, and historical borders (the year, and
+// countries, states, continents, rivers, deserts, true-size ghosts, and historical borders (the year, and
 // the regions coloured in it). The player shows the same problems as red messages; this lists them
 // all at once.
 //
 //   node tools/check-names.mjs scenarios/my-map.js [more files]
 //   node tools/check-names.mjs --history 1700     the region names in that year's borders
+//   node tools/check-names.mjs --deserts          the names of the deserts
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
@@ -24,6 +25,7 @@ const countries = new Set(props('base', 'countries').map((p) => p.name));
 const states = new Set(props('base', 'states').map((p) => p.name));
 const continents = new Set(props('base', 'countries').map((p) => p.continent));
 const rivers = new Set(props('rivers', 'rivers').map((p) => p.name));
+const deserts = new Set(props('deserts', 'deserts').map((p) => p.name));
 const historyYears = new Map(); // 'y1700' → Set of names and rulers
 for (const pack of Object.values(A.data)) {
   for (const [obj, o] of Object.entries(pack.objects)) {
@@ -33,6 +35,10 @@ for (const pack of Object.values(A.data)) {
 }
 
 const args = process.argv.slice(2);
+if (args[0] === '--deserts') {
+  console.log([...deserts].sort().join('\n'));
+  process.exit(0);
+}
 if (args[0] === '--history') {
   const key = `y${args[1]}`;
   if (!historyYears.has(key)) { console.log(`No borders for ${args[1]}. Years: ${[...historyYears.keys()].map((k) => k.slice(1)).join(', ')}`); process.exit(1); }
@@ -55,6 +61,7 @@ for (const sc of A.scenarios) {
     for (const n of Object.keys(s.states || {})) if (!states.has(n)) p(where, `unknown state "${n}"`);
     for (const n of Object.keys(s.continents || {})) if (!continents.has(n)) p(where, `unknown continent "${n}"`);
     if (Array.isArray(s.rivers)) for (const n of s.rivers) if (!rivers.has(n)) p(where, `unknown river "${n}"`);
+    if (s.deserts && s.deserts !== true) for (const n of Object.keys(s.deserts)) if (!deserts.has(n)) p(where, `unknown desert "${n}" (node tools/check-names.mjs --deserts lists them)`);
     if (s.view && typeof s.view === 'object') {
       for (const n of [].concat(s.view.countries || [])) if (!countries.has(n) && !states.has(n)) p(where, `unknown country "${n}" in view`);
       if (s.view.center) checkPlace(where, s.view.center);

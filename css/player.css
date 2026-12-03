@@ -51,6 +51,13 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ocean)
 body.style-night .night path { fill: #000; fill-opacity: 0.22; }
 body.style-trace .night path { fill: #000; fill-opacity: 0.07; }
 
+/* Deserts (deserts: {...}): a soft sandy wash with a dotted edge, since deserts have no sharp edges. */
+.deserts path { fill: none; stroke: none; pointer-events: none; transition: fill 0.6s; }
+.deserts path.hl { fill-opacity: 0.5; stroke: #b07a2a; stroke-opacity: 0.7; stroke-width: 1.4px; stroke-dasharray: 2 4; }
+body.has-tint .deserts path.hl { fill-opacity: 0.6; }
+body.style-night .deserts path.hl { fill-opacity: 0.35; stroke: #e2b56a; }
+body.style-trace .deserts path.hl { fill: none !important; stroke: #000; stroke-opacity: 1; }
+
 .history path { stroke: var(--border); stroke-width: 0.8px; fill: transparent; transition: fill 0.6s; }
 .history path.hl { fill-opacity: 0.78; stroke: rgba(0, 0, 0, 0.55); stroke-width: 1.2px; }
 .history path.other-faint { fill: var(--other); }
@@ -93,7 +100,8 @@ body.style-trace .ghosts path { fill-opacity: 0; stroke-width: 2.5px; }
 
 body.morphing .auto-labels, body.morphing .line-labels { display: none; }
 body.morphing .land, body.morphing .countries, body.morphing .states, body.morphing .coast,
-body.morphing .country-borders, body.morphing .state-borders, body.morphing .rivers, body.morphing .history { display: none; }
+body.morphing .country-borders, body.morphing .state-borders, body.morphing .rivers, body.morphing .history,
+body.morphing .deserts { display: none; }
 .morph path { fill: var(--land); stroke: var(--coast); stroke-width: 0.8px; }
 body.no-labels .auto-labels, body.no-labels .marker-label, body.no-labels .free-label,
 body.no-labels .arrow-label { display: none; }

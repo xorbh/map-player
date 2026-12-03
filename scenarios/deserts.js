@@ -1,6 +1,7 @@
 // Deserts of the world: what makes a desert, the two dry belts by the Tropics, and the hot, coastal,
 // rain-shadow and cold deserts, ending with how people live in them and how deserts grow or shrink.
-// There is no desert outline layer: deserts are named with  labels  (style: 'region').
+// The deserts are filled from data/deserts.js (Natural Earth outlines, approximate) and named with
+// labels  (style: 'region'). Natural Earth has no outline for the Rann of Kutch, Ladakh or Antarctica.
 Atlas.addPlaces({
   // Sahara and Arabia
   'Timbuktu': [-3.00, 16.77],
@@ -46,6 +47,14 @@ Atlas.addScenario({
   projection: 'equalEarth',
   center: 30,
   showStates: false,
+  // The big deserts, shaded on every step (node tools/check-names.mjs --deserts lists the names).
+  // The smaller sand seas inside the Sahara are left out so the shading stays even.
+  deserts: Object.fromEntries([
+    'Sahara', "Rub' al Khali", 'An Nafud', 'Syrian Desert', 'Dasht-e Lut', 'Dasht-e Kavir', 'Karakum', 'Kyzylkum',
+    'Thar Desert', 'Taklamakan', 'Gobi', 'Namib', 'Kalahari', 'Great Victoria Desert', 'Great Sandy Desert',
+    'Gibson Desert', 'Tanami Desert', 'Simpson Desert', 'Strzelecki Desert', 'Atacama', 'Sonoran Desert',
+    'Chihuahuan Desert',
+  ].map((n) => [n, 'sand'])),
   media: {
     'sahara-dunes': {
       image: 'media/deserts/sahara-dunes.jpg',
@@ -196,7 +205,7 @@ Atlas.addScenario({
         'reaches it last and weakest. South of it is the <b>Rann of Kutch</b>: a shallow sea in the monsoon, and a ' +
         'flat <b>white salt desert</b> in winter.',
       view: { bbox: [66, 21.5, 78.5, 31] },
-      relief: true,
+      relief: 'shade',
       showStates: true,
       ghosts: [],
       media: ['white-rann'],
@@ -219,7 +228,8 @@ Atlas.addScenario({
         'roughly 100–250 mm a year, and in some years far less. About 85% of the Thar is in India, the rest in Pakistan. ' +
         'It is one of the most crowded deserts in the world: farms, herds and towns. The Rann is a salt marsh, not sand: ' +
         'the sea and rivers flood it in the monsoon, and when the water dries the salt is left behind. The Little Rann is ' +
-        'home to the Indian wild ass (khur). Remember: green on this relief map means low land, not grass.',
+        'home to the Indian wild ass (khur). The sandy shading is only roughly where the desert is: it fades into ' +
+        'farmland at its edges. The shadows show the Aravalli hills along its eastern side.',
     },
     {
       id: 'living-in-the-thar',
@@ -458,6 +468,8 @@ Atlas.addScenario({
         'turn to dust. This is <b>desertification</b>. The countries in green are planting a <b>Great Green Wall</b> ' +
         'of trees and fields along the Sahara\'s southern edge.',
       view: { bbox: [-20, 0, 52, 34] },
+      // Natural Earth's Sahara takes in the Sahel, where the Wall is planted: no shading here.
+      deserts: null,
       countries: {
         Senegal: 'green', Mauritania: 'green', Mali: 'green', 'Burkina Faso': 'green', Niger: 'green', Nigeria: 'green',
         Chad: 'green', Sudan: 'green', Eritrea: 'green', Ethiopia: 'green', Djibouti: 'green',

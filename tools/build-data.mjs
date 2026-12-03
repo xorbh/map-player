@@ -8,6 +8,7 @@
 // double-clicking index.html: no web server and no internet needed.
 //
 // To add a historical year or region, edit HISTORY below and re-run.
+// To rebuild only some packs, name them:  npm run build-data -- deserts
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -140,6 +141,40 @@ async function buildRivers() {
   writePack('rivers', out, { source: 'Natural Earth 1:10m rivers and lake centerlines' });
 }
 
+// Deserts (Natural Earth geography regions, public domain), filled with  deserts: {...}  in a step.
+// Natural Earth writes the big ones in capitals and some in other languages; these are the names
+// the maps use. Regions that are not really deserts (Punjab, the Caatinga scrub) are left out.
+const DESERT_NAMES = {
+  SAHARA: 'Sahara', 'THAR DESERT': 'Thar Desert', 'RUB’ AL KHALI': "Rub' al Khali", 'NAMIB DESERT': 'Namib',
+  'KALAHARI DESERT': 'Kalahari', 'DESIERTO DE ATACAMA': 'Atacama', 'GOBI DESERT': 'Gobi',
+  'TAKLIMAKAN DESERT': 'Taklamakan', 'GREAT VICTORIA DESERT': 'Great Victoria Desert',
+  'GREAT SANDY DESERT': 'Great Sandy Desert', 'LIBYAN DESERT': 'Libyan Desert', 'NUBIAN DESERT': 'Nubian Desert',
+  'WESTERN DESERT': 'Western Desert', 'SYRIAN DESERT': 'Syrian Desert', 'GARAGUM DESERT': 'Karakum',
+  'QIZILQUM DESERT': 'Kyzylkum', 'BETPAQDALA DESERT': 'Betpak-Dala', 'LUT DESERT': 'Dasht-e Lut',
+  'Kavir Desert': 'Dasht-e Kavir', 'An Nafud Desert': 'An Nafud', 'SONORAN DESERT': 'Sonoran Desert',
+  'CHIHUAHUAN DESERT': 'Chihuahuan Desert', 'Mu Us Desert': 'Mu Us Desert', '‘Erg Chech': 'Erg Chech',
+  '‘Erg Iguidi': 'Erg Iguidi', 'Sarïr Kalanshiyu ar Ramli al Kabi': 'Calanshio Sand Sea',
+  'Idhän Murzuq': 'Murzuq Sand Sea', 'Jabal as Sawdä’': 'Jabal as Sawda',
+};
+const NOT_DESERTS = ['PUNJAB', 'CAATINGAS', 'Big Bend'];
+
+async function buildDeserts() {
+  console.log('\n[deserts] the world’s deserts');
+  const regions = await download(`${NE}/ne_10m_geography_regions_polys.geojson`, 'ne_10m_geography_regions_polys.geojson');
+  const out = path.join(TMP, 'deserts.json');
+  await ms(`
+    -i ${regions}
+    -filter 'FEATURECLA === "Desert" && ${JSON.stringify(NOT_DESERTS)}.indexOf(NAME) < 0'
+    -each 'name = (${JSON.stringify(DESERT_NAMES).replace(/'/g, '\\u0027')})[NAME] || NAME'
+    -filter-fields name
+    -dissolve fields=name
+    -simplify interval=4000 keep-shapes
+    -rename-layers deserts
+    -o ${out} format=topojson quantization=100000
+  `);
+  writePack('deserts', out, { source: 'Natural Earth 1:10m geography regions (deserts). Edges are approximate: deserts have no sharp edges.' });
+}
+
 async function buildHistory() {
   for (const h of HISTORY) {
     console.log(`\n[${h.pack}] historical borders ${h.years.join(', ')}`);
@@ -168,7 +203,8 @@ async function buildHistory() {
 fs.mkdirSync(RAW, { recursive: true });
 fs.mkdirSync(TMP, { recursive: true });
 fs.mkdirSync(OUT, { recursive: true });
-await buildBase();
-await buildRivers();
-await buildHistory();
+const BUILDS = { base: buildBase, rivers: buildRivers, deserts: buildDeserts, history: buildHistory };
+const only = process.argv.slice(2);
+for (const name of only) if (!BUILDS[name]) throw new Error(`Unknown pack "${name}". Packs: ${Object.keys(BUILDS).join(', ')}`);
+for (const [name, build] of Object.entries(BUILDS)) if (!only.length || only.includes(name)) await build();
 console.log('\nDone.');
