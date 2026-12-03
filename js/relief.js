@@ -160,12 +160,14 @@
 
           // Slopes facing away from the light get a black veil, slopes facing it a white one.
           const sv = H[q] * w00 + H[q + 1] * w10 + H[q + sw] * w01 + H[q + sw + 1] * w11;
-          if (sv < flat) {
-            const dark = Math.min(1, ((flat - sv) / flat) * 1.5);
+          // Differences of a few levels are JPEG noise on flat land: ignore them, or the plains look blotchy.
+          const NOISE = 6;
+          if (sv < flat - NOISE) {
+            const dark = Math.min(1, ((flat - NOISE - sv) / flat) * 1.5);
             S[o + 3] = 255 * 0.72 * Math.sqrt(dark) * fade;
-          } else {
+          } else if (sv > flat + NOISE) {
             S[o] = S[o + 1] = S[o + 2] = 255;
-            S[o + 3] = 255 * 0.4 * Math.min(1, (sv - flat) / (255 - flat)) * fade;
+            S[o + 3] = 255 * 0.4 * Math.min(1, (sv - flat - NOISE) / (255 - flat)) * fade;
           }
         }
       }
