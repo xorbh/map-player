@@ -27,4 +27,96 @@ Atlas.addLinks([
     a: 'silk-road/number-for-nothing', b: 'ideas-travel/xuanzang-walks-to-nalanda',
     note: 'Brahmagupta wrote his rules for zero in 628. The next year Xuanzang set out on his walk to India.',
   },
+  {
+    a: 'indus-valley/ships-to-meluhha', b: 'beer/sumer',
+    note: 'The Sumerians who drank beer through straws also bought red carnelian beads from the Indus cities.',
+  },
+  {
+    a: 'indus-valley/great-bath', b: 'beer/egypt',
+    note: 'Around the time Mohenjo-daro was being built, Egyptians were building the pyramids of Giza.',
+  },
+  {
+    a: 'indus-valley/before-the-cities', b: 'beer/where-barley-began',
+    note: 'Barley was first farmed in the Fertile Crescent; not long after, farmers at Mehrgarh were growing it too.',
+  },
+  {
+    a: 'indus-valley/cities-on-the-indus', b: 'rivers-beyond-borders/indus-gave-india-its-name',
+    note: 'The river the first cities grew along, and that later gave India its name.',
+  },
+  {
+    a: 'ashoka/dhamma', b: 'ideas-travel/ashoka-sends-out-teachers',
+    note: 'Follow Ashoka\'s messengers south: his son Mahinda takes the Buddha\'s teaching to Sri Lanka.',
+  },
+  {
+    a: 'ashoka/empire-breaks-up', b: 'silk-road/silk-from-china',
+    note: 'Soon after the Mauryan empire broke up, China\'s Han emperors began opening the routes that became the Silk Road.',
+  },
+  {
+    a: 'vijayanagara/city-of-victory', b: 'mughal-empire/before-the-mughals',
+    note: 'The same year on two maps: the big empire in the south is Vijayanagara at its height.',
+  },
+  {
+    a: 'vijayanagara/krishnadevaraya', b: 'mughal-empire/first-battle-of-panipat',
+    note: 'Babur won at Panipat while Krishnadevaraya ruled the south. Babur wrote that the king of Vijayanagara had the biggest lands and army of the rulers he had not conquered.',
+  },
+  {
+    a: 'vijayanagara/talikota', b: 'mughal-empire/akbar',
+    note: 'In 1565, the year of Talikota, the young Akbar began building the great fort at Agra.',
+  },
+  {
+    a: 'europeans-in-india/calicut', b: 'mughal-empire/before-the-mughals',
+    note: 'When Vasco da Gama landed, the Delhi Sultanate and Vijayanagara ruled much of India, and Babur was a teenage king in Central Asia.',
+  },
+  {
+    a: 'europeans-in-india/the-english', b: 'mughal-empire/shah-jahan',
+    note: 'While the English were building Fort St George in Madras, Shah Jahan was building the Taj Mahal.',
+  },
+  {
+    a: 'europeans-in-india/the-dutch', b: 'coffee/from-india-to-the-world',
+    note: 'The same Dutch company later carried coffee plants from India to Java.',
+  },
+  {
+    a: 'europeans-in-india/plassey', b: 'mughal-empire/company-takes-over',
+    note: 'The same story seen from the Mughal side: the empire shrinks as the Company grows.',
+  },
+  {
+    a: 'marathas/crowned-at-raigad', b: 'coffee/seven-beans',
+    note: 'Around the time Shivaji was crowned, the story says, seven coffee beans were planted in the hills of Karnataka.',
+  },
+  {
+    a: 'marathas/war-with-aurangzeb', b: 'mughal-empire/aurangzeb',
+    note: 'The same long war in the Deccan, seen from the Mughal side.',
+  },
+  {
+    a: 'marathas/peshwas-ride-north', b: 'mughal-empire/nadir-shah-raids-delhi',
+    note: 'Two years after Bajirao’s horsemen reached Delhi, Nadir Shah of Persia looted it.',
+  },
+  {
+    a: 'marathas/confederacy', b: 'mughal-empire/company-takes-over',
+    note: 'The same years: the Marathas are the biggest power, and the emperor rules little more than Delhi.',
+  },
+  {
+    a: 'freedom-struggle/great-uprising', b: 'mughal-empire/last-emperor',
+    note: 'The rebels of 1857 made the old Mughal emperor their leader; when they lost, he was sent away to Rangoon.',
+  },
+  {
+    a: 'freedom-struggle/champaran', b: 'railways/gandhi-third-class',
+    note: 'Gandhi reached Champaran by train, travelling third class like most Indians.',
+  },
+  {
+    a: 'freedom-struggle/partition', b: 'railways/partition',
+    note: 'Many of the millions who crossed the new border went by crowded trains.',
+  },
+  {
+    a: 'freedom-struggle/partition', b: 'rivers-beyond-borders/punjab',
+    note: 'The 1947 border cut Punjab, the land of five rivers, in two.',
+  },
+  {
+    a: 'freedom-struggle/freedom-at-midnight', b: 'making-of-states/india-in-1947',
+    note: 'Free India began as a patchwork of provinces and more than 560 princely states.',
+  },
+  {
+    a: 'making-of-states/bombay-splits', b: 'rivers-beyond-borders/sharing-the-water',
+    note: 'In 1960 Bombay State split in two in May, and India and Pakistan signed the Indus Waters Treaty in September.',
+  },
 ]);

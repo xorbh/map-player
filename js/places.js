@@ -237,3 +237,20 @@ Atlas.addPlaces({
   'Darjeeling': [88.26, 27.04],
   'Kaza': [78.07, 32.23], // Spiti
 });
+
+// Places shared by the India history maps (Marathas, freedom struggle, railways, states and others).
+Atlas.addPlaces({
+  'Raichur': [77.36, 16.20],
+  'Hormuz': [56.46, 27.06], // island at the mouth of the Gulf
+  'Gingee': [79.42, 12.25], // Jinji fort, Tamil Nadu
+  'Pune': [73.86, 18.52],
+  'Gwalior': [78.18, 26.22],
+  'Vadodara': [73.18, 22.31], // Baroda
+  'Nagpur': [79.09, 21.15],
+  'Surat': [72.83, 21.17],
+  'Kanpur': [80.33, 26.45],
+  'Prayagraj': [81.85, 25.44], // Allahabad
+  'Motihari': [84.92, 26.65], // Champaran, Bihar
+  'Amritsar': [74.87, 31.63],
+  'Imphal': [93.94, 24.82],
+});

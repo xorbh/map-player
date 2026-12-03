@@ -33,6 +33,7 @@ The address bar remembers the map and step (for example `index.html#coffee/seven
 |---|---|
 | India: states and neighbours | Every state and union territory, a quiz step, the neighbours and their capitals |
 | India: the shape of the land | A relief map coloured by height: the Himalayas, plains, desert, plateau, coasts and islands |
+| How India got its states | From the 1947 patchwork of provinces and princely states to the states drawn by language, and the 28 states and 8 union territories of today |
 | India: what grows where | Kharif, rabi and zaid, then the states that grow rice, wheat, millets, pulses, sugarcane, oilseeds, cotton, jute, tea, coffee and spices. Contributed by Sam |
 | Big Wall Map: world outline to trace | Black outlines to trace onto paper, then the Equator, Tropics and key lines |
 | Greenland, India and the true size of Africa | Why flat maps lie: Mercator vs Equal Earth, with countries slid to compare sizes |
@@ -40,9 +41,18 @@ The address bar remembers the map and step (for example `index.html#coffee/seven
 | Rivers that cross borders | Where the Indus, Brahmaputra and Ganga begin, the Indus Waters Treaty, the delta, upstream and downstream |
 | The monsoon: winds that bring the rain | Hot land and cool sea, the south-west monsoon's two branches, its march across India, the winter wind, sailing with it |
 | Day and night, time zones and seasons | The Earth's real shadow: a day's spin, sunrise across India, IST, 24 time zones, the date line, June and December, right now |
-| The Mughal Empire, 1526–1857 | From Babur at Panipat to the last emperor's exile, on historical borders |
+| India's journey north | How India broke away from Gondwana, raced across the ocean over the Deccan Traps hot spot and crashed into Asia to raise the Himalayas |
+| Deserts of the world | Why deserts sit by the Tropics; the Sahara, Thar, Namib, Atacama, Gobi, Ladakh and Antarctica; living with little water |
+| The Indus Valley cities | Harappa, Mohenjo-daro, Dholavira and Lothal: planned cities, an unread script, ships to Mesopotamia, how they were found again |
+| The Mauryas and Ashoka's edicts | Chandragupta, the Kalinga war, Ashoka's words carved across India, and how Prinsep read them again |
 | How ideas travelled | Buddhism to Sri Lanka, China, Korea and Japan; Xuanzang; Borobudur and Angkor Wat; the Chola navy in 1025 |
 | The Silk Road, Indian numbers and the Gulf | Silk and pepper between China, India and Rome; zero's journey to Europe; Indians in the Gulf today; dhows |
+| Vijayanagara and the Deccan | The City of Victory on the Tungabhadra, the Deccan Sultanates, horses by sea, Talikota and Hampi today |
+| The Mughal Empire, 1526–1857 | From Babur at Panipat to the last emperor's exile, on historical borders |
+| Shivaji and the Maratha forts | Shivaji's hill forts, the war with Aurangzeb, the Peshwas, Panipat 1761 and the fall in 1818 |
+| Europeans arrive by sea, 1498–1961 | Pepper and Vasco da Gama; Portuguese, Dutch, English, Danish and French trading towns; Plassey; the last enclaves |
+| India's railways | From the first train out of Bombay in 1853 to the hill railways, Partition, the Konkan line, metros and Vande Bharat |
+| The road to freedom, 1857–1947 | The 1857 uprising, Champaran, Jallianwala Bagh, the Salt March, Quit India, Netaji, freedom and Partition |
 | Coffee: how it came to India | Ethiopia, Yemen and Baba Budan's seven beans; India's coffee goes to Java and the Americas; where it grows, why the hills, Monsooned Malabar, filter coffee. Contributed by Sam |
 | Beer: grain, yeast and a long voyage | Barley in the Fertile Crescent, Sumer and Egypt, monks and hops, lager and Pilsen, Pasteur's yeast; India's rice and millet beers, India Pale Ale, the hill breweries, barley farms and how beer is made. Contributed by Challa |
 
@@ -52,7 +62,7 @@ The address bar remembers the map and step (for example `index.html#coffee/seven
 2. Add a `<script src="scenarios/your-file.js"></script>` line to `index.html`, in the scenarios block (above `links.js`).
 3. Give **every step an `id`** too: a few lower-case words joined by dashes, different from the map's other steps (`id: 'seven-beans'`). Links and the address bar use them. `npm run add-ids` writes any that are missing, made from the step titles; once a step has an id, keep it even if you change the title.
 4. Reload. If a name is misspelt, a red message at the top says so and lists the names that do exist.
-5. Run `npm run check`. It fails if a map or step has no id, a map file is missing from `index.html`, or a Meanwhile link points nowhere. The same check runs before every commit (`npm install` turns it on) and stops the commit until it passes.
+5. Run `node tools/check-names.mjs scenarios/your-file.js` to check every place, country, state, river and historical region name at once, without a browser. Then run `npm run check`. It fails if a map or step has no id, a map file is missing from `index.html`, or a Meanwhile link points nowhere. The same check runs before every commit (`npm install` turns it on) and stops the commit until it passes.
 
 Each step **inherits** everything from the step before, so you only write what changes. `title`, `caption` and `notes` belong to their own step only. Arrows, markers and labels **add up** from step to step (earlier ones fade a little); write `clear: true` in a step to start them afresh.
 
@@ -100,7 +110,8 @@ Atlas.addScenario({
                { at: [80.9, 30.1], text: 'Himalayas', style: 'range', angle: 22 }],   // styles: ocean · continent · range · region
 
       history: { year: 1600, colors: { 'Mughal Empire': 'red' }, names: { 'Mughal Empire': 'Mughals' } },
-      ghosts: [{ country: 'Greenland', to: [80, 23], turn: 0, label: 'Greenland' }],  // true-size outline slid across the globe
+      ghosts: [{ country: 'Greenland', to: [80, 23], turn: 0, label: 'Greenland' }],  // true-size outline slid across the globe;
+                                    // ghosts stay on later steps (even with clear: true) until a step has  ghosts: []
       relief: true,                 // land coloured by height and shaded (South Asia only); 'shade' for shading only
 
       style: 'night',               // atlas · night · trace
@@ -170,7 +181,13 @@ A step's pictures belong to that step only. On a whole-world view the panel floa
 
 ## Historical borders
 
-`history.year` must be one of the years in a history pack. The current pack, `data/history-south-asia.js`, covers **1500, 1530, 1600, 1650, 1700, 1715, 1783 and 1800**, from Persia to Burma. A step's `year` can be anything; when it differs from the borders' year, the caption box says which borders are shown. Colour regions by their name (`'Mughal Empire'`) or by their ruler (`'British East India Company'`); a wrong name brings up a message listing that year's names.
+`history.year` must be one of the years in a history pack. Three packs cover the region from Persia to Burma:
+
+- `data/history-ancient-india.js`: **bc2000, bc1000, bc500, bc323, bc200, bc1, 400, 1000, 1200, 1400** (write BCE years as `year: 'bc323'`)
+- `data/history-south-asia.js`: **1500, 1530, 1600, 1650, 1700, 1715, 1783, 1800**
+- `data/history-modern-india.js`: **1815, 1880, 1914, 1938, 1945, 1960**
+
+`node tools/check-names.mjs --history 1700` lists the names of the regions in a year's borders. A step's `year` can be anything; when it differs from the borders' year, the caption box says which borders are shown. Colour regions by their name (`'Mughal Empire'`) or by their ruler (`'British East India Company'`); a wrong name brings up a message listing that year's names.
 
 These borders come from [historical-basemaps](https://github.com/aourednik/historical-basemaps) (GPL-3.0). They are approximate, and some regions have odd names (1783 has an East India Company territory called "India"; rename it with `names`). Check them against a book before you teach from them.
 
