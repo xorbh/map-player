@@ -12,6 +12,12 @@ Atlas.addScenario({
   view: { countries: 'India', pad: 1.06 },
   // Pictures, used by steps and markers below. Credits and sources: media/crops/CREDITS.md
   media: {
+    'crop-calendar': {
+      image: 'media/crops/crop-calendar.svg',
+      title: 'The farming year',
+      caption: 'Each row is one crop season, from sowing to harvest. Kharif grows in the monsoon rains; rabi grows through the winter and is cut in spring; zaid fits into the hot months in between. Which month are we in now?',
+      credit: 'Drawn for this map, from NCERT Class 10 Geography',
+    },
     'kharif-paddy': {
       image: 'media/crops/kharif-paddy.jpg',
       title: 'Kharif: a paddy field in the monsoon',
@@ -189,11 +195,10 @@ Atlas.addScenario({
     {
       title: 'Three seasons',
       caption:
-        '<b>Kharif</b> (monsoon): sown June–July, cut September–October. Rice, maize, jowar, bajra, cotton, jute, groundnut, soybean.<br>' +
-        '<b>Rabi</b> (winter): sown October–December, cut April–June. Wheat, barley, gram, peas, mustard.<br>' +
-        '<b>Zaid</b> (summer, in between): watermelon, muskmelon, cucumber, vegetables.',
+        'Indian farmers have three crop seasons: <b>kharif</b> in the monsoon, <b>rabi</b> in winter and <b>zaid</b> ' +
+        'in the hot months between. Press ↓ for a photo of each.',
       political: false,
-      media: ['kharif-paddy', 'rabi-mustard', 'zaid-watermelon'],
+      media: ['crop-calendar', 'kharif-paddy', 'rabi-mustard', 'zaid-watermelon'],
       notes:
         'Kharif comes from the Arabic for autumn, rabi from the Arabic for spring: the season of the harvest. ' +
         'Ask: which season are we in now? What would the farmers near us be sowing?',
