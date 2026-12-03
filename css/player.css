@@ -288,3 +288,30 @@ body.panel-open #notes { right: auto; left: calc(var(--u) * 1.2); }
   body.print-card #p-credit { font-size: 8pt; color: #444; }
   @page { size: A5 portrait; margin: 1.2cm; }
 }
+
+/* ---------- Relief (js/relief.js): relief: true or 'shade' */
+.relief-tint, .relief-shade { display: none; pointer-events: none; }
+body.has-tint .relief-tint, body.has-relief .relief-shade { display: inline; }
+body.morphing .relief-tint, body.morphing .relief-shade,
+body.style-trace .relief-tint, body.style-trace .relief-shade { display: none; }
+.relief-tint image, .relief-shade image { image-rendering: auto; }
+body.style-night .relief-tint image { opacity: 0.8; }
+body.has-tint .countries path.hl, body.has-tint .states path.hl { fill-opacity: 0.55; }
+body.has-tint .state-borders path { opacity: 0.55; }
+.free-label.range { font-family: var(--serif); text-transform: uppercase; letter-spacing: 0.22em; font-weight: 700; fill: #5a3418; }
+.free-label.region { font-family: var(--serif); font-style: italic; font-weight: 700; fill: #23401f; }
+body.style-night .free-label.range { fill: #f1d3b3; }
+body.style-night .free-label.region { fill: #d9efcf; }
+
+#relief-key {
+  position: fixed; right: calc(var(--u) * 1.2); bottom: calc(var(--u) * 4.2); display: none;
+  padding: calc(var(--u) * 0.6) calc(var(--u) * 0.8); font-size: calc(var(--u) * 0.72); min-width: calc(var(--u) * 7.5);
+}
+body.has-tint #relief-key { display: flex; flex-direction: column; }
+body.panel-docked #relief-key { right: calc(var(--panel-w, 32vw) + var(--u) * 1.2); }
+body.style-trace #relief-key, body.hide-caption #relief-key { display: none; }
+#relief-key b { font-size: calc(var(--u) * 0.9); }
+#relief-key small { color: var(--muted); margin-bottom: 0.6em; }
+#relief-key .bar { position: relative; width: calc(var(--u) * 1.1); height: calc(var(--u) * 10); border-radius: 3px; margin: 0.5em 0 0.5em; }
+#relief-key .bar span { position: absolute; left: calc(100% + 6px); transform: translateY(50%); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.marker circle.peak { fill: #7a2e12; }

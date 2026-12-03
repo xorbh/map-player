@@ -26,7 +26,7 @@
     borders: true, showStates: true, political: false,
     countries: null, states: null, continents: null,
     countryLabels: false, stateLabels: false, highlightLabels: true, rivers: false, graticule: false,
-    lines: [], boxes: [], history: null, ghosts: [], night: null, year: null,
+    lines: [], boxes: [], history: null, ghosts: [], night: null, relief: false, year: null,
     arrows: [], markers: [], labels: [],
   };
   const KNOWN = new Set([...Object.keys(DEFAULTS), ...PER_STEP]);
@@ -198,6 +198,8 @@
     const b = RAW[proj.b](l, p);
     return [a[0] + (b[0] - a[0]) * proj.t, a[1] + (b[1] - a[1]) * proj.t];
   }
+  // Screen → longitude/latitude (used by the relief). Not available mid-morph.
+  rawBlend.invert = (x, y) => (proj.b ? null : (proj.a === 'mercator' ? d3.geoMercatorRaw : RAW[proj.a]).invert(x, y));
   const projection = d3.geoProjection(rawBlend).precision(0);
   const path = d3.geoPath(projection).digits(2);
 
@@ -221,7 +223,7 @@
   const svg = d3.select('#map');
   const gGeo = svg.append('g').attr('class', 'geo');
   const Lg = {};
-  for (const k of ['ocean', 'graticule', 'land', 'countries', 'states', 'history', 'rivers', 'coast',
+  for (const k of ['ocean', 'graticule', 'land', 'relief-tint', 'countries', 'states', 'history', 'relief-shade', 'rivers', 'coast',
     'country-borders', 'state-borders', 'morph', 'night', 'ghosts', 'lines', 'boxes']) {
     Lg[k] = gGeo.append('g').attr('class', k);
   }
@@ -284,6 +286,43 @@
     Lg.boxes.selectAll('path').attr('d', (d) => path(d._geom));
     drawGhosts();
     drawNight();
+    updateRelief();
+  }
+
+  // Relief (js/relief.js): built only for steps that ask for it, again only when the
+  // projection or the window changes. Zooming just scales the finished pictures.
+  const reliefImg = {
+    tint: Lg['relief-tint'].append('image').attr('preserveAspectRatio', 'none'),
+    shade: Lg['relief-shade'].append('image').attr('preserveAspectRatio', 'none'),
+  };
+  // Colours for the subcontinent; the land around it gets only the grey shading.
+  const reliefTintArea = {
+    type: 'FeatureCollection',
+    features: ['India', 'Pakistan', 'Nepal', 'Bhutan', 'Bangladesh', 'Sri Lanka'].map((n) => countryByName.get(n)).filter(Boolean),
+  };
+  let reliefKey = null, reliefJob = 0, reliefLegend = false;
+  function updateRelief() {
+    const on = !!current.relief && !!A.relief;
+    if (current.relief && !on) warn('relief needs js/relief.js in index.html.');
+    document.body.classList.toggle('has-relief', on);
+    document.body.classList.toggle('has-tint', on && current.relief !== 'shade');
+    if (!on || proj.b) return; // mid-morph: built when the morph ends
+    if (!reliefLegend) { A.relief.legend(); reliefLegend = true; }
+    const key = `${proj.a}|${proj.center}|${JSON.stringify(proj.frame)}|${W}x${H}`;
+    if (key === reliefKey) return;
+    reliefKey = key;
+    const job = ++reliefJob;
+    for (const img of Object.values(reliefImg)) img.attr('href', null);
+    A.relief.make(projection, (bbox) => boundsOf({ bbox }), geo.land, reliefTintArea).then((r) => {
+      for (const k of ['tint', 'shade']) {
+        r[k].then((url) => {
+          if (job !== reliefJob) { URL.revokeObjectURL(url); return; }
+          const img = reliefImg[k];
+          if (img.attr('href')) URL.revokeObjectURL(img.attr('href'));
+          img.attr('x', r.x).attr('y', r.y).attr('width', r.w).attr('height', r.h).attr('href', url);
+        });
+      }
+    }).catch((err) => { reliefKey = null; warn(`The relief could not be drawn: ${err.message}`); });
   }
   let riverDirty = true;
   let projVersion = 0;
@@ -511,6 +550,7 @@
     renderLines(s);
     renderGhosts(s, animated);
     renderNight(s, forward);
+    updateRelief();
 
     // Pictures: open the side panel first, so the view is fitted to the space left.
     openStepMedia(s);
@@ -975,7 +1015,8 @@
     if (sky) Lo.markers.selectAll('g.marker').filter((d) => d.clock != null).select('.marker-label').text(markerText);
     Lo.labels.selectAll('text').each(function (d) {
       const p = toScreen(d._at);
-      d3.select(this).attr('x', p ? p[0] : -999).attr('y', p ? p[1] : -999);
+      d3.select(this).attr('x', p ? p[0] : -999).attr('y', p ? p[1] : -999)
+        .attr('transform', p && d.angle ? `rotate(${d.angle},${p[0]},${p[1]})` : null);
     });
 
     // The Sun, straight overhead
