@@ -2,7 +2,7 @@
 
 A full-screen map for the projector. Each map is a **scenario**: a list of steps you click through while you teach. A step can zoom, colour countries or states, show historical borders, draw arrows, drop markers and show a caption.
 
-**Try it online:** https://xorbh.github.io/map-player/
+**Try it online:** https://xorworks.com/map-player/
 
 It also works offline: download the repo (green **Code** button → **Download ZIP**), unzip it, **double-click `index.html`** (Chrome or Safari), press **F** for full screen and **M** to choose a map.
 
