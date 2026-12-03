@@ -1099,7 +1099,8 @@
     el('p-text').innerHTML = el('cap-text').innerHTML;
     el('p-chip').textContent = el('cap-chip').textContent;
     el('notes-text').innerHTML = s.notes || '<em>No notes for this step.</em>';
-    el('scenario-title').textContent = scenario.title;
+    el('scenario-title').textContent = shortTitle(scenario);
+    el('scenario-title').title = scenario.title;
   }
 
   function renderTimeline() {
@@ -1110,7 +1111,25 @@
       .text((d, i) => (d.year != null ? d.year : i + 1))
       .on('click', (ev, d) => go(steps.indexOf(d)));
     updateNav();
+    centreStep();
   }
+
+  // Slide the step strip so the current step sits in the middle, and fade the edges that hide steps.
+  function centreStep() {
+    const strip = el('steps');
+    const on = strip.children[stepIndex];
+    if (on) strip.scrollTo({ left: on.offsetLeft - strip.offsetLeft - (strip.clientWidth - on.offsetWidth) / 2 });
+    fadeSteps();
+  }
+  function fadeSteps() {
+    const strip = el('steps');
+    // While a smooth scroll runs, judge by where it is heading, not where it is now.
+    requestAnimationFrame(() => {
+      strip.classList.toggle('more-left', strip.scrollLeft > 2);
+      strip.classList.toggle('more-right', strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 2);
+    });
+  }
+  el('steps').addEventListener('scroll', fadeSteps, { passive: true });
 
   function buildMenu() {
     const groups = d3.group(A.scenarios, (s) => s.group || 'Other');
@@ -1313,6 +1332,7 @@
     document.body.classList.toggle('mw-open', on);
     for (const id of ['cap-mw', 'p-mw']) el(id).setAttribute('aria-expanded', on);
     if (on) renderMeanwhile();
+    centreStep(); // the bar is narrower while the list is open
   }
   const toggleMeanwhile = () => setMeanwhile(!mw.open && !el('cap-mw').hidden);
 
@@ -1670,6 +1690,7 @@
     if (scenario) {
       vp = { x: 0, w: W };
       layoutPanel(false);
+      centreStep();
       setView(resolveView(current.view));
       renderMarkers(current);
       renderLabels(current);
