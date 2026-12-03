@@ -5,7 +5,10 @@
   "type": "module",
   "scripts": {
     "build-data": "node tools/build-data.mjs",
-    "build-relief": "node tools/build-relief.mjs"
+    "build-relief": "node tools/build-relief.mjs",
+    "check": "node tools/check.mjs",
+    "add-ids": "node tools/add-ids.mjs",
+    "prepare": "git config core.hooksPath .githooks || true"
   },
   "devDependencies": {
     "jpeg-js": "0.4.4",

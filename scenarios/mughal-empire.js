@@ -5,6 +5,7 @@ Atlas.addScenario({
   id: 'mughal-empire',
   title: 'The Mughal Empire, 1526–1857',
   group: 'History',
+  color: 'red', // this map's colour in Meanwhile lists
   description: 'From Babur at Panipat to Bahadur Shah Zafar in exile: how the empire grew, peaked and shrank.',
   projection: 'equalEarth',
   center: 80,
@@ -126,6 +127,7 @@ Atlas.addScenario({
   },
   steps: [
     {
+      id: 'before-the-mughals',
       year: 1500,
       title: 'Before the Mughals',
       caption:
@@ -141,6 +143,7 @@ Atlas.addScenario({
         "Babur's father's family went back to Timur, and his mother's to Genghis Khan. Find Uzbekistan on the globe.",
     },
     {
+      id: 'babur-takes-kabul',
       year: 1504,
       title: 'Babur takes Kabul',
       caption: 'Pushed out of his homeland, Babur crosses the mountains and makes <b>Kabul</b> his base.',
@@ -149,6 +152,7 @@ Atlas.addScenario({
       media: ['babur-kabul', 'babur-garden'],
     },
     {
+      id: 'first-battle-of-panipat',
       year: 1526,
       title: 'The first battle of Panipat',
       caption:
@@ -163,6 +167,7 @@ Atlas.addScenario({
         'Lodi perhaps 100,000. Why might the smaller army win? (Cannons, tactics, horses.)',
     },
     {
+      id: 'humayun-loses-everything',
       year: 1540,
       title: 'Humayun loses everything',
       caption:
@@ -176,6 +181,7 @@ Atlas.addScenario({
         'Sher Shah Suri ruled only 5 years but built the road we now call the Grand Trunk Road, and started the rupee coin.',
     },
     {
+      id: 'akbar',
       year: 1556,
       title: 'Akbar',
       caption:
@@ -191,6 +197,7 @@ Atlas.addScenario({
       notes: 'Akbar was 13. What would you do first if you were made emperor at 13?',
     },
     {
+      id: 'shah-jahan',
       year: 1650,
       title: 'Shah Jahan, the builder',
       caption: "Akbar's grandson <b>Shah Jahan</b> builds the <b>Taj Mahal</b> in Agra and a new city in Delhi, Shahjahanabad.",
@@ -204,6 +211,7 @@ Atlas.addScenario({
       notes: 'Order of emperors so far: Babur → Humayun → Akbar → Jahangir → Shah Jahan. Can they say it back?',
     },
     {
+      id: 'aurangzeb',
       year: 1700,
       title: 'Aurangzeb: the biggest it ever got',
       caption:
@@ -221,12 +229,14 @@ Atlas.addScenario({
         'Ask: why might a very big empire be harder to hold together?',
     },
     {
+      id: 'marathas-rise',
       year: 1715,
       title: 'The Marathas rise',
       caption: 'After Aurangzeb dies in 1707, the empire starts to break up. The <b>Marathas</b> grow stronger every year.',
       history: { year: 1715, colors: { 'Mughal Empire': 'red', Maratha: 'saffron' } },
     },
     {
+      id: 'nadir-shah-raids-delhi',
       year: 1739,
       title: 'Nadir Shah raids Delhi',
       caption:
@@ -238,6 +248,7 @@ Atlas.addScenario({
       notes: 'Where is the Koh-i-Noor today? (In the British Crown Jewels in London.) 👀 Whose map: who should own it?',
     },
     {
+      id: 'company-takes-over',
       year: 1783,
       title: 'A company takes over',
       caption:
@@ -257,6 +268,7 @@ Atlas.addScenario({
         'The third battle of Panipat (1761) was Marathas against Ahmad Shah Abdali from Afghanistan.',
     },
     {
+      id: 'last-emperor',
       year: 1857,
       title: 'The last emperor',
       caption:

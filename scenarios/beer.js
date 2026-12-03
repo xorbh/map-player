@@ -149,6 +149,7 @@ Atlas.addScenario({
   },
   steps: [
     {
+      id: 'where-barley-began',
       year: 'c. 8000 BC',
       title: 'Where barley began',
       caption:
@@ -166,6 +167,7 @@ Atlas.addScenario({
         'and wild yeast from the air began to ferment it. Wheat, lentils and peas were tamed in the same region.',
     },
     {
+      id: 'sumer',
       year: 'c. 3000–1800 BC',
       title: 'Sumer: beer through a straw',
       caption:
@@ -187,6 +189,7 @@ Atlas.addScenario({
         'people write a recipe as a song?',
     },
     {
+      id: 'egypt',
       year: 'c. 2500 BC',
       title: 'Egypt: bread and beer',
       caption:
@@ -202,6 +205,7 @@ Atlas.addScenario({
         'in tombs so that the dead would have food and drink in the next life. Ask: what else do we make with yeast?',
     },
     {
+      id: 'monks-and-hops',
       year: '800s–1100s',
       title: 'Monks and hops',
       caption:
@@ -219,6 +223,7 @@ Atlas.addScenario({
         'where people study brewing.',
     },
     {
+      id: 'cold-cellars-and-a-beer',
       year: 1516,
       title: 'Cold cellars and a beer law',
       caption:
@@ -240,6 +245,7 @@ Atlas.addScenario({
         'under them, and that is how beer gardens began.',
     },
     {
+      id: 'golden-beer-from-pilsen',
       year: 1842,
       title: 'Golden beer from Pilsen',
       caption:
@@ -264,6 +270,7 @@ Atlas.addScenario({
         'is a pale lager descended from this one, which is why so many are called "pils" or "pilsner".',
     },
     {
+      id: 'yeast-is-alive',
       year: '1876–1883',
       title: 'Yeast is alive!',
       caption:
@@ -285,6 +292,7 @@ Atlas.addScenario({
         'makes bread rise and idli batter puff up.',
     },
     {
+      id: 'indias-own-brews',
       title: 'India\'s own brews',
       caption:
         'Long before any ships brought beer, people in India\'s hills and forests made their own from <b>rice</b> and ' +
@@ -312,6 +320,7 @@ Atlas.addScenario({
         'and eastern Nepal.',
     },
     {
+      id: 'beer-by-sail',
       year: '1780s–1830s',
       title: 'Beer by sail: India Pale Ale',
       caption:
@@ -340,6 +349,7 @@ Atlas.addScenario({
         'This was before the Suez Canal (1869).',
     },
     {
+      id: 'breweries-in-the-hills',
       year: '1820s–1860s',
       title: 'Breweries in the hills',
       caption:
@@ -363,6 +373,7 @@ Atlas.addScenario({
         'it is cool, and hot beer spoils quickly.) Compare with the relief map.',
     },
     {
+      id: 'barley-in-india-today',
       title: 'Barley in India today',
       caption:
         'Barley is a <b>rabi</b> crop: sown in winter and cut in spring. It needs less water than wheat and puts up with poor, ' +
@@ -390,6 +401,7 @@ Atlas.addScenario({
         'flour (tsampa) is an everyday food. Link to the crops map: which other crops are rabi?',
     },
     {
+      id: 'how-beer-is-made',
       title: 'How beer is made',
       caption:
         '<b>Malt:</b> barley is wetted, let sprout, then dried. <b>Mash:</b> the crushed malt soaks in hot water and its ' +
@@ -408,6 +420,7 @@ Atlas.addScenario({
         'city now has dozens. Press ↓ to move through malt, boil and ferment (a short clip).',
     },
     {
+      id: 'beer-around-the-world',
       title: 'Beer around the world',
       caption:
         'Today beer is brewed almost everywhere. <b>China</b> brews the most, then the <b>United States</b>, <b>Brazil</b>, ' +

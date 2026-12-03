@@ -10,6 +10,7 @@ Atlas.addScenario({
   showStates: false,
   steps: [
     {
+      id: 'half-the-earth',
       title: 'Half the Earth is in sunlight',
       caption:
         'The Sun lights one half of the Earth. The other half is in the Earth\'s own shadow: that is <b>night</b>. ' +
@@ -26,6 +27,7 @@ Atlas.addScenario({
         'This date, 20 March, is the equinox, when day and night are about equal everywhere.',
     },
     {
+      id: 'earth-spins-once-a-day',
       title: 'The Earth spins once a day',
       caption:
         'The Earth turns from <b>west to east</b>, once every 24 hours. Watch the shadow sweep round: at the ' +
@@ -37,6 +39,7 @@ Atlas.addScenario({
         'The speed is the Earth\'s distance round the Equator, 40,075 km, divided by 24 hours.',
     },
     {
+      id: 'sunrise-across-india',
       title: 'Sunrise across India',
       caption:
         'At 6 in the morning the Sun is already up in <b>Arunachal Pradesh</b>, but <b>Kutch</b> in Gujarat is ' +
@@ -56,6 +59,7 @@ Atlas.addScenario({
         'at Dong (Arunachal) at about 5:10 am IST and at Bhuj at about 7:00 am.',
     },
     {
+      id: 'one-clock-for-all',
       title: 'One clock for all of India',
       caption:
         'India keeps one time, <b>Indian Standard Time</b>, set by the Sun at <b>82.5°E</b>, near Mirzapur. ' +
@@ -68,6 +72,7 @@ Atlas.addScenario({
         'to make use of the early daylight. Ask: would two time zones be better for India? What would be harder?',
     },
     {
+      id: '24-time-zones',
       title: '24 time zones',
       caption:
         'The world is cut into 24 slices, one for each hour. 360° ÷ 24 = <b>15°</b> a slice. Countries bend the ' +
@@ -97,6 +102,7 @@ Atlas.addScenario({
         'Australia is on summer time in March. A game: call out a city and the time in Delhi; the kids work out the time there.',
     },
     {
+      id: 'where-the-new-day-begins',
       title: 'Where the new day begins',
       caption:
         'Somewhere the date must change. That is the <b>International Date Line</b>, near 180° in the Pacific. ' +
@@ -114,6 +120,7 @@ Atlas.addScenario({
         'live the same date twice (the twist at the end of Jules Verne\'s Around the World in Eighty Days).',
     },
     {
+      id: 'june',
       title: 'June: the north leans towards the Sun',
       caption:
         'The Earth is tilted. In <b>June</b> the north leans towards the Sun: the Sun is overhead at the ' +
@@ -132,6 +139,7 @@ Atlas.addScenario({
         'way in the room. Seasons come from the tilt, not from the Earth being nearer the Sun (it is nearest in January).',
     },
     {
+      id: 'december',
       title: 'December: the south\'s turn',
       caption:
         'Six months later the north leans away. The Sun is overhead at the <b>Tropic of Capricorn</b>, the ' +
@@ -147,6 +155,7 @@ Atlas.addScenario({
         'have weeks of 24-hour daylight around December and weeks of darkness around June.',
     },
     {
+      id: 'right-now',
       title: 'Right now',
       caption:
         'This is the Earth\'s shadow <b>at this moment</b>, worked out from this computer\'s clock. Who is having ' +

@@ -7,6 +7,7 @@ Atlas.addScenario({
   projection: 'equalEarth',
   steps: [
     {
+      id: 'lines-on-the-globe',
       title: 'Lines on the globe',
       caption:
         '<b>Latitude</b> lines go across: how far north or south of the Equator. ' +
@@ -21,6 +22,7 @@ Atlas.addScenario({
         'Before that, Indian astronomers measured from Ujjain.',
     },
     {
+      id: 'indias-earth-address',
       title: "India's Earth address",
       caption: 'India sits between <b>8°N and 37°N</b>, and between <b>68°E and 97°E</b>.',
       view: { bbox: [55, -2, 110, 45] },
@@ -31,6 +33,7 @@ Atlas.addScenario({
       notes: 'Find your own town\'s latitude and longitude in an atlas, then say where it falls in the box.',
     },
     {
+      id: 'tropic-of-cancer',
       title: 'The Tropic of Cancer',
       caption: 'The Tropic of Cancer (23.5°N) runs right through India. <b>How many states does it cross?</b>',
       view: { countries: 'India', pad: 1.1 },
@@ -41,6 +44,7 @@ Atlas.addScenario({
       notes: 'Let them count and name the states before you go on. Click a state to show its name.',
     },
     {
+      id: '8-states',
       title: '8 states!',
       caption: 'Gujarat, Rajasthan, Madhya Pradesh, Chhattisgarh, Jharkhand, West Bengal, Tripura, Mizoram.',
       states: {
@@ -50,6 +54,7 @@ Atlas.addScenario({
       notes: 'Checked against the map data: these are exactly the 8 states the line crosses.',
     },
     {
+      id: 'indias-clock-line',
       title: "India's clock line",
       caption:
         'Indian Standard Time is set at <b>82.5°E</b>, near Mirzapur. The Earth turns 15° an hour, and ' +

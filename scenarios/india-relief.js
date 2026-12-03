@@ -12,6 +12,7 @@ Atlas.addScenario({
   showStates: false,
   steps: [
     {
+      id: 'shape-of-the-land',
       title: 'The shape of the land',
       caption:
         'This map shows <b>how high</b> the land is. Green is low, yellow and brown are higher, ' +
@@ -22,6 +23,7 @@ Atlas.addScenario({
         'Then cover the key and ask them to guess the heights from the colours.',
     },
     {
+      id: 'six-big-parts',
       title: 'Six big parts',
       caption:
         'Geographers split India into six parts: the <b>Himalayas</b>, the <b>Northern Plains</b>, ' +
@@ -38,6 +40,7 @@ Atlas.addScenario({
       notes: 'The six divisions of NCERT Class 9, chapter 2. Click through the next steps for each one.',
     },
     {
+      id: 'himalayas',
       clear: true,
       title: 'The Himalayas',
       caption:
@@ -60,6 +63,7 @@ Atlas.addScenario({
         'The Purvanchal (Patkai, Naga, Mizo hills) is the Himalaya bending south along the Myanmar border.',
     },
     {
+      id: 'northern-plains',
       clear: true,
       title: 'The Northern Plains',
       caption:
@@ -77,6 +81,7 @@ Atlas.addScenario({
         "The soil is called alluvium. Ask: why would farmers and cities settle here? Where does Delhi sit?",
     },
     {
+      id: 'indian-desert',
       clear: true,
       title: 'The Indian Desert',
       caption:
@@ -95,6 +100,7 @@ Atlas.addScenario({
         'Compare them with the young Himalayas: old mountains are low and rounded, young ones high and sharp.',
     },
     {
+      id: 'peninsular-plateau',
       clear: true,
       title: 'The Peninsular Plateau',
       caption:
@@ -120,6 +126,7 @@ Atlas.addScenario({
         'they flow west, through long cracks in the rock (rift valleys) between the Vindhya and Satpura.',
     },
     {
+      id: 'coasts-and-islands',
       clear: true,
       title: 'Coasts and islands',
       caption:
@@ -141,6 +148,7 @@ Atlas.addScenario({
         "mountain range, the same one as Myanmar's Arakan hills. Barren Island is India's only active volcano.",
     },
     {
+      id: 'can-you-find',
       clear: true,
       title: 'Can you find…?',
       caption:

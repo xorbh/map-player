@@ -19,7 +19,7 @@
   // Arrays that add up from step to step (use  clear: true  to start afresh).
   const ACCUM = ['arrows', 'markers', 'labels'];
   // Keys that belong to one step only.
-  const PER_STEP = ['title', 'caption', 'notes', 'duration', 'clear', 'media'];
+  const PER_STEP = ['id', 'title', 'caption', 'notes', 'duration', 'clear', 'media', 'when', 'meanwhile'];
   // Everything else is inherited from the previous step until a step changes it.
   const DEFAULTS = {
     view: 'world', projection: 'equalEarth', center: 0, frame: null, style: 'atlas',
@@ -565,9 +565,10 @@
     buildLabelCandidates();
     renderCaption(s);
     renderTimeline();
+    renderMeanwhile();
     placeOverlay();
     if (!timer) timer = d3.timer(tick); // runs at least one frame
-    history.replaceState(null, '', `#${scenario.id}/${stepIndex + 1}`);
+    history.replaceState(null, '', `#${stepKey(scenario, stepIndex)}`);
     schedulePlay();
   }
 
@@ -1123,7 +1124,7 @@
           : '';
         menu.append('button').attr('class', 'scenario')
           .html(`<b>${s.title}</b><span>${s.description || ''}</span><i>${s.steps.length} steps</i>${by}`)
-          .on('click', () => { closePanels(); load(s.id, 0); });
+          .on('click', () => { closePanels(); mw.back = []; load(s.id, 0); });
       }
     }
   }
@@ -1132,6 +1133,207 @@
     el('menu').hidden = true;
     el('help').hidden = true;
   }
+
+
+  // ---------------------------------------------------------------------------
+  // Meanwhile: steps of other maps from the same time. The hand-written links come from
+  // scenarios/links.js; the player adds matches of its own by year ("Also around this time").
+
+  const ID_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+  const MAP_COLORS = ['#2f6fb0', '#3f8f4f', '#7a4fa3', '#1f8a8a', '#c24f86', '#e8892b', '#c9a227', '#7d8790'];
+  // 'coffee/seven-beans': how links and the address bar name a step (its number if it has no id).
+  const stepKey = (sc, i) => `${sc.id}/${sc.steps[i].id || i + 1}`;
+  const shortTitle = (sc) => sc.title.split(/[:,]/)[0].trim();
+  const mapColor = (sc) => paint(sc.color, MAP_COLORS[A.scenarios.indexOf(sc) % MAP_COLORS.length]);
+  // A step by id, or by number for old links like #coffee/5. -1 if there is no such step.
+  function findStep(sc, ref) {
+    ref = decodeURIComponent(ref || '');
+    if (!ref) return 0;
+    const i = sc.steps.findIndex((s) => s.id === ref);
+    if (i >= 0) return i;
+    return /^\d+$/.test(ref) && +ref >= 1 && +ref <= sc.steps.length ? +ref - 1 : -1;
+  }
+
+  // Every step's year as shown (a step without  year  keeps the one before) and as a range of years.
+  const years = new Map();
+  function indexYears() {
+    for (const sc of A.scenarios) {
+      let text = sc.year ?? null;
+      years.set(sc, sc.steps.map((st) => {
+        if ('year' in st) text = st.year;
+        const range = st.meanwhile === false ? null : A.yearRange('when' in st ? st.when : text);
+        return { text, range };
+      }));
+    }
+  }
+
+  // Every map and step needs an id, unique within its map (npm run add-ids writes them).
+  function checkIds() {
+    const maps = new Set();
+    for (const sc of A.scenarios) {
+      if (maps.has(sc.id)) warn(`Two maps have the id "${sc.id}".`);
+      maps.add(sc.id);
+      const seen = new Set();
+      const missing = [];
+      sc.steps.forEach((st, i) => {
+        if (!st.id) { missing.push(i + 1); return; }
+        if (!ID_RE.test(st.id)) warn(`Step id "${st.id}" in "${sc.id}": use lower-case words joined by dashes.`);
+        if (seen.has(st.id)) warn(`Two steps in "${sc.id}" have the id "${st.id}".`);
+        seen.add(st.id);
+      });
+      if (missing.length) {
+        warn(`Map "${sc.id}": step${missing.length > 1 ? 's' : ''} ${missing.join(', ')} ${missing.length > 1 ? 'have' : 'has'} no id. Run  npm run add-ids  to add them.`);
+      }
+    }
+  }
+
+  const links = new Map(); // 'map/step' → [{ sc, i, note }]
+  function indexLinks() {
+    const resolve = (ref) => {
+      const [mapId, stepId] = String(ref || '').split('/');
+      const sc = A.scenarios.find((s) => s.id === mapId);
+      const i = sc ? sc.steps.findIndex((s) => s.id === stepId) : -1;
+      if (i < 0) warn(`Meanwhile link "${ref}": there is no such ${sc ? 'step' : 'map'}. Check scenarios/links.js.`);
+      return i < 0 ? null : { sc, i };
+    };
+    const add = (from, to, note) => {
+      const k = stepKey(from.sc, from.i);
+      if (!links.has(k)) links.set(k, []);
+      links.get(k).push({ ...to, note });
+    };
+    for (const l of A.links) {
+      const a = resolve(l.a), b = resolve(l.b);
+      if (!a || !b) continue;
+      add(a, b, l.note || '');
+      add(b, a, l.noteB || l.note || '');
+    }
+  }
+
+  // How far apart two steps may be and still count as "around this time".
+  const tolerance = (y) => (y >= 1500 ? 25 : y >= 0 ? 50 : 100);
+
+  function meanwhileFor(sc, i) {
+    const own = (links.get(stepKey(sc, i)) || []).map((l) => ({ ...l, year: years.get(l.sc)[l.i].text }));
+    const here = years.get(sc)[i].range;
+    let auto = [];
+    if (here) {
+      const taken = new Set(own.map((l) => stepKey(l.sc, l.i)));
+      for (const other of A.scenarios) {
+        if (other === sc) continue;
+        const found = [];
+        years.get(other).forEach((y, j) => {
+          if (!y.range || taken.has(stepKey(other, j))) return;
+          const gap = Math.max(0, y.range[0] - here[1], here[0] - y.range[1]);
+          if (gap > tolerance(Math.min(here[0], y.range[0]))) return;
+          found.push({ sc: other, i: j, year: y.text, gap, dir: Math.sign(y.range[0] - here[0]) });
+        });
+        auto.push(...found.sort((p, q) => p.gap - q.gap).slice(0, 2)); // at most two per map
+      }
+      auto = auto.sort((p, q) => p.gap - q.gap).slice(0, 5);
+    }
+    return { own, auto };
+  }
+
+  const mw = { open: false, items: [], sel: 0, back: [] };
+
+  function renderMeanwhile() {
+    const { own, auto } = meanwhileFor(scenario, stepIndex);
+    const count = own.length + auto.length;
+    for (const id of ['cap-mw', 'p-mw']) {
+      el(id).hidden = !count;
+      el(id).querySelector('b').textContent = count;
+    }
+    if (mw.open && !count) setMeanwhile(false);
+    if (mw.open) fillMeanwhile(own, auto);
+    const last = mw.back[mw.back.length - 1];
+    el('mw-back').hidden = !last;
+    if (last) {
+      const y = years.get(last.sc)[last.i].text;
+      el('mw-back').querySelector('span').textContent = `Back to ${shortTitle(last.sc)}${y != null ? `, ${y}` : ''}`;
+      el('mw-back').style.borderColor = mapColor(last.sc);
+    }
+  }
+
+  function fillMeanwhile(own, auto) {
+    const y = years.get(scenario)[stepIndex].text;
+    el('mw-when').textContent = y != null ? `Around ${y}, in other maps` : 'In other maps';
+    const list = el('mw-list');
+    list.innerHTML = '';
+    mw.items = [];
+    const heading = (text, sc) => {
+      const h = document.createElement('h3');
+      if (sc) { const sw = document.createElement('span'); sw.className = 'swatch'; sw.style.background = mapColor(sc); h.append(sw); }
+      else h.className = 'mw-auto';
+      h.append(text);
+      list.append(h);
+    };
+    const item = (l, small) => {
+      const b = document.createElement('button');
+      b.className = small ? 'mw-item auto' : 'mw-item';
+      const year = document.createElement('span'); year.className = 'mw-year'; year.textContent = l.year ?? '';
+      const body = document.createElement('span'); body.className = 'mw-body';
+      const title = document.createElement('b'); title.textContent = l.sc.steps[l.i].title || `Step ${l.i + 1}`;
+      body.append(title);
+      if (small) {
+        const sm = document.createElement('small');
+        const sw = document.createElement('span'); sw.className = 'swatch'; sw.style.background = mapColor(l.sc);
+        const when = l.gap === 0 ? 'same time' : l.gap < 10 ? 'around the same time' : `${l.gap} years ${l.dir < 0 ? 'earlier' : 'later'}`;
+        sm.append(sw, `${shortTitle(l.sc)} · ${when}`);
+        body.append(sm);
+      } else if (l.note) {
+        const note = document.createElement('i'); note.textContent = l.note; body.append(note);
+      }
+      b.append(year, body);
+      b.onclick = () => jumpTo(l.sc, l.i);
+      b.onmouseenter = () => selectItem(mw.items.indexOf(b));
+      mw.items.push(b);
+      list.append(b);
+    };
+    for (const [sc, list2] of d3.group(own, (l) => l.sc)) {
+      heading(shortTitle(sc), sc);
+      for (const l of list2) item(l, false);
+    }
+    if (auto.length) {
+      heading('Also around this time');
+      for (const l of auto) item(l, true);
+    }
+    selectItem(Math.min(mw.sel, mw.items.length - 1));
+  }
+
+  function selectItem(n) {
+    mw.sel = Math.max(0, n);
+    mw.items.forEach((b, j) => b.classList.toggle('sel', j === mw.sel));
+    if (mw.items[mw.sel]) mw.items[mw.sel].scrollIntoView({ block: 'nearest' });
+  }
+
+  function setMeanwhile(on) {
+    mw.open = on;
+    mw.sel = 0;
+    el('meanwhile').hidden = !on;
+    document.body.classList.toggle('mw-open', on);
+    for (const id of ['cap-mw', 'p-mw']) el(id).setAttribute('aria-expanded', on);
+    if (on) renderMeanwhile();
+  }
+  const toggleMeanwhile = () => setMeanwhile(!mw.open && !el('cap-mw').hidden);
+
+  // Jump to a linked step, remembering where we were so B (or the button) can bring us back.
+  function jumpTo(sc, i) {
+    mw.back.push({ sc: scenario, i: stepIndex });
+    setMeanwhile(false);
+    if (sc === scenario) go(i);
+    else load(sc.id, i);
+  }
+  function goBack() {
+    const last = mw.back.pop();
+    if (!last) return;
+    setMeanwhile(false);
+    if (last.sc === scenario) go(last.i);
+    else load(last.sc.id, last.i);
+  }
+
+  for (const id of ['cap-mw', 'p-mw']) el(id).onclick = (ev) => { ev.currentTarget.blur(); toggleMeanwhile(); };
+  el('mw-close').onclick = () => setMeanwhile(false);
+  el('mw-back').onclick = (ev) => { ev.currentTarget.blur(); goBack(); };
 
   // ---------------------------------------------------------------------------
   // Picture panel. Cards come from a step's  media  or a marker's  media.
@@ -1370,6 +1572,14 @@
     if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
     const k = ev.key;
     if (!el('lightbox').hidden) { if (k === 'Escape' || k === ' ' || k === 'Enter') { ev.preventDefault(); closeLightbox(); } return; }
+    // While the Meanwhile list is open: ↑ ↓ choose, Enter goes, Esc or T closes.
+    if (mw.open) {
+      if (k === 'ArrowDown' || k === 'ArrowUp') { ev.preventDefault(); selectItem(Math.min(mw.items.length - 1, mw.sel + (k === 'ArrowDown' ? 1 : -1))); }
+      else if (k === 'Enter') { ev.preventDefault(); if (mw.items[mw.sel]) mw.items[mw.sel].click(); }
+      else if (k === 'Escape' || k === 't' || k === 'T') setMeanwhile(false);
+      else if (k === 'b' || k === 'B') goBack();
+      return;
+    }
     if (k === 'Escape') {
       if (!el('menu').hidden || !el('help').hidden) closePanels();
       else if (panel.cards.length && !panel.hidden) closePanel();
@@ -1385,6 +1595,8 @@
     else if (k === 'm' || k === 'M') { el('help').hidden = true; el('menu').hidden = !el('menu').hidden; }
     else if (k === '?' || k === 'h' || k === 'H') { el('menu').hidden = true; el('help').hidden = !el('help').hidden; }
     else if (k === 'n' || k === 'N') document.body.classList.toggle('show-notes');
+    else if (k === 't' || k === 'T') toggleMeanwhile();
+    else if (k === 'b' || k === 'B') goBack();
     else if (k === 'c' || k === 'C') document.body.classList.toggle('hide-caption');
     else if (k === 'v' || k === 'V') togglePanel();
     else if (k === 'ArrowDown') { ev.preventDefault(); stepCard(1); }
@@ -1468,25 +1680,32 @@
   let resizeTimer = null;
   window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(resize, 150); });
 
-  window.addEventListener('hashchange', () => {
-    const [id, n] = location.hash.slice(1).split('/');
-    if (scenario && id === scenario.id && +n - 1 === stepIndex) return;
-    load(decodeURIComponent(id), (+n || 1) - 1);
-  });
+  // The address bar names the map and step: #coffee/seven-beans (old links by number, #coffee/5, work too).
+  function openFromHash() {
+    const [id, ref] = location.hash.slice(1).split('/');
+    const sc = A.scenarios.find((s) => s.id === decodeURIComponent(id || ''));
+    if (!sc) return false;
+    let i = findStep(sc, ref);
+    if (i < 0) { warn(`There is no step "${decodeURIComponent(ref)}" in "${sc.id}"; showing its first step.`); i = 0; }
+    if (scenario === sc && i === stepIndex) return true;
+    load(sc.id, i);
+    return true;
+  }
+  window.addEventListener('hashchange', openFromHash);
 
   // ---------------------------------------------------------------------------
   // Start
 
+  indexYears();
+  checkIds();
+  indexLinks();
   buildMenu();
   resize();
-  const [hashId, hashStep] = location.hash.slice(1).split('/');
-  if (hashId && A.scenarios.some((s) => s.id === decodeURIComponent(hashId))) {
-    load(decodeURIComponent(hashId), (+hashStep || 1) - 1);
-  } else {
+  if (!openFromHash()) {
     load(A.scenarios[0] && A.scenarios[0].id, 0);
     el('menu').hidden = false;
   }
 
   // For debugging in the console.
-  window.MapPlayer = { go, load, get state() { return current; }, projection, toScreen, debug: { redrawGeo, fitProjection, placeOverlay, proj, geo, drawGhosts } };
+  window.MapPlayer = { go, load, meanwhileFor: (id, ref) => { const sc = A.scenarios.find((s) => s.id === id); return meanwhileFor(sc, findStep(sc, ref)); }, get state() { return current; }, projection, toScreen, debug: { redrawGeo, fitProjection, placeOverlay, proj, geo, drawGhosts } };
 })();

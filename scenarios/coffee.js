@@ -5,6 +5,7 @@ Atlas.addScenario({
   id: 'coffee',
   title: 'Coffee: how it came to India',
   group: 'Food and farming',
+  color: 'brown', // this map's colour in Meanwhile lists
   description: 'From Ethiopia\'s forests to Yemen, seven smuggled beans, the hills where it grows, and a cup of filter coffee.',
   contributor: { name: 'Sam', photo: 'media/coffee/contributor-sam.jpg' },
   projection: 'equalEarth',
@@ -121,6 +122,7 @@ Atlas.addScenario({
   },
   steps: [
     {
+      id: 'where-coffee-began',
       title: 'Where coffee began',
       caption:
         'Coffee is the seed of a small tree that grows wild in the cool mountain forests of south-west <b>Ethiopia</b>. ' +
@@ -135,6 +137,7 @@ Atlas.addScenario({
         'ground and brewed in front of the guests, and there are three rounds of cups. Press ↓ for the clip.',
     },
     {
+      id: 'yemen',
       year: '1400s',
       title: 'Yemen: a drink to stay awake',
       caption:
@@ -146,6 +149,7 @@ Atlas.addScenario({
       notes: 'qahwa (Arabic) → kahve (Turkish) → koffie (Dutch) → coffee. Ask: which other English words come from far away?',
     },
     {
+      id: 'coffee-houses',
       year: '1500s–1600s',
       title: 'Coffee houses',
       caption:
@@ -169,6 +173,7 @@ Atlas.addScenario({
         'whether or not it is true, for a long time Yemen was almost the only place coffee was grown for sale.',
     },
     {
+      id: 'seven-beans',
       year: 'c. 1670',
       title: 'Seven beans',
       caption:
@@ -188,6 +193,7 @@ Atlas.addScenario({
         'says seven. The shrine in the hills is honoured by both Muslims and Hindus.',
     },
     {
+      id: 'from-india-to-the-world',
       year: '1696–1720s',
       title: 'From India to the world',
       caption:
@@ -211,6 +217,7 @@ Atlas.addScenario({
         'Brazil now grows about a third of the world\'s coffee.',
     },
     {
+      id: 'planters-arrive',
       year: '1800s',
       title: 'The planters arrive',
       caption:
@@ -230,6 +237,7 @@ Atlas.addScenario({
       notes: 'Ask: what happens to a forest when it is cleared for one crop? (Compare with the shade coffee two steps on.)',
     },
     {
+      id: 'tiny-fungus',
       year: 1869,
       title: 'A tiny fungus',
       caption:
@@ -246,6 +254,7 @@ Atlas.addScenario({
         'and it grows lower down.',
     },
     {
+      id: 'where-coffee-grows-today',
       title: 'Where coffee grows today',
       caption:
         '<b>Karnataka</b> grows about 70% of India\'s coffee, <b>Kerala</b> about 20% and <b>Tamil Nadu</b> about 5%. ' +
@@ -277,6 +286,7 @@ Atlas.addScenario({
         'arabica, about 70% robusta.',
     },
     {
+      id: 'why-the-hills',
       title: 'Why the hills?',
       caption:
         'Coffee likes it warm but not hot, and wet but not soggy: the slopes of the <b>Western Ghats</b>, about 500 to 1,500 m ' +
@@ -303,6 +313,7 @@ Atlas.addScenario({
         'trees, even elephants pass through the estates. Link to the monsoon map and the relief map.',
     },
     {
+      id: 'year-on-a-coffee-estate',
       title: 'A year on a coffee estate',
       caption:
         'In March or April the first rain makes every bush <b>flower at once</b>, white and scented. The cherries take ' +
@@ -317,6 +328,7 @@ Atlas.addScenario({
         'through the four pictures in order: flower, ripening (a short clip), ripe, drying.',
     },
     {
+      id: 'beans-that-ride-the-monsoon',
       title: 'Beans that ride the monsoon',
       caption:
         'Long ago, coffee from the Malabar coast spent months at sea on its way round Africa to Europe. The damp air made ' +
@@ -339,6 +351,7 @@ Atlas.addScenario({
         'coffee monsooned on this coast may use the name.',
     },
     {
+      id: 'cup-of-filter-coffee',
       title: 'A cup of filter coffee',
       caption:
         'In South India coffee is made in a two-part steel <b>filter</b>: hot water drips slowly through the ground coffee, ' +
@@ -358,6 +371,7 @@ Atlas.addScenario({
         'kids pour between two cups and see who makes the best froth.',
     },
     {
+      id: 'from-indian-hills',
       title: 'From Indian hills to the world',
       caption:
         'India grows about <b>3%</b> of the world\'s coffee and sells most of it abroad. <b>Italy</b> is the biggest buyer, ' +

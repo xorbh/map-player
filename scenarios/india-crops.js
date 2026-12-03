@@ -182,6 +182,7 @@ Atlas.addScenario({
   },
   steps: [
     {
+      id: 'what-grows-where',
       title: 'What grows where?',
       caption:
         'Nearly half of India\'s workers grow food. What a farmer can grow depends on <b>rain</b>, ' +
@@ -193,6 +194,7 @@ Atlas.addScenario({
         'Ask where each one was grown, then find out as you go through the map.',
     },
     {
+      id: 'three-seasons',
       title: 'Three seasons',
       caption:
         'Indian farmers have three crop seasons: <b>kharif</b> in the monsoon, <b>rabi</b> in winter and <b>zaid</b> ' +
@@ -204,6 +206,7 @@ Atlas.addScenario({
         'Ask: which season are we in now? What would the farmers near us be sowing?',
     },
     {
+      id: 'rice',
       title: 'Rice',
       caption:
         'Rice needs heat and a lot of water: over 100 cm of rain, or canals. It grows in the wet east, the ' +
@@ -221,6 +224,7 @@ Atlas.addScenario({
         'a good question for older children.',
     },
     {
+      id: 'wheat',
       title: 'Wheat',
       caption:
         'Wheat likes a <b>cool winter</b> and 50–75 cm of rain spread over its growing season. It grows on the ' +
@@ -237,6 +241,7 @@ Atlas.addScenario({
         "India's granary: the Green Revolution of the 1960s began there.",
     },
     {
+      id: 'millets',
       title: 'Millets',
       caption:
         'Millets grow where it is too dry or the soil too poor for rice and wheat. They are full of iron and fibre. ' +
@@ -254,6 +259,7 @@ Atlas.addScenario({
         'Ask who has eaten bajra roti, jowar bhakri or ragi mudde.',
     },
     {
+      id: 'pulses',
       clear: true,
       title: 'Pulses',
       caption:
@@ -269,6 +275,7 @@ Atlas.addScenario({
         'Madhya Pradesh grows the most. Ask which dal they ate this week.',
     },
     {
+      id: 'sugarcane',
       title: 'Sugarcane',
       caption:
         'A tall grass that needs heat, lots of water and a whole year to grow. India grows more of it than any ' +
@@ -280,6 +287,7 @@ Atlas.addScenario({
       notes: 'Uttar Pradesh grows the most sugarcane, then Maharashtra.',
     },
     {
+      id: 'oilseeds',
       title: 'Oilseeds',
       caption:
         'Our cooking oil comes from seeds and nuts: <b>groundnut, mustard, soybean, sesame (til)</b>, sunflower and coconut.',
@@ -298,6 +306,7 @@ Atlas.addScenario({
         'Check the oil bottle at home: which seed is it from?',
     },
     {
+      id: 'fibres',
       clear: true,
       title: 'Fibres: cotton and jute',
       caption:
@@ -320,6 +329,7 @@ Atlas.addScenario({
         'wove it 4,500 years ago. Jute rots away, so a jute bag can replace a plastic one.',
     },
     {
+      id: 'tea',
       clear: true,
       title: 'Tea',
       caption:
@@ -340,6 +350,7 @@ Atlas.addScenario({
         'leaves are picked by hand.',
     },
     {
+      id: 'coffee',
       clear: true,
       title: 'Coffee, rubber and spices',
       caption:
@@ -360,6 +371,7 @@ Atlas.addScenario({
         'drew Roman, Arab and later European traders to the Malabar coast.',
     },
     {
+      id: 'which-crop-would-you-grow',
       clear: true,
       title: 'Which crop would you grow?',
       caption:

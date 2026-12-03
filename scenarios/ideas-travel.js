@@ -12,6 +12,7 @@ Atlas.addScenario({
   showStates: false,
   steps: [
     {
+      id: 'buddha-in-the-ganga-valley',
       year: 'c. 450 BCE',
       title: 'The Buddha in the Ganga valley',
       caption:
@@ -30,6 +31,7 @@ Atlas.addScenario({
         'Many Buddhist pilgrims today visit these four places.',
     },
     {
+      id: 'ashoka-sends-out-teachers',
       year: 'c. 250 BCE',
       title: 'Ashoka sends out teachers',
       caption:
@@ -54,6 +56,7 @@ Atlas.addScenario({
         'tell us about these missions.',
     },
     {
+      id: 'over-the-mountains-to-china',
       year: '1st century',
       title: 'Over the mountains to China',
       caption:
@@ -73,6 +76,7 @@ Atlas.addScenario({
         'Dunhuang\'s Mogao caves, painted by Buddhists over a thousand years, are still there. Link to the Silk Road map.',
     },
     {
+      id: 'on-to-korea-and-japan',
       year: '372–552',
       title: 'On to Korea and Japan',
       caption:
@@ -89,6 +93,7 @@ Atlas.addScenario({
         'by an Indian monk, Bodhisena.',
     },
     {
+      id: 'xuanzang-walks-to-nalanda',
       year: '629–645',
       title: 'Xuanzang walks to Nalanda',
       caption:
@@ -112,6 +117,7 @@ Atlas.addScenario({
         'is still one of the best sources on 7th-century India, and inspired the Chinese novel Journey to the West.',
     },
     {
+      id: 'across-the-sea',
       year: '700–900',
       title: 'Across the sea: South-East Asia',
       caption:
@@ -135,6 +141,7 @@ Atlas.addScenario({
         '(Food, words, music, games, writing.) Many South-East Asian scripts grew from South Indian ones.',
     },
     {
+      id: 'chola-navy',
       year: 1025,
       title: 'The Chola navy',
       caption:
@@ -158,6 +165,7 @@ Atlas.addScenario({
         'Cholapuram, "the city of the Chola who took the Ganga". The raid was about trade: who taxes the ships.',
     },
     {
+      id: 'angkor-wat',
       year: 'c. 1150',
       title: 'Angkor Wat',
       caption:
@@ -174,6 +182,7 @@ Atlas.addScenario({
         'the Ramakien, and Ayutthaya, the old Thai capital, is named after Ayodhya. Thai kings still take the name Rama.',
     },
     {
+      id: 'ideas-travel-without-armies',
       year: null,
       title: 'Ideas travel without armies',
       caption:

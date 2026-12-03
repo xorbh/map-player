@@ -12,6 +12,7 @@ Atlas.addScenario({
   showStates: false,
   steps: [
     {
+      id: 'silk-from-china',
       year: 'c. 100 BCE',
       title: 'Silk from China',
       caption:
@@ -32,6 +33,7 @@ Atlas.addScenario({
         'each time. The name "Silk Road" was only invented in 1877, by a German geographer, Ferdinand von Richthofen.',
     },
     {
+      id: 'india-on-the-silk-road',
       title: 'India on the Silk Road',
       caption:
         'India joined the web by land through <b>Taxila</b> and by sea from ports like <b>Bharuch</b> and ' +
@@ -53,6 +55,7 @@ Atlas.addScenario({
         'still dug up in South India. The sea route used the monsoon winds (see the monsoon map).',
     },
     {
+      id: 'number-for-nothing',
       year: 628,
       title: 'A number for nothing: zero',
       caption:
@@ -67,6 +70,7 @@ Atlas.addScenario({
         'sums easy. A famous early zero is carved on a temple wall in Gwalior, dated 876.',
     },
     {
+      id: 'to-baghdad-and-the-house',
       year: 825,
       title: 'To Baghdad and the House of Wisdom',
       caption:
@@ -82,6 +86,7 @@ Atlas.addScenario({
         '(arqam hindiyya).',
     },
     {
+      id: 'to-europe',
       year: 1202,
       title: 'To Europe',
       caption:
@@ -98,6 +103,7 @@ Atlas.addScenario({
         'because accounts were faster; some cities at first banned them because they were easier to forge.',
     },
     {
+      id: 'same-seas-today',
       year: 'Today',
       title: 'The same seas today: Indians in the Gulf',
       caption:
@@ -129,6 +135,7 @@ Atlas.addScenario({
         'the 1970s; today many come from Uttar Pradesh, Bihar, Tamil Nadu and Andhra Pradesh too.',
     },
     {
+      id: 'money-sent-home',
       title: 'Money sent home',
       caption:
         'Workers send part of their pay home to their families. India receives more money this way than any other ' +
@@ -144,6 +151,7 @@ Atlas.addScenario({
         'this money changed towns in Kerala? (Houses, schools, hospitals, shops.) What is hard for families living apart?',
     },
     {
+      id: 'dhows',
       title: 'Dhows: the old trade still sails',
       caption:
         'In <b>Mandvi</b>, in Kutch, carpenters still build big wooden ships called <b>dhows</b> by hand. Dhows still ' +

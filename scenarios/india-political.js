@@ -8,6 +8,7 @@ Atlas.addScenario({
   center: 80,
   steps: [
     {
+      id: 'india',
       title: 'India',
       caption: 'Our country, seen from above like a bird.',
       view: { bbox: [40, -10, 120, 50] },
@@ -15,6 +16,7 @@ Atlas.addScenario({
       notes: 'Ask: what is around India? Water on three sides, mountains on the fourth.',
     },
     {
+      id: '28-states-and-8-union',
       title: '28 states and 8 union territories',
       caption: 'Each colour is one state or union territory. Neighbours never share a colour.',
       view: { countries: 'India', pad: 1.06 },
@@ -26,6 +28,7 @@ Atlas.addScenario({
         'Click a state to show its name. Scroll to zoom in.',
     },
     {
+      id: 'which-state-is-this',
       title: 'Which state is this?',
       caption: 'Point at a state and say its name. <b>Click it</b> to check.',
       stateLabels: false,
@@ -34,6 +37,7 @@ Atlas.addScenario({
         'Press 0 to clear all the names you clicked. Press L anytime to hide or show labels.',
     },
     {
+      id: 'indias-neighbours',
       title: "India's neighbours",
       caption:
         'India shares land borders with <b>7 countries</b>. Sri Lanka and the Maldives are neighbours across the sea.',
@@ -51,6 +55,7 @@ Atlas.addScenario({
         'might draw this differently.',
     },
     {
+      id: 'capitals',
       title: 'Capitals',
       caption: 'Every neighbour has a capital city. Which is closest to Delhi?',
       markers: [

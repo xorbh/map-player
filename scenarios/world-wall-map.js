@@ -9,6 +9,7 @@ Atlas.addScenario({
   style: 'trace',
   steps: [
     {
+      id: 'continents-only',
       title: 'Continents only',
       borders: false,
       showStates: false,
@@ -18,12 +19,14 @@ Atlas.addScenario({
         'This map is "Equal Earth": every country is its true size, unlike most wall maps (see the true-size map).',
     },
     {
+      id: 'country-borders',
       title: 'Country borders',
       borders: true,
       notes:
         'Optional: trace the borders lightly now, or come back to this step each week to add only that week\'s region.',
     },
     {
+      id: 'key-lines',
       title: 'Key lines',
       lines: [
         { lat: 0, label: 'Equator 0°' },
@@ -39,6 +42,7 @@ Atlas.addScenario({
         'and India\'s standard meridian (82.5°E, the line that sets IST).',
     },
     {
+      id: 'continents-and-oceans',
       title: 'Continents and oceans',
       borders: false,
       labels: [

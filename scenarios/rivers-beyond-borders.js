@@ -12,6 +12,7 @@ Atlas.addScenario({
   rivers: ['Indus', 'Ganga', 'Yamuna', 'Brahmaputra', 'Dihang', 'Yarlung', 'Sutlej', 'Narmada', 'Godavari', 'Krishna', 'Kaveri'],
   steps: [
     {
+      id: 'indias-great-rivers',
       title: 'India\'s great rivers',
       caption:
         'Here are India\'s biggest rivers. <b>Guess first:</b> which of them start inside India, and which ' +
@@ -21,6 +22,7 @@ Atlas.addScenario({
         'the Indus, the Sutlej and the Brahmaputra, start in Tibet, in China. The southern rivers all start in India.',
     },
     {
+      id: 'one-mountain',
       title: 'One mountain, four rivers',
       caption:
         'In Tibet stands <b>Mount Kailash</b>, beside the lake <b>Mansarovar</b>. Within about 100 km of it, four ' +
@@ -47,6 +49,7 @@ Atlas.addScenario({
         'The Karnali runs south through Nepal and joins the Ganga in India as the Ghaghara.',
     },
     {
+      id: 'indus-gave-india-its-name',
       year: 'Indus',
       title: 'The Indus gave India its name',
       caption:
@@ -66,6 +69,7 @@ Atlas.addScenario({
         'Mohenjo-daro on the Indus). It is about 3,180 km long.',
     },
     {
+      id: 'punjab',
       year: null,
       title: 'Punjab: the land of five rivers',
       caption:
@@ -84,6 +88,7 @@ Atlas.addScenario({
         'That is why the next step, the treaty, was needed.',
     },
     {
+      id: 'sharing-the-water',
       year: 1960,
       title: 'Sharing the water: the Indus Waters Treaty',
       caption:
@@ -106,6 +111,7 @@ Atlas.addScenario({
         'In April 2025 India announced it was holding the treaty "in abeyance"; check the news for what has happened since.',
     },
     {
+      id: 'one-river',
       year: 'Brahmaputra',
       title: 'One river, three names',
       caption:
@@ -127,6 +133,7 @@ Atlas.addScenario({
         'worries India and Bangladesh downstream. In Bangladesh the river is called the Jamuna.',
     },
     {
+      id: 'ganga',
       year: 'Ganga',
       title: 'The Ganga: born in India, fed by Nepal',
       caption:
@@ -146,6 +153,7 @@ Atlas.addScenario({
         'called the "sorrow of Bihar" for its floods, and the Ghaghara are not in this map\'s river data.',
     },
     {
+      id: 'into-bangladesh',
       year: null,
       title: 'Into Bangladesh: the biggest delta in the world',
       caption:
@@ -167,6 +175,7 @@ Atlas.addScenario({
         'India and Bangladesh signed a Ganga water-sharing treaty in 1996. Many more rivers cross this border.',
     },
     {
+      id: 'upstream-and-downstream',
       title: 'Upstream and downstream',
       caption:
         'Rivers don\'t stop at borders. <b>China</b> is upstream of India; India is upstream of <b>Pakistan</b> ' +

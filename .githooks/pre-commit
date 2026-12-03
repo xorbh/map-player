@@ -1,0 +1,10 @@
+#!/bin/sh
+# Before each commit, check the maps being committed: every map and step has an id, every
+# file in scenarios/ is listed in index.html, and every Meanwhile link works.
+# Turned on by  npm install  (or once by hand:  git config core.hooksPath .githooks).
+if git diff --cached --name-only | grep -qE '^(scenarios/|index\.html$|js/atlas\.js$)'; then
+  node tools/check.mjs --staged || {
+    echo "Fix the above (npm run add-ids writes missing step ids), then commit again." >&2
+    exit 1
+  }
+fi

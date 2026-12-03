@@ -17,4 +17,41 @@ window.Atlas = {
   addPlaces(places) {
     Object.assign(this.places, places);
   },
+
+  // "Meanwhile" links between steps of different maps (scenarios/links.js):
+  //   Atlas.addLinks([{ a: 'coffee/seven-beans', b: 'mughal-empire/aurangzeb', note: '…' }])
+  links: [],
+  addLinks(list) {
+    this.links.push(...[].concat(list || []));
+  },
+
+  // A step's year as a range of years, for matching steps of different maps that happened at the
+  // same time:  1700 → [1700, 1700],  'c. 1670' → [1670, 1670],  '1696–1720s' → [1696, 1729],
+  // '1500s–1600s' → [1500, 1699],  'c. 450 BCE' → [-450, -450],  '1st century' → [1, 100].
+  // A step can give its own with  when: 1670  or  when: [1858, 1947].  'Today' and text without a
+  // year (or a date like '1 June') give null: those steps are not matched.
+  yearRange(y) {
+    if (y == null || y === '' || y === false) return null;
+    if (typeof y === 'number') return [y, y];
+    if (Array.isArray(y)) return y.length ? [Math.min(...y), Math.max(...y)] : null;
+    const s = String(y);
+    if (/\b(today|now)\b/i.test(s)) return null;
+    // A date in the year ('1 June', 'December'), as the monsoon map uses: not a year.
+    if (/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/i.test(s)) return null;
+    const bce = /\bBCE?\b/.test(s);
+    const century = s.match(/(\d+)(st|nd|rd|th)\s+century/i);
+    if (century) {
+      const c = +century[1];
+      return bce ? [-c * 100, -(c * 100 - 99)] : [c * 100 - 99, c * 100];
+    }
+    const nums = [...s.matchAll(/(\d{1,4})(s?)(?!\d)/g)].map((m) => {
+      const n = +m[1];
+      const span = m[2] ? (n % 100 === 0 ? 99 : 9) : 0;
+      return bce ? [-n, -n] : [n, n + span];
+    });
+    if (!nums.length) return null;
+    const lo = Math.min(...nums.map((r) => r[0]));
+    const hi = Math.max(...nums.map((r) => r[1]));
+    return [lo, hi];
+  },
 };

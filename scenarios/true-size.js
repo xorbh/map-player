@@ -9,18 +9,21 @@ Atlas.addScenario({
   frame: [-180, -58, 180, 84],
   steps: [
     {
+      id: 'map-on-most-classroom-walls',
       title: 'The map on most classroom walls',
       caption: 'This is the <b>Mercator</b> map (1569). Which looks bigger: <b>Greenland</b> or <b>India</b>?',
       countries: { Greenland: 'blue', India: 'saffron' },
       notes: "Let them guess and commit to an answer before you go on. Write the guesses down.",
     },
     {
+      id: 'and-africa',
       title: 'And Africa?',
       caption: 'Greenland looks almost as big as <b>Africa</b> on this map.',
       continents: { Africa: 'green' },
       notes: 'Ask: does that seem right? How could we check? (Orange peel from earlier, the globe, the atlas data pages.)',
     },
     {
+      id: 'slide-greenland-onto-india',
       title: 'Slide Greenland onto India',
       caption:
         'Moved down to India, Greenland <b>shrinks</b>. Greenland is about 2.2 million km². India is about 3.3 million km².',
@@ -30,6 +33,7 @@ Atlas.addScenario({
         'Mercator stretches things more the closer they are to the poles; near the Equator the stretch is small.',
     },
     {
+      id: 'every-country-at-its-true',
       title: 'Every country at its true size',
       caption: 'This is an <b>equal-area</b> map. Now Africa is the giant: about <b>14 Greenlands</b>.',
       projection: 'equalEarth',
@@ -40,6 +44,7 @@ Atlas.addScenario({
         'where most people live.',
     },
     {
+      id: 'africa-is-a-giant',
       title: 'Africa is a giant',
       caption: '<b>India</b>, <b>China</b> and the <b>USA</b> all fit inside Africa, with room left over.',
       view: { bbox: [-25, -38, 60, 40] },

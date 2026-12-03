@@ -11,6 +11,7 @@ Atlas.addScenario({
   showStates: false,
   steps: [
     {
+      id: 'where-does-the-rain-come',
       title: 'Where does the rain come from?',
       caption:
         'About <b>three-quarters</b> of India\'s rain falls in just four months, June to September. ' +
@@ -29,6 +30,7 @@ Atlas.addScenario({
         'Keep the answers on the board and check them at the end.',
     },
     {
+      id: 'land-heats-up-faster',
       year: 'May',
       title: 'The land heats up faster than the sea',
       caption:
@@ -46,6 +48,7 @@ Atlas.addScenario({
         'Sand (land) heats much faster. At night it also cools faster, which is why winter turns the wind round.',
     },
     {
+      id: 'wind-crosses-the-equator',
       year: 'June',
       title: 'The wind crosses the Equator and turns',
       caption:
@@ -62,6 +65,7 @@ Atlas.addScenario({
         'curves to the right, south of it to the left. Just name it; no need to explain the physics yet.',
     },
     {
+      id: 'two-branches',
       year: 'June',
       title: 'Two branches',
       caption:
@@ -84,6 +88,7 @@ Atlas.addScenario({
         'Chennai about 1,400 mm). The Himalayas stop the wet air going north, which is why Tibet is a cold desert.',
     },
     {
+      id: 'monsoon-arrives-in-kerala',
       year: '1 June',
       title: 'The monsoon arrives in Kerala',
       caption:
@@ -98,6 +103,7 @@ Atlas.addScenario({
         'monsoon can be a week or more early or late. The state colours on the next steps are rough.',
     },
     {
+      id: 'mumbai-and-the-north-east',
       year: '11 June',
       title: 'Mumbai and the north-east',
       caption:
@@ -116,6 +122,7 @@ Atlas.addScenario({
       ],
     },
     {
+      id: 'delhi-waits-until-the-end',
       year: '27 June',
       title: 'Delhi waits until the end of June',
       caption:
@@ -134,6 +141,7 @@ Atlas.addScenario({
       markers: [{ at: 'Delhi', label: 'Delhi 27 June', side: 'right' }],
     },
     {
+      id: 'whole-country',
       year: '8 July',
       title: 'The whole country',
       caption:
@@ -158,6 +166,7 @@ Atlas.addScenario({
         'the Aravalli hills run the same way as the wind, so they don\'t force it to rise and rain).',
     },
     {
+      id: 'winter',
       year: 'December',
       title: 'Winter: the wind turns round',
       caption:
@@ -177,6 +186,7 @@ Atlas.addScenario({
         'The Himalayas also shield north India from the coldest Central Asian winds.',
     },
     {
+      id: 'sailing-with-the-monsoon',
       year: null,
       title: 'Sailing with the monsoon',
       caption:

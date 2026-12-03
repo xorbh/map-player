@@ -10,7 +10,7 @@
   <svg id="map" aria-label="Map"></svg>
 
   <div id="caption" class="panel">
-    <div id="cap-year"></div>
+    <div class="year-row"><div id="cap-year"></div><button id="cap-mw" class="mw-badge" title="Meanwhile: other maps at this time (T)" aria-controls="meanwhile" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>Meanwhile <b></b></button></div>
     <h1 id="cap-title"></h1>
     <p id="cap-text"></p>
     <div id="cap-clock"></div>
@@ -20,7 +20,7 @@
   <aside id="panel" class="panel" hidden>
     <button id="p-close" class="close" title="Close (Esc) · V hides and shows">✕</button>
     <header>
-      <div id="p-year"></div>
+      <div class="year-row"><div id="p-year"></div><button id="p-mw" class="mw-badge" title="Meanwhile: other maps at this time (T)" aria-controls="meanwhile" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>Meanwhile <b></b></button></div>
       <h1 id="p-title"></h1>
       <p id="p-text"></p>
       <div id="p-clock"></div>
@@ -41,6 +41,17 @@
       <button id="p-print" title="Print this card">🖨 Print</button>
     </nav>
   </aside>
+
+  <aside id="meanwhile" class="panel" aria-label="Meanwhile" hidden>
+    <header>
+      <div class="mw-kicker"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>Meanwhile</div>
+      <h2 id="mw-when"></h2>
+      <button id="mw-close" class="close" title="Close (Esc or T)">✕</button>
+    </header>
+    <div id="mw-list"></div>
+    <footer><kbd>↑</kbd><kbd>↓</kbd> choose · <kbd>Enter</kbd> go · <kbd>T</kbd> close · <kbd>B</kbd> come back</footer>
+  </aside>
+  <button id="mw-back" class="panel" title="Back where you were (B)" hidden>← <span></span></button>
 
   <div id="lightbox" hidden>
     <img id="lightbox-img" alt="">
@@ -79,6 +90,8 @@
       <tr><td><kbd>Home</kbd><kbd>End</kbd></td><td>First / last step</td></tr>
       <tr><td><kbd>P</kbd></td><td>Play through the steps on their own</td></tr>
       <tr><td><kbd>M</kbd></td><td>Choose another map</td></tr>
+      <tr><td><kbd>T</kbd> or click the clock by the year</td><td>Meanwhile: what other maps show at the same time; pick one to jump there</td></tr>
+      <tr><td><kbd>B</kbd></td><td>After a Meanwhile jump, come back where you were</td></tr>
       <tr><td><kbd>F</kbd></td><td>Full screen</td></tr>
       <tr><td><kbd>L</kbd></td><td>Hide or show the names (quiz mode)</td></tr>
       <tr><td><kbd>S</kbd></td><td>Change the look: atlas, night, trace (black outlines for the wall map)</td></tr>
@@ -126,6 +139,9 @@
   <script src="scenarios/silk-road.js"></script>
   <script src="scenarios/coffee.js"></script>
   <script src="scenarios/beer.js"></script>
+
+  <!-- Meanwhile links between steps of different maps: keep this after every map -->
+  <script src="scenarios/links.js"></script>
 
   <script src="js/relief.js"></script> <!-- loads data/relief.js only when a map uses relief -->
   <script src="js/player.js"></script>

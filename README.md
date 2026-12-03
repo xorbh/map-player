@@ -14,6 +14,7 @@ It also works offline: download the repo (green **Code** button → **Download Z
 | ← · PgUp | Back: the previous picture, then the previous step |
 | P | Play the steps on their own |
 | M | Choose a map |
+| T · B | Meanwhile: what other maps show at the same time (or click the clock by the year) · come back after a jump |
 | F | Full screen |
 | L | Hide or show the names (quiz mode) |
 | S | Change the look: **atlas**, **night**, **trace** (black outlines on white, for tracing the wall map) |
@@ -24,7 +25,7 @@ It also works offline: download the repo (green **Code** button → **Download Z
 | Click | Show a country's or state's name |
 | Drag, scroll | Move and zoom by hand; the next step flies back |
 
-The address bar remembers the scenario and step (for example `index.html#mughal-empire/3`), so you can bookmark a starting point.
+The address bar remembers the map and step (for example `index.html#coffee/seven-beans`), so you can bookmark a starting point or send someone straight to a step. Old links with a step number (`#mughal-empire/3`) still work.
 
 ## The maps so far
 
@@ -48,22 +49,26 @@ The address bar remembers the scenario and step (for example `index.html#mughal-
 ## Making a new scenario
 
 1. Copy a file in `scenarios/` (the Mughal one shows almost everything) and give it a new `id`.
-2. Add a `<script src="scenarios/your-file.js"></script>` line to `index.html`, in the scenarios block.
-3. Reload. If a name is misspelt, a red message at the top says so and lists the names that do exist.
+2. Add a `<script src="scenarios/your-file.js"></script>` line to `index.html`, in the scenarios block (above `links.js`).
+3. Give **every step an `id`** too: a few lower-case words joined by dashes, different from the map's other steps (`id: 'seven-beans'`). Links and the address bar use them. `npm run add-ids` writes any that are missing, made from the step titles; once a step has an id, keep it even if you change the title.
+4. Reload. If a name is misspelt, a red message at the top says so and lists the names that do exist.
+5. Run `npm run check`. It fails if a map or step has no id, a map file is missing from `index.html`, or a Meanwhile link points nowhere. The same check runs before every commit (`npm install` turns it on) and stops the commit until it passes.
 
 Each step **inherits** everything from the step before, so you only write what changes. `title`, `caption` and `notes` belong to their own step only. Arrows, markers and labels **add up** from step to step (earlier ones fade a little); write `clear: true` in a step to start them afresh.
 
 ```js
 Atlas.addScenario({
-  id: 'silk-road',                  // used in the address bar
+  id: 'silk-road',                  // used in the address bar and in links
   title: 'The Silk Road',
   group: 'History',               // heading in the menu
+  color: 'gold',                    // optional: this map's colour in Meanwhile lists
   description: 'One line for the menu.',
   contributor: { name: 'Sam', photo: 'media/coffee/contributor-sam.jpg' },  // optional: shown on the menu card
   projection: 'equalEarth',         // equalEarth (true sizes) · mercator · naturalEarth · equirectangular
   center: 80,                       // longitude at the middle of the world map (0 = Greenwich)
   steps: [
     {
+      id: 'step-title',             // required: unique in this map, never changed once linked to
       year: 100,                    // big number in the caption box (optional)
       title: 'Step title',
       caption: 'Text for the kids. <b>Bold</b> shows in the accent colour.',
@@ -114,6 +119,23 @@ Atlas.addScenario({
 **Day and night:** `night: { date: 'Mar 20', ist: 6 }` shades the night side of the Earth and puts a ☀ where the Sun is overhead; the caption shows the date and time. Moving to the next step runs the clock forward to the new time, and `turns: 1` adds a whole day's spin (`seconds` sets how long it takes). `night: 'now'` uses the computer's clock. A marker with `clock: 5.5` (hours from UTC) shows the local time next to its name.
 
 **Names** follow Natural Earth's spelling: `United States`, `Republic of Korea`, `Democratic Republic of the Congo`, `Côte d'Ivoire`. States use full names, such as `Jammu and Kashmir` and `Andaman and Nicobar`.
+
+## Meanwhile: linking maps in time
+
+A step can show what other maps were showing at the same time. When there is something, a clock with a count appears next to the step's year; press **T** (or click it) and a list opens on the left. Pick one and the player jumps to that step of the other map; **B** (or the button at the top left) comes back.
+
+The list has two parts:
+
+- **Links you write**, with one line to say why they belong together. They live in `scenarios/links.js`, all in one place, and each one shows on **both** steps:
+
+  ```js
+  Atlas.addLinks([
+    { a: 'coffee/seven-beans', b: 'mughal-empire/aurangzeb', note: 'Who was emperor when the seven beans arrived?' },
+  ]);
+  ```
+
+  A step is named by its map's id and its own id. `noteB` gives different words when the link is seen from step `b`.
+- **Also around this time**: steps of other maps the player matches by year, nearest first (up to two per map and five in all). It reads the `year` the step shows (or inherits): `1700`, `'c. 1670'`, `'1696–1720s'`, `'1500s–1600s'`, `'c. 450 BCE'`, `'1st century'`. 'Today' and dates like `'1 June'` are not matched. A step can give its years with `when: 1670` or `when: [1858, 1947]`, or stay out of the matching with `meanwhile: false`. Steps count as "around this time" within 25 years after 1500, 50 years before that, and 100 years BCE.
 
 ## Pictures
 
