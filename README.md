@@ -1,0 +1,129 @@
+# Map Player
+
+A full-screen map for the projector. Each map is a **scenario**: a list of steps you click through while you teach. A step can zoom, colour countries or states, show historical borders, draw arrows, drop markers and show a caption.
+
+**Try it online:** https://xorbh.github.io/map-player/
+
+It also works offline: download the repo (green **Code** button → **Download ZIP**), unzip it, **double-click `index.html`** (Chrome or Safari), press **F** for full screen and **M** to choose a map.
+
+## Keys
+
+| Key | What it does |
+|---|---|
+| → · Space · PgDn | Next step (a presentation clicker works too) |
+| ← · PgUp | Previous step |
+| P | Play the steps on their own |
+| M | Choose a map |
+| F | Full screen |
+| L | Hide or show the names (quiz mode) |
+| S | Change the look: **atlas**, **night**, **trace** (black outlines on white, for tracing the wall map) |
+| G · R | Latitude/longitude grid · rivers |
+| C · N | Hide the caption · show parent notes |
+| 0 | Clear clicked names and fly back to the step's view |
+| Click | Show a country's or state's name |
+| Drag, scroll | Move and zoom by hand; the next step flies back |
+
+The address bar remembers the scenario and step (for example `index.html#mughal-empire/3`), so you can bookmark a starting point.
+
+## The maps so far
+
+| Scenario | What it shows |
+|---|---|
+| India: states and neighbours | Every state and union territory, a quiz step, the neighbours and their capitals |
+| Big Wall Map: world outline to trace | Black outlines to trace onto paper, then the Equator, Tropics and key lines |
+| Greenland, India and the true size of Africa | Why flat maps lie: Mercator vs Equal Earth, with countries slid to compare sizes |
+| India's Earth address | Latitude and longitude, the Tropic of Cancer's 8 states, why IST is UTC+5:30 |
+| The Mughal Empire, 1526–1857 | From Babur at Panipat to the last emperor's exile, on historical borders |
+
+## Making a new scenario
+
+1. Copy a file in `scenarios/` (the Mughal one shows almost everything) and give it a new `id`.
+2. Add a `<script src="scenarios/your-file.js"></script>` line to `index.html`, in the scenarios block.
+3. Reload. If a name is misspelt, a red message at the top says so and lists the names that do exist.
+
+Each step **inherits** everything from the step before, so you only write what changes. `title`, `caption` and `notes` belong to their own step only. Arrows, markers and labels **add up** from step to step (earlier ones fade a little); write `clear: true` in a step to start them afresh.
+
+```js
+Atlas.addScenario({
+  id: 'silk-road',                  // used in the address bar
+  title: 'The Silk Road',
+  group: 'History',               // heading in the menu
+  description: 'One line for the menu.',
+  projection: 'equalEarth',         // equalEarth (true sizes) · mercator · naturalEarth · equirectangular
+  center: 80,                       // longitude at the middle of the world map (0 = Greenwich)
+  steps: [
+    {
+      year: 100,                    // big number in the caption box (optional)
+      title: 'Step title',
+      caption: 'Text for the kids. <b>Bold</b> shows in the accent colour.',
+      notes: 'For the parent. Press N to see it.',
+
+      view: { bbox: [40, 5, 120, 50] },   // [west, south, east, north]
+      // or: view: 'world' · { countries: 'India' } · { countries: ['India', 'China'] } · { center: 'Delhi', zoom: 6 }
+
+      countries: { India: 'saffron', China: 'red' },   // colour countries
+      states: { Kerala: 'green' },                     // colour Indian states
+      continents: { Africa: 'green' },
+      political: 'states',          // every state a different soft colour ('countries', 'states', 'both' or false)
+      countryLabels: true,          // names for all countries that fit (or a list of names)
+      stateLabels: true,
+      highlightLabels: false,       // coloured places are named unless this is false
+      borders: true,                // country borders
+      showStates: true,             // India's state borders
+      rivers: ['Ganga', 'Indus', 'Brahmaputra'],  // true for all rivers, a list to name and thicken some
+      graticule: 15,                // lat/long grid every 15°
+
+      lines: [{ lat: 23.44, label: 'Tropic of Cancer' }, { lon: 82.5, label: 'IST', color: 'saffron', dash: true }],
+      boxes: [{ bbox: [68, 8, 97, 37], label: "India's Earth address" }],
+
+      markers: [{ at: 'Samarkand', kind: 'city' }, { at: 'Delhi', kind: 'capital', side: 'left' },
+                { at: [75.8, 11.3], icon: '⛵', label: 'Calicut 1498', side: 'below' }],
+      arrows: [{ from: "Xi'an", via: ['Samarkand', 'Baghdad'], to: 'Istanbul', label: 'silk', token: '🐫', color: 'gold' }],
+      labels: [{ at: 'Indian Ocean', text: 'Indian Ocean', style: 'ocean' }],
+
+      history: { year: 1600, colors: { 'Mughal Empire': 'red' }, names: { 'Mughal Empire': 'Mughals' } },
+      ghosts: [{ country: 'Greenland', to: [80, 23], turn: 0, label: 'Greenland' }],  // true-size outline slid across the globe
+
+      style: 'night',               // atlas · night · trace
+      duration: 8,                  // seconds on this step when playing with P
+    },
+  ],
+});
+```
+
+**Colours:** `saffron`, `red`, `green`, `blue`, `purple`, `teal`, `brown`, `pink`, `gold`, `grey`, or any CSS colour such as `'#2a9d8f'`.
+
+**Places:** `at`, `from`, `to` and `via` take `[longitude, latitude]` (east and north positive), a name from `js/places.js`, or a country or state name. Add places you use often to `js/places.js`.
+
+**Arrows:** `curve` bends a two-point arrow (default 0.18, 0 is straight, negative bends the other way). `labelAt` (0–1) moves the label along it. `token` is an emoji that rides on the arrowhead.
+
+**Names** follow Natural Earth's spelling: `United States`, `Republic of Korea`, `Democratic Republic of the Congo`, `Côte d'Ivoire`. States use full names, such as `Jammu and Kashmir` and `Andaman and Nicobar`.
+
+## Historical borders
+
+`history.year` must be one of the years in a history pack. The current pack, `data/history-south-asia.js`, covers **1500, 1530, 1600, 1650, 1700, 1715, 1783 and 1800**, from Persia to Burma. A step's `year` can be anything; when it differs from the borders' year, the caption box says which borders are shown. Colour regions by their name (`'Mughal Empire'`) or by their ruler (`'British East India Company'`); a wrong name brings up a message listing that year's names.
+
+These borders come from [historical-basemaps](https://github.com/aourednik/historical-basemaps) (GPL-3.0). They are approximate, and some regions have odd names (1783 has an East India Company territory called "India"; rename it with `names`). Check them against a book before you teach from them.
+
+## Rebuilding the data
+
+The data packs in `data/` are already built. To add history years or a new region, edit `HISTORY` in `tools/build-data.mjs`, then:
+
+```
+npm install          # once
+npm run build-data   # downloads into .cache/raw (≈70 MB, skipped if already there), writes data/*.js
+```
+
+Add a `<script>` line for any new pack in `index.html`. The base map uses Natural Earth's India point-of-view edition, with Jammu and Kashmir and Ladakh completed to the official boundary.
+
+## How it is built
+
+`js/player.js` is the engine (D3 v7 and topojson, both kept in `vendor/`). Geography is projected once and zoomed with an SVG transform, so moving around stays smooth. Text, arrows and markers are redrawn in screen pixels on every frame, so they stay the same size at any zoom. A projection change (Mercator → Equal Earth) morphs through a simplified copy of the map. For debugging, open the browser console and use `MapPlayer.go(3)` or `MapPlayer.state`.
+
+## Licence and credits
+
+This project is licensed under the **GNU GPL v3** (see `LICENSE`), because it includes data derived from a GPL-3.0 dataset. You may use, change and share it, including your own scenarios, as long as what you share stays under the same licence.
+
+- Historical borders: [aourednik/historical-basemaps](https://github.com/aourednik/historical-basemaps), GPL-3.0. Approximate.
+- Modern countries, states and rivers: [Natural Earth](https://www.naturalearthdata.com/), public domain (India point-of-view edition).
+- Libraries in `vendor/`: [D3](https://d3js.org) and [topojson-client](https://github.com/topojson/topojson-client) by Mike Bostock, ISC licence.

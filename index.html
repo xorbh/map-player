@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Map Player</title>
+  <link rel="stylesheet" href="css/player.css">
+</head>
+<body class="style-atlas">
+  <svg id="map" aria-label="Map"></svg>
+
+  <div id="caption" class="panel">
+    <div id="cap-year"></div>
+    <h1 id="cap-title"></h1>
+    <p id="cap-text"></p>
+    <div id="cap-chip"></div>
+  </div>
+
+  <div id="notes" class="panel">
+    <h4>Parent notes (N to hide)</h4>
+    <div id="notes-text"></div>
+  </div>
+
+  <div id="bar" class="panel">
+    <button id="menu-btn" title="Choose a map (M)">☰</button>
+    <span id="scenario-title"></span>
+    <button id="prev" title="Back (←)">◀</button>
+    <div id="steps"></div>
+    <button id="next" title="Next (→ or space)">▶</button>
+    <button id="play" title="Play / pause (P)">⏵</button>
+    <button id="full-btn" title="Full screen (F)">⛶</button>
+    <button id="help-btn" title="Keys (?)">?</button>
+  </div>
+
+  <div id="menu" class="panel overlay-panel" hidden>
+    <button class="close" data-close title="Close (Esc)">✕</button>
+    <h2>Choose a map</h2>
+    <div id="menu-list"></div>
+  </div>
+
+  <div id="help" class="panel overlay-panel" hidden>
+    <button class="close" data-close title="Close (Esc)">✕</button>
+    <h2>Keys</h2>
+    <table>
+      <tr><td><kbd>→</kbd><kbd>Space</kbd><kbd>PgDn</kbd></td><td>Next step (a presentation clicker works too)</td></tr>
+      <tr><td><kbd>←</kbd><kbd>PgUp</kbd></td><td>Previous step</td></tr>
+      <tr><td><kbd>Home</kbd><kbd>End</kbd></td><td>First / last step</td></tr>
+      <tr><td><kbd>P</kbd></td><td>Play through the steps on their own</td></tr>
+      <tr><td><kbd>M</kbd></td><td>Choose another map</td></tr>
+      <tr><td><kbd>F</kbd></td><td>Full screen</td></tr>
+      <tr><td><kbd>L</kbd></td><td>Hide or show the names (quiz mode)</td></tr>
+      <tr><td><kbd>S</kbd></td><td>Change the look: atlas, night, trace (black outlines for the wall map)</td></tr>
+      <tr><td><kbd>G</kbd></td><td>Latitude and longitude grid</td></tr>
+      <tr><td><kbd>R</kbd></td><td>Rivers</td></tr>
+      <tr><td><kbd>C</kbd></td><td>Hide or show the caption box</td></tr>
+      <tr><td><kbd>N</kbd></td><td>Parent notes for this step</td></tr>
+      <tr><td><kbd>0</kbd></td><td>Clear clicked names and fly back to this step's view</td></tr>
+      <tr><td>Click a country or state</td><td>Show its name (click again to hide it)</td></tr>
+      <tr><td>Drag, scroll</td><td>Move and zoom by hand; the next step flies back</td></tr>
+    </table>
+    <p>Map data: Natural Earth (public domain), India's boundary as the Survey of India draws it.
+      Historical borders: aourednik/historical-basemaps (GPL-3.0), approximate.</p>
+  </div>
+
+  <div id="toasts"></div>
+
+  <!-- Libraries (local copies, no internet needed) -->
+  <script src="vendor/d3.v7.9.0.min.js"></script>
+  <script src="vendor/topojson-client.v3.1.0.min.js"></script>
+
+  <!-- Registry, then map data packs (built by: npm run build-data) -->
+  <script src="js/atlas.js"></script>
+  <script src="js/places.js"></script>
+  <script src="data/base.js"></script>
+  <script src="data/rivers.js"></script>
+  <script src="data/history-south-asia.js"></script>
+
+  <!-- Scenarios: add a line here for each new file in scenarios/. The menu follows this order. -->
+  <script src="scenarios/india-political.js"></script>
+  <script src="scenarios/world-wall-map.js"></script>
+  <script src="scenarios/true-size.js"></script>
+  <script src="scenarios/india-earth-address.js"></script>
+  <script src="scenarios/mughal-empire.js"></script>
+
+  <script src="js/player.js"></script>
+</body>
+</html>

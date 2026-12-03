@@ -1,0 +1,1105 @@
+// The map player. It reads the map packs in Atlas.data and the scenarios in
+// Atlas.scenarios, and plays one scenario step by step on a full-screen SVG.
+// The scenario format is documented in README.md.
+//
+// How drawing works:
+//  - Geography (land, borders, history, rivers, lines) is projected once into the
+//    "geo" group. Zooming only changes that group's transform, so it stays smooth.
+//    The geography is projected again only on a resize or a projection change.
+//  - Text, arrows and markers live in the "overlay" group in screen pixels, so they
+//    keep a fixed size at every zoom. They are repositioned on every animation frame.
+(() => {
+  'use strict';
+
+  const A = window.Atlas;
+
+  // ---------------------------------------------------------------------------
+  // Vocabulary
+
+  // Arrays that add up from step to step (use  clear: true  to start afresh).
+  const ACCUM = ['arrows', 'markers', 'labels'];
+  // Keys that belong to one step only.
+  const PER_STEP = ['title', 'caption', 'notes', 'duration', 'clear'];
+  // Everything else is inherited from the previous step until a step changes it.
+  const DEFAULTS = {
+    view: 'world', projection: 'equalEarth', center: 0, frame: null, style: 'atlas',
+    borders: true, showStates: true, political: false,
+    countries: null, states: null, continents: null,
+    countryLabels: false, stateLabels: false, highlightLabels: true, rivers: false, graticule: false,
+    lines: [], boxes: [], history: null, ghosts: [], year: null,
+    arrows: [], markers: [], labels: [],
+  };
+  const KNOWN = new Set([...Object.keys(DEFAULTS), ...PER_STEP]);
+
+  const PALETTE = {
+    saffron: '#e8892b', red: '#c8412f', green: '#3f8f4f', blue: '#2f6fb0', purple: '#7a4fa3',
+    teal: '#1f8a8a', brown: '#8a5a2b', pink: '#c24f86', gold: '#c9a227', grey: '#7d8790',
+    india: '#e8892b',
+  };
+  const POLITICAL = ['#f2c48d', '#a9d39e', '#f4a7a0', '#b9c7ec', '#e9d78a', '#cdb4e0', '#9fd6cf'];
+  const paint = (c, fallback) => (c === true || c == null ? fallback : PALETTE[c] || c);
+
+  const SHORT_NAMES = {
+    'Dadra and Nagar Haveli and Daman and Diu': 'DNH & DD',
+    'Andaman and Nicobar': 'Andaman & Nicobar',
+    'Jammu and Kashmir': 'Jammu & Kashmir',
+    'United States': 'USA',
+    'Democratic Republic of the Congo': 'DR Congo',
+    'Central African Rep.': 'C. African Rep.',
+  };
+  const shortName = (n) => SHORT_NAMES[n] || n;
+
+  // ---------------------------------------------------------------------------
+  // Data
+
+  if (!A.data.base) {
+    document.body.innerHTML =
+      '<p style="font:20px system-ui;padding:2em">The map data is missing: data/base.js did not load. ' +
+      'Run <code>npm install</code> and then <code>npm run build-data</code> in the map-player folder.</p>';
+    return;
+  }
+
+  const base = A.data.base;
+  const geo = {
+    countries: topojson.feature(base, base.objects.countries).features,
+    states: topojson.feature(base, base.objects.states).features,
+    land: topojson.feature(base, base.objects.land),
+    coast: topojson.mesh(base, base.objects.land),
+    countryBorders: topojson.mesh(base, base.objects.countries, (a, b) => a !== b),
+    stateBorders: topojson.mesh(base, base.objects.states, (a, b) => a !== b),
+    rivers: A.data.rivers ? topojson.feature(A.data.rivers, A.data.rivers.objects.rivers).features : [],
+  };
+
+  // Give neighbouring areas different colours for "political" maps.
+  function greedyColours(topology, objectName, features) {
+    const neighbours = topojson.neighbors(topology.objects[objectName].geometries);
+    features.forEach((f, i) => {
+      const used = new Set(neighbours[i].map((j) => features[j]._pc));
+      let c = 0;
+      while (used.has(c)) c++;
+      f._pc = c;
+    });
+  }
+  // A coarse copy of the countries, drawn on its own while the projection morphs
+  // (re-projecting the full detail every frame is far too slow).
+  function decimate(geometry, tol) {
+    const ring = (pts) => {
+      const out = [pts[0]];
+      for (let i = 1; i < pts.length - 1; i++) {
+        const q = out[out.length - 1];
+        if (Math.abs(pts[i][0] - q[0]) + Math.abs(pts[i][1] - q[1]) > tol) out.push(pts[i]);
+      }
+      out.push(pts[pts.length - 1]);
+      return out.length >= 4 ? out : null;
+    };
+    const poly = (rings) => { const r = rings.map(ring); return r[0] ? r.filter(Boolean) : null; };
+    if (geometry.type === 'Polygon') { const p = poly(geometry.coordinates); return p && { type: 'Polygon', coordinates: p }; }
+    if (geometry.type === 'MultiPolygon') {
+      // Drop small islands, but always keep a country's biggest piece.
+      const span = (rings) => {
+        const xs = rings[0].map((q) => q[0]), ys = rings[0].map((q) => q[1]);
+        return Math.max(...xs) - Math.min(...xs) + Math.max(...ys) - Math.min(...ys);
+      };
+      const spans = geometry.coordinates.map(span);
+      const biggest = spans.indexOf(Math.max(...spans));
+      const ps = geometry.coordinates
+        .filter((c, i) => i === biggest || spans[i] > tol * 4)
+        .map(poly).filter(Boolean);
+      return ps.length ? { type: 'MultiPolygon', coordinates: ps } : null;
+    }
+    return geometry;
+  }
+  geo.lowCountries = geo.countries
+    .map((f) => ({ type: 'Feature', properties: f.properties, _src: f, geometry: f.geometry && decimate(f.geometry, 0.6) }))
+    .filter((f) => f.geometry);
+
+  greedyColours(base, 'countries', geo.countries);
+  greedyColours(base, 'states', geo.states);
+
+  const countryByName = new Map(geo.countries.map((f) => [f.properties.name, f]));
+  const stateByName = new Map(geo.states.map((f) => [f.properties.name, f]));
+  const continents = new Set(geo.countries.map((f) => f.properties.continent));
+  const riverNames = new Set(geo.rivers.map((f) => f.properties.name));
+
+  // Historical layers, cached as GeoJSON per pack and year.
+  const historyCache = new Map();
+  function historyLayer(spec) {
+    const key = `${spec.pack || ''}|${spec.year}`;
+    if (historyCache.has(key)) return historyCache.get(key);
+    const objectName = `y${spec.year}`;
+    const packName = spec.pack || Object.keys(A.data).find((k) => A.data[k].objects && A.data[k].objects[objectName]);
+    const pack = packName && A.data[packName];
+    if (!pack || !pack.objects[objectName]) {
+      warn(`No historical borders for year ${spec.year}. Available: ${historyYears().join(', ')}`);
+      historyCache.set(key, null);
+      return null;
+    }
+    const features = topojson.feature(pack, pack.objects[objectName]).features;
+    for (const f of features) f._labelAt = labelPoint(f);
+    const layer = { key, pack: packName, year: spec.year, features, source: pack.meta && pack.meta.source };
+    historyCache.set(key, layer);
+    return layer;
+  }
+  function historyYears() {
+    return Object.values(A.data).flatMap((p) => (p.meta && p.meta.years) || []);
+  }
+
+  // A good label point: the centroid of the biggest piece of a shape.
+  function labelPoint(f) {
+    const g = f.geometry;
+    if (!g) return null;
+    if (g.type !== 'MultiPolygon') return d3.geoCentroid(f);
+    let best = null, bestArea = -1;
+    for (const coords of g.coordinates) {
+      const poly = { type: 'Polygon', coordinates: coords };
+      const a = d3.geoArea(poly);
+      if (a > bestArea) { bestArea = a; best = poly; }
+    }
+    return d3.geoCentroid(best);
+  }
+
+  function largestPart(geometry) {
+    if (geometry.type !== 'MultiPolygon') return geometry;
+    let best = null, bestArea = -1;
+    for (const coords of geometry.coordinates) {
+      const poly = { type: 'Polygon', coordinates: coords };
+      const a = d3.geoArea(poly);
+      if (a > bestArea) { bestArea = a; best = poly; }
+    }
+    return best;
+  }
+
+  // Resolve 'Panipat' or [76.97, 29.39] to [lon, lat].
+  function place(p, where) {
+    if (Array.isArray(p)) return p;
+    if (typeof p === 'string') {
+      if (A.places[p]) return A.places[p];
+      const c = countryByName.get(p) || stateByName.get(p);
+      if (c) return [c.properties.lx, c.properties.ly];
+    }
+    warn(`Unknown place "${p}"${where ? ' in ' + where : ''}. Add it to js/places.js or use [longitude, latitude].`);
+    return null;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Projection: a raw projection that can blend between two, for morphing.
+
+  const MERCATOR_LIMIT = (85 * Math.PI) / 180;
+  const RAW = {
+    equalEarth: d3.geoEqualEarthRaw,
+    naturalEarth: d3.geoNaturalEarth1Raw,
+    equirectangular: d3.geoEquirectangularRaw,
+    mercator: (l, p) => d3.geoMercatorRaw(l, Math.max(-MERCATOR_LIMIT, Math.min(MERCATOR_LIMIT, p))),
+  };
+  const proj = { a: 'equalEarth', b: null, t: 0, center: 0, frame: null };
+  function rawBlend(l, p) {
+    const a = RAW[proj.a](l, p);
+    if (!proj.b) return a;
+    const b = RAW[proj.b](l, p);
+    return [a[0] + (b[0] - a[0]) * proj.t, a[1] + (b[1] - a[1]) * proj.t];
+  }
+  const projection = d3.geoProjection(rawBlend).precision(0);
+  const path = d3.geoPath(projection).digits(2);
+
+  let W = window.innerWidth, H = window.innerHeight;
+
+  // Fit the frame (by default the whole world) to the screen.
+  function fitProjection() {
+    projection.rotate([-proj.center, 0]);
+    const f = proj.frame || [-180, -90, 180, 90];
+    const west = f[2] - f[0] >= 360 ? proj.center - 179.9 : f[0];
+    const east = f[2] - f[0] >= 360 ? proj.center + 179.9 : f[2];
+    const pts = [];
+    for (let x = west; x <= east; x += 5) for (let y = f[1]; y <= f[3]; y += 5) pts.push([x, y]);
+    pts.push([east, f[3]], [east, f[1]]);
+    projection.fitExtent([[W * 0.015, H * 0.02], [W * 0.985, H * 0.98]], { type: 'MultiPoint', coordinates: pts });
+  }
+
+  // ---------------------------------------------------------------------------
+  // SVG layers
+
+  const svg = d3.select('#map');
+  const gGeo = svg.append('g').attr('class', 'geo');
+  const Lg = {};
+  for (const k of ['ocean', 'graticule', 'land', 'countries', 'states', 'history', 'rivers', 'coast',
+    'country-borders', 'state-borders', 'morph', 'ghosts', 'lines', 'boxes']) {
+    Lg[k] = gGeo.append('g').attr('class', k);
+  }
+  const gOver = svg.append('g').attr('class', 'overlay');
+  const Lo = {};
+  for (const k of ['line-labels', 'auto-labels', 'arrows', 'markers', 'labels', 'ghost-labels']) {
+    Lo[k] = gOver.append('g').attr('class', k);
+  }
+
+  const oceanPath = Lg.ocean.append('path').datum({ type: 'Sphere' });
+  const graticulePath = Lg.graticule.append('path');
+  const landPath = Lg.land.append('path').datum(geo.land);
+  const coastPath = Lg.coast.append('path').datum(geo.coast);
+  const countryBorderPath = Lg['country-borders'].append('path').datum(geo.countryBorders);
+  const stateBorderPath = Lg['state-borders'].append('path').datum(geo.stateBorders);
+
+  const revealed = new Set(); // names clicked by the user, shown as labels
+
+  const countryPaths = Lg.countries.selectAll('path').data(geo.countries).join('path')
+    .on('click', (ev, f) => toggleReveal(f.properties.name));
+  const statePaths = Lg.states.selectAll('path').data(geo.states).join('path')
+    .on('click', (ev, f) => toggleReveal(f.properties.name));
+  const riverPaths = Lg.rivers.selectAll('path').data(geo.rivers).join('path');
+
+  function toggleReveal(name) {
+    if (revealed.has(name)) revealed.delete(name);
+    else revealed.add(name);
+    buildLabelCandidates();
+    placeOverlay();
+  }
+
+  // Project all geography again (after a resize or a projection change).
+  function redrawGeo(fast) {
+    oceanPath.attr('d', path);
+    if (fast) {
+      // Mid-morph: only the coarse countries, plus the light overlays.
+      Lg.morph.selectAll('path').data(geo.lowCountries).join('path')
+        .attr('d', path)
+        .style('fill', (f) => countryFill(f._src, current) || null);
+      graticulePath.attr('d', current.graticule ? path(graticule(current.graticule)) : null);
+      Lg.lines.selectAll('path').attr('d', (d) => path(d._geom));
+      Lg.boxes.selectAll('path').attr('d', (d) => path(d._geom));
+      drawGhosts();
+      return;
+    }
+    Lg.morph.selectAll('path').remove();
+    landPath.attr('d', path);
+    coastPath.attr('d', path);
+    countryBorderPath.attr('d', path);
+    stateBorderPath.attr('d', path);
+    countryPaths.attr('d', path);
+    statePaths.attr('d', path);
+    projVersion++; // label points and bounds are recomputed lazily, see projected()
+    if (current.rivers) riverPaths.attr('d', path);
+    else riverDirty = true;
+    graticulePath.attr('d', current.graticule ? path(graticule(current.graticule)) : null);
+    Lg.history.selectAll('path').attr('d', path);
+    Lg.lines.selectAll('path').attr('d', (d) => path(d._geom));
+    Lg.boxes.selectAll('path').attr('d', (d) => path(d._geom));
+    drawGhosts();
+  }
+  let riverDirty = true;
+  let projVersion = 0;
+
+  // Projected label point and bounds of a country or state, cached per projection.
+  function projected(f) {
+    if (f._v !== projVersion) {
+      f._v = projVersion;
+      f._p = projection([f.properties.lx, f.properties.ly]);
+      f._b = null;
+    }
+    return f;
+  }
+  function boundsCached(f) {
+    projected(f);
+    if (!f._b) f._b = path.bounds(f);
+    return f._b;
+  }
+
+  function graticule(step) {
+    const s = step === true ? 15 : +step;
+    return d3.geoGraticule().step([s, s]).extent([[-180, -90 + 1e-6], [180, 90 - 1e-6]])();
+  }
+
+  // ---------------------------------------------------------------------------
+  // View: what part of the projected map fills the screen.
+  // Stored as the centre and width in projected pixels; k/x/y is the transform.
+
+  let view = { cx: W / 2, cy: H / 2, w: W };
+  let T = { k: 1, x: 0, y: 0 };
+
+  function setView(v) {
+    view = { cx: v[0] ?? v.cx, cy: v[1] ?? v.cy, w: v[2] ?? v.w };
+    const k = W / view.w;
+    T = { k, x: W / 2 - view.cx * k, y: H / 2 - view.cy * k };
+    gGeo.attr('transform', `translate(${T.x},${T.y}) scale(${T.k})`);
+    svg.property('__zoom', d3.zoomIdentity.translate(T.x, T.y).scale(T.k)); // keep mouse zoom in step
+  }
+
+  function boundsOf(spec) {
+    if (spec.bbox) {
+      const [w, s, e, n] = spec.bbox;
+      const pts = [];
+      for (let x = w; x <= e; x += 1) for (let y = s; y <= n; y += 1) pts.push([x, y]);
+      pts.push([e, n], [e, s], [w, n]);
+      return path.bounds({ type: 'MultiPoint', coordinates: pts });
+    }
+    const names = [].concat(spec.countries || spec.country || [], spec.states || spec.state || []);
+    const feats = names.map((n) => countryByName.get(n) || stateByName.get(n) || warn(`Unknown name "${n}" in view`)).filter(Boolean);
+    if (!feats.length) return null;
+    return path.bounds({ type: 'FeatureCollection', features: feats.map((f) => ({ ...f, geometry: spec.largest === false ? f.geometry : largestPart(f.geometry) })) });
+  }
+
+  function resolveView(spec) {
+    if (!spec || spec === 'world') return [W / 2, H / 2, W];
+    if (spec.center) {
+      const p = projection(place(spec.center, 'view') || [0, 0]);
+      return [p[0], p[1], W / (spec.zoom || 2)];
+    }
+    const b = boundsOf(spec);
+    if (!b) return [W / 2, H / 2, W];
+    const pad = spec.pad ?? 1.12;
+    const bw = b[1][0] - b[0][0], bh = b[1][1] - b[0][1];
+    const w = Math.max(bw, (bh * W) / H) * pad;
+    return [(b[0][0] + b[1][0]) / 2, (b[0][1] + b[1][1]) / 2, w];
+  }
+
+  // ---------------------------------------------------------------------------
+  // A tiny animation scheduler: every running animation advances, then the
+  // overlay is repositioned once per frame.
+
+  const anims = new Set();
+  let timer = null;
+  function animate(duration, fn, done) {
+    const a = { start: performance.now(), duration: Math.max(1, duration), fn, done };
+    anims.add(a);
+    if (!timer) timer = d3.timer(tick);
+    return a;
+  }
+  function stop(a) { if (a) anims.delete(a); }
+  function tick() {
+    const now = performance.now();
+    for (const a of [...anims]) {
+      const k = Math.min(1, (now - a.start) / a.duration);
+      try {
+        a.fn(d3.easeCubicInOut(k), k);
+        if (k >= 1) { anims.delete(a); if (a.done) a.done(); }
+      } catch (err) {
+        anims.delete(a); // a broken animation must not repeat its error on every frame
+        console.error(err);
+      }
+    }
+    try {
+      placeOverlay();
+    } catch (err) {
+      console.error(err);
+    }
+    if (!anims.size) { timer.stop(); timer = null; }
+  }
+
+  let viewAnim = null, morphAnim = null;
+
+  function flyTo(spec, instant) {
+    stop(viewAnim);
+    const target = resolveView(spec);
+    if (instant) { setView(target); return; }
+    const interp = d3.interpolateZoom([view.cx, view.cy, view.w], target);
+    const duration = Math.max(700, Math.min(2600, interp.duration * 0.9));
+    viewAnim = animate(duration, (e) => setView(interp(e)));
+  }
+
+  // Morph from the current projection to another, keeping the view spec.
+  function morphTo(name, viewSpec, instant) {
+    stop(morphAnim);
+    if (proj.b) { proj.a = proj.b; proj.b = null; proj.t = 0; }
+    if (!RAW[name]) { warn(`Unknown projection "${name}". Use: ${Object.keys(RAW).join(', ')}`); return; }
+    if (name === proj.a) return;
+    if (instant) { proj.a = name; fitProjection(); redrawGeo(); setView(resolveView(viewSpec)); return; }
+    stop(viewAnim);
+    proj.b = name;
+    document.body.classList.add('morphing');
+    morphAnim = animate(2400, (e) => {
+      proj.t = e;
+      fitProjection();
+      redrawGeo(true);
+      setView(resolveView(viewSpec));
+    }, () => {
+      proj.a = name; proj.b = null; proj.t = 0;
+      fitProjection(); redrawGeo(); setView(resolveView(viewSpec));
+      document.body.classList.remove('morphing');
+      buildLabelCandidates();
+    });
+  }
+
+  // ---------------------------------------------------------------------------
+  // Scenario state
+
+  let scenario = null;
+  let stepIndex = 0;
+  let current = { ...DEFAULTS };
+  let overrides = {}; // keyboard toggles (labels, rivers, grid, style)
+
+  function computeState(sc, idx) {
+    const s = { ...DEFAULTS };
+    for (const k of Object.keys(DEFAULTS)) if (k in sc) s[k] = sc[k];
+    for (let i = 0; i <= idx; i++) {
+      const step = sc.steps[i];
+      if (step.clear) for (const k of step.clear === true ? ACCUM : [].concat(step.clear)) s[k] = [];
+      for (const k of Object.keys(step)) {
+        if (PER_STEP.includes(k)) continue;
+        if (ACCUM.includes(k)) {
+          s[k] = [...s[k], ...[].concat(step[k]).map((x, j) => ({ ...x, _born: i, _key: `${i}:${k}:${j}` }))];
+        } else s[k] = step[k];
+      }
+    }
+    for (const k of ACCUM) s[k] = s[k].map((x) => ({ ...x, _past: x._born < idx }));
+    const step = sc.steps[idx];
+    for (const k of PER_STEP) s[k] = step[k];
+    return s;
+  }
+
+  function checkStep(sc, idx) {
+    const where = `"${sc.id}" step ${idx + 1}`;
+    for (const k of Object.keys(sc.steps[idx])) if (!KNOWN.has(k)) warn(`Unknown key "${k}" in ${where}`);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Render a step
+
+  function render(animated, forward = animated) {
+    const s = { ...computeState(scenario, stepIndex), ...overrides };
+    const prev = current;
+    current = s;
+    checkStep(scenario, stepIndex);
+
+    // Style
+    document.body.className = document.body.className.replace(/\bstyle-\S+/g, '').trim();
+    document.body.classList.add(`style-${s.style}`);
+    document.body.classList.toggle('has-history', !!s.history);
+    document.body.classList.toggle('no-borders', !s.borders);
+    document.body.classList.toggle('no-states', !s.showStates);
+
+    // Projection: a centre or frame change re-fits at once; a projection change morphs.
+    const centreChanged = s.center !== proj.center || JSON.stringify(s.frame) !== JSON.stringify(proj.frame);
+    if (centreChanged) { proj.center = s.center; proj.frame = s.frame; }
+    const projChanged = s.projection !== (proj.b || proj.a);
+    const morph = projChanged && animated && !centreChanged;
+    if (!morph && (projChanged || centreChanged)) {
+      stop(morphAnim);
+      document.body.classList.remove('morphing');
+      proj.a = s.projection; proj.b = null; proj.t = 0;
+      if (!RAW[proj.a]) { warn(`Unknown projection "${proj.a}". Use: ${Object.keys(RAW).join(', ')}`); proj.a = 'equalEarth'; }
+      fitProjection();
+      redrawGeo();
+    } else if (prev.graticule !== s.graticule) {
+      graticulePath.attr('d', s.graticule ? path(graticule(s.graticule)) : null);
+    }
+
+    // Fills
+    countryPaths
+      .attr('class', (f) => (countryFill(f, s) ? 'hl' : null))
+      .style('fill', (f) => countryFill(f, s) || null);
+    statePaths
+      .attr('class', (f) => (stateFill(f, s) ? 'hl' : null))
+      .style('fill', (f) => stateFill(f, s) || null);
+    validateNames(s);
+
+    // Rivers
+    const riverSet = Array.isArray(s.rivers) ? new Set(s.rivers) : null;
+    Lg.rivers.style('display', s.rivers ? null : 'none');
+    if (s.rivers && riverDirty) { riverPaths.attr('d', path); riverDirty = false; }
+    riverPaths.attr('class', (f) => (riverSet && riverSet.has(f.properties.name) ? 'major' : null));
+
+    renderHistory(s, animated);
+    renderLines(s);
+    renderGhosts(s, animated);
+
+    // View (after a possible morph has been set up)
+    if (morph) morphTo(s.projection, s.view, false);
+    else flyTo(s.view, !animated || centreChanged || projChanged);
+
+    renderArrows(s, forward);
+    renderMarkers(s);
+    renderLabels(s);
+    buildLabelCandidates();
+    renderCaption(s);
+    renderTimeline();
+    placeOverlay();
+    if (!timer) timer = d3.timer(tick); // runs at least one frame
+    history.replaceState(null, '', `#${scenario.id}/${stepIndex + 1}`);
+    schedulePlay();
+  }
+
+  function countryFill(f, s) {
+    const n = f.properties.name;
+    if (s.countries && n in s.countries) return paint(s.countries[n], PALETTE.saffron);
+    if (s.continents && f.properties.continent in s.continents) return paint(s.continents[f.properties.continent], PALETTE.green);
+    if (s.political === 'countries' || s.political === 'both') return POLITICAL[f._pc % POLITICAL.length];
+    return null;
+  }
+  function stateFill(f, s) {
+    const n = f.properties.name;
+    if (s.states && n in s.states) return paint(s.states[n], PALETTE.saffron);
+    if (s.political === 'states' || s.political === 'both') return POLITICAL[f._pc % POLITICAL.length];
+    return null;
+  }
+
+  function validateNames(s) {
+    for (const n of Object.keys(s.countries || {})) if (!countryByName.has(n)) warn(`Unknown country "${n}". Check the spelling in README.md's name list.`);
+    for (const n of Object.keys(s.states || {})) if (!stateByName.has(n)) warn(`Unknown state "${n}"`);
+    for (const n of Object.keys(s.continents || {})) if (!continents.has(n)) warn(`Unknown continent "${n}". Use: ${[...continents].join(', ')}`);
+    if (Array.isArray(s.rivers)) for (const n of s.rivers) if (!riverNames.has(n)) warn(`Unknown river "${n}"`);
+  }
+
+  // --- History: cross-fade from one year's borders to the next.
+  let historyKey = null;
+  function renderHistory(s, animated) {
+    const layer = s.history ? historyLayer(s.history) : null;
+    const key = layer ? layer.key : null;
+    const colours = (s.history && s.history.colors) || {};
+    const others = (s.history && s.history.others) || 'faint';
+    const fillOf = (f) => {
+      const c = colours[f.properties.name] ?? colours[f.properties.ruler];
+      return c ? paint(c, PALETTE.red) : null;
+    };
+    if (key !== historyKey) {
+      const old = Lg.history.selectAll('g.year');
+      old.classed('leaving', true).transition().duration(animated ? 900 : 0).style('opacity', 0).remove();
+      if (layer) {
+        const g = Lg.history.append('g').attr('class', 'year').attr('data-key', key).style('opacity', 0);
+        g.selectAll('path').data(layer.features).join('path').attr('d', path)
+          .on('click', (ev, f) => toggleReveal(f.properties.name));
+        g.transition().duration(animated ? 900 : 0).style('opacity', 1);
+      }
+      historyKey = key;
+    }
+    Lg.history.selectAll('g.year:not(.leaving) path')
+      .attr('class', (f) => (fillOf(f) ? 'hl' : `other-${others}`))
+      .style('fill', (f) => fillOf(f));
+    if (layer) for (const n of Object.keys(colours)) {
+      if (!layer.features.some((f) => f.properties.name === n || f.properties.ruler === n)) {
+        warn(`"${n}" is not in the ${layer.year} borders. Names there: ${[...new Set(layer.features.map((f) => f.properties.name))].join(', ')}`);
+      }
+    }
+  }
+
+  // --- Lines of latitude/longitude and boxes
+  function renderLines(s) {
+    const lines = (s.lines || []).map((l, i) => {
+      const pts = [];
+      if (l.lat != null) for (let x = -180; x <= 180; x += 1) pts.push([Math.max(-179.999, Math.min(179.999, x)), l.lat]);
+      else for (let y = -89; y <= 89; y += 1) pts.push([l.lon, y]);
+      return { ...l, _key: `${i}:${l.lat}:${l.lon}`, _geom: { type: 'LineString', coordinates: pts } };
+    });
+    Lg.lines.selectAll('path').data(lines, (d) => d._key).join('path')
+      .attr('d', (d) => path(d._geom))
+      .style('stroke', (d) => paint(d.color, PALETTE.red))
+      .style('stroke-dasharray', (d) => (d.dash ? '6 5' : null))
+      .style('stroke-width', (d) => d.width || null);
+
+    const boxes = (s.boxes || []).map((b, i) => {
+      const [w, so, e, n] = b.bbox;
+      const ring = [];
+      for (let y = so; y <= n; y += 0.5) ring.push([w, y]);
+      for (let x = w; x <= e; x += 0.5) ring.push([x, n]);
+      for (let y = n; y >= so; y -= 0.5) ring.push([e, y]);
+      for (let x = e; x >= w; x -= 0.5) ring.push([x, so]);
+      return { ...b, _key: `${i}:${b.bbox}`, _geom: { type: 'LineString', coordinates: ring } };
+    });
+    Lg.boxes.selectAll('path').data(boxes, (d) => d._key).join('path')
+      .attr('d', (d) => path(d._geom))
+      .style('stroke', (d) => paint(d.color, PALETTE.blue));
+
+    Lo['line-labels'].selectAll('text').data([...lines, ...boxes].filter((d) => d.label), (d) => d._key)
+      .join('text').attr('class', 'lbl line-label').text((d) => d.label)
+      .style('fill', (d) => paint(d.color, d.bbox ? PALETTE.blue : PALETTE.red));
+  }
+
+  // --- Ghosts: a country's true shape slid across the globe (like thetruesize.com).
+  let ghosts = [];
+  function renderGhosts(s, animated) {
+    const keep = new Map(ghosts.map((g) => [g._key, g]));
+    const next = [];
+    for (const spec of s.ghosts || []) {
+      const key = `${spec.country}->${spec.to}@${spec.turn || 0}`;
+      if (keep.has(key)) { next.push(Object.assign(keep.get(key), spec)); keep.delete(key); continue; }
+      const f = countryByName.get(spec.country);
+      if (!f) { warn(`Unknown country "${spec.country}" in ghosts`); continue; }
+      const geom = spec.part === 'all' ? f.geometry : largestPart(f.geometry);
+      const from = d3.geoCentroid(geom);
+      const to = place(spec.to, 'ghosts') || from;
+      const g = { ...spec, _key: key, _geom: geom, _from: from, _to: to, _t: animated ? 0 : 1 };
+      if (animated) {
+        const interp = d3.geoInterpolate(from, to);
+        g._interp = interp;
+        g._anim = animate(spec.duration || 2800, (e) => { g._t = e; drawGhosts(); });
+      }
+      next.push(g);
+    }
+    for (const g of keep.values()) stop(g._anim);
+    ghosts = next;
+    Lg.ghosts.selectAll('path').data(ghosts, (d) => d._key).join('path')
+      .style('fill', (d) => paint(d.color, PALETTE.blue))
+      .style('stroke', (d) => paint(d.color, PALETTE.blue));
+    drawGhosts();
+  }
+  function ghostCentre(g) {
+    return g._t >= 1 ? g._to : (g._interp || d3.geoInterpolate(g._from, g._to))(g._t);
+  }
+  function drawGhosts() {
+    Lg.ghosts.selectAll('path').attr('d', (g) => {
+      const r1 = d3.geoRotation([-g._from[0], -g._from[1]]);
+      const spin = d3.geoRotation([0, 0, (g.turn || 0) * Math.min(1, g._t)]);
+      const c = ghostCentre(g);
+      const r2 = d3.geoRotation([-c[0], -c[1]]);
+      return path(mapCoords(g._geom, (p) => r2.invert(spin(r1(p)))));
+    });
+  }
+  function mapCoords(geometry, fn) {
+    const walk = (c) => (typeof c[0] === 'number' ? fn(c) : c.map(walk));
+    return { type: geometry.type, coordinates: walk(geometry.coordinates) };
+  }
+
+  // --- Arrows (draw themselves in), markers and free labels
+  const arrowProgress = new Map();
+  function renderArrows(s, animated) {
+    const arrows = s.arrows.map((a) => {
+      const pts = [a.from, ...(a.via || []), a.to].map((p) => place(p, 'an arrow')).filter(Boolean);
+      return { ...a, _pts: pts };
+    }).filter((a) => a._pts.length >= 2);
+    for (const a of arrows) {
+      if (a._born === stepIndex && animated) {
+        arrowProgress.set(a._key, 0);
+        const delay = a.delay || 0;
+        animate((a.duration || 2200) + delay, (e, k) => {
+          const raw = Math.max(0, (k * ((a.duration || 2200) + delay) - delay) / (a.duration || 2200));
+          arrowProgress.set(a._key, d3.easeCubicInOut(Math.min(1, raw)));
+        });
+      } else arrowProgress.set(a._key, 1);
+    }
+    const sel = Lo.arrows.selectAll('g.arrow').data(arrows, (d) => d._key).join((enter) => {
+      const g = enter.append('g').attr('class', 'arrow');
+      g.append('path').attr('class', 'arrow-line');
+      g.append('path').attr('class', 'arrow-head');
+      g.append('text').attr('class', 'lbl arrow-label');
+      g.append('text').attr('class', 'arrow-token');
+      return g;
+    });
+    sel.classed('past', (d) => d._past)
+      .style('--c', (d) => paint(d.color, PALETTE.red));
+    sel.select('.arrow-line').style('stroke-width', (d) => (d.width ? `${d.width}px` : null))
+      .style('stroke-dasharray', null);
+    sel.select('.arrow-label').text((d) => d.label || '');
+    sel.select('.arrow-token').text((d) => d.token || '');
+  }
+
+  function renderMarkers(s) {
+    const markers = s.markers.map((m) => ({ ...m, _at: place(m.at, `marker "${m.label || ''}"`) })).filter((m) => m._at);
+    const sel = Lo.markers.selectAll('g.marker').data(markers, (d) => d._key).join((enter) => {
+      const g = enter.append('g').attr('class', 'marker');
+      const inner = g.append('g').attr('class', 'pop');
+      inner.append('circle');
+      inner.append('text').attr('class', 'icon');
+      inner.append('text').attr('class', 'lbl marker-label');
+      return g;
+    });
+    sel.classed('past', (d) => d._past);
+    sel.select('circle')
+      .attr('r', (d) => (d.icon ? 0 : d.kind === 'capital' ? U * 0.42 : U * 0.3))
+      .attr('class', (d) => d.kind || 'city')
+      .style('fill', (d) => paint(d.color, null));
+    sel.select('.icon').text((d) => d.icon || '').style('font-size', `${U * 1.5}px`);
+    sel.select('.marker-label').text((d) => d.label ?? (typeof d.at === 'string' ? d.at : ''))
+      .attr('text-anchor', (d) => (d.side === 'left' ? 'end' : d.side === 'above' || d.side === 'below' ? 'middle' : 'start'))
+      .attr('x', (d) => {
+        const off = d.icon ? U * 1.0 : U * 0.65;
+        return d.side === 'left' ? -off : d.side === 'above' || d.side === 'below' ? 0 : off;
+      })
+      .attr('y', (d) => (d.side === 'above' ? -U * (d.icon ? 1.1 : 0.7) : d.side === 'below' ? U * (d.icon ? 1.7 : 1.3) : U * 0.35));
+  }
+
+  function renderLabels(s) {
+    const labels = s.labels.map((l) => ({ ...l, _at: place(l.at || l.text, 'a label') })).filter((l) => l._at);
+    Lo.labels.selectAll('text').data(labels, (d) => d._key).join('text')
+      .attr('class', (d) => `lbl free-label ${d.style || ''}`)
+      .classed('past', (d) => d._past)
+      .text((d) => d.text)
+      .style('font-size', (d) => `${U * ({ small: 0.85, big: 1.6, huge: 2.4 }[d.size] || (typeof d.size === 'number' ? d.size : 1.15))}px`)
+      .style('fill', (d) => paint(d.color, null));
+  }
+
+  // --- Automatic labels for countries, states, history regions and rivers.
+  let labelCandidates = [];
+  function buildLabelCandidates() {
+    const s = current;
+    if (!s) return;
+    const out = [];
+    const want = (setting, name) => setting === true || (Array.isArray(setting) && setting.includes(name));
+    const hide = overrides.hideLabels;
+    if (!s.history) {
+      for (const f of geo.countries) {
+        const n = f.properties.name;
+        const hl = s.countries && n in s.countries;
+        const forced = revealed.has(n) || (hl && s.highlightLabels) || (Array.isArray(s.countryLabels) && s.countryLabels.includes(n));
+        if (!forced && !want(s.countryLabels, n)) continue;
+        if (hide && !revealed.has(n)) continue;
+        out.push({ key: `c:${n}`, text: shortName(n), f, forced, prio: (forced ? 2e9 : 0) + sphereArea(f), cls: 'country-label' });
+      }
+    }
+    if (s.showStates) {
+      for (const f of geo.states) {
+        const n = f.properties.name;
+        const hl = s.states && n in s.states;
+        const forced = revealed.has(n) || (hl && s.highlightLabels) || (Array.isArray(s.stateLabels) && s.stateLabels.includes(n));
+        if (!forced && !want(s.stateLabels, n)) continue;
+        if (hide && !revealed.has(n)) continue;
+        out.push({ key: `s:${n}`, text: shortName(n), f, forced, prio: (forced ? 2e9 : 0) + sphereArea(f), cls: 'state-label' });
+      }
+    }
+    const layer = s.history && historyLayer(s.history);
+    if (layer) {
+      const colours = s.history.colors || {};
+      for (const f of layer.features) {
+        const n = f.properties.name;
+        const hl = (n in colours || f.properties.ruler in colours) && s.highlightLabels;
+        const all = s.history.labels === 'all';
+        if (!(hl || all || revealed.has(n)) || (hide && !revealed.has(n))) continue;
+        if (!f._labelAt) continue;
+        const text = (s.history.names && s.history.names[n]) || n;
+        out.push({ key: `h:${layer.year}:${n}`, text, at: f._labelAt, forced: hl || revealed.has(n), prio: (hl ? 2e9 : 0) + d3.geoArea(f), cls: hl ? 'history-label hl' : 'history-label' });
+      }
+    }
+    if (Array.isArray(s.rivers) && !hide) {
+      for (const f of geo.rivers) {
+        if (!s.rivers.includes(f.properties.name)) continue;
+        out.push({ key: `r:${f.properties.name}`, text: f.properties.name, at: riverLabelPoint(f), forced: true, prio: 1e9, cls: 'river-label' });
+      }
+    }
+    labelCandidates = out.sort((a, b) => b.prio - a.prio);
+  }
+  const sphereArea = (f) => (f._area ??= d3.geoArea(f));
+  function riverLabelPoint(f) {
+    if (f._labelAt) return f._labelAt;
+    const g = f.geometry;
+    const lines = g.type === 'MultiLineString' ? g.coordinates : [g.coordinates];
+    let best = lines[0];
+    for (const l of lines) if (d3.geoLength({ type: 'LineString', coordinates: l }) > d3.geoLength({ type: 'LineString', coordinates: best })) best = l;
+    f._labelAt = best[Math.floor(best.length * 0.45)];
+    return f._labelAt;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Overlay placement, every frame.
+
+  let U = 18; // the base text size in pixels, set from the screen size
+  const toScreen = (lonlat) => {
+    const p = projection(lonlat);
+    return p ? [p[0] * T.k + T.x, p[1] * T.k + T.y] : null;
+  };
+  const fromProjected = (p) => [p[0] * T.k + T.x, p[1] * T.k + T.y];
+  const textWidth = (text, size) => text.length * size * 0.56;
+
+  function placeOverlay() {
+    // Lines and boxes: labels at the left edge (latitudes) or top (longitudes).
+    Lo['line-labels'].selectAll('text').each(function (d) {
+      let pos = null;
+      if (d.bbox) {
+        pos = toScreen([d.bbox[0], d.bbox[3]]);
+        if (pos) pos = [pos[0] + 6, pos[1] - 8];
+      } else if (d.lat != null) {
+        let best = null;
+        for (let x = -180; x <= 180; x += 2) {
+          const p = toScreen([x, d.lat]);
+          if (p && p[0] >= 8 && p[0] < W && (!best || p[0] < best[0])) best = p;
+        }
+        pos = best && [Math.max(best[0], 8), best[1] - 8];
+      } else {
+        let best = null;
+        for (let y = 88; y >= -88; y -= 1) {
+          const p = toScreen([d.lon, y]);
+          if (p && p[1] >= U * 2.2 && p[1] < H) { best = p; break; }
+        }
+        pos = best && [best[0] + 6, best[1] + U];
+      }
+      d3.select(this).attr('display', pos ? null : 'none').attr('x', pos ? pos[0] : 0).attr('y', pos ? pos[1] : 0);
+    });
+
+    // Arrows
+    Lo.arrows.selectAll('g.arrow').each(function (d) {
+      const pts = d._pts.map(toScreen);
+      const g = d3.select(this);
+      const line = g.select('.arrow-line');
+      let dStr;
+      if (pts.length === 2) {
+        const [a, b] = pts;
+        const dx = b[0] - a[0], dy = b[1] - a[1];
+        const curve = d.curve ?? 0.18;
+        const c = [(a[0] + b[0]) / 2 - dy * curve, (a[1] + b[1]) / 2 + dx * curve];
+        dStr = `M${a}Q${c} ${b}`;
+      } else dStr = d3.line().curve(d3.curveCatmullRom.alpha(0.5))(pts);
+      line.attr('d', dStr);
+      const node = line.node();
+      const len = node.getTotalLength();
+      const p = arrowProgress.get(d._key) ?? 1;
+      line.style('stroke-dasharray', p >= 1 ? null : `${len * p} ${len + 20}`);
+      const at = node.getPointAtLength(len * p);
+      const back = node.getPointAtLength(Math.max(0, len * p - 3));
+      const ang = (Math.atan2(at.y - back.y, at.x - back.x) * 180) / Math.PI;
+      const s = U * 0.55 + (d.width || 4) * 1.2;
+      g.select('.arrow-head')
+        .attr('d', `M0,0L${-s * 1.5},${-s * 0.75}L${-s * 1.1},0L${-s * 1.5},${s * 0.75}Z`)
+        .attr('transform', `translate(${at.x},${at.y}) rotate(${ang})`)
+        .attr('display', p > 0.02 ? null : 'none');
+      const mid = node.getPointAtLength(len * (d.labelAt ?? 0.5));
+      g.select('.arrow-label').attr('x', mid.x).attr('y', mid.y - U * 0.6).attr('opacity', p > (d.labelAt ?? 0.5) ? 1 : 0);
+      g.select('.arrow-token').attr('x', at.x).attr('y', at.y - U * 0.5)
+        .style('font-size', `${U * 1.7}px`).attr('display', d.token && !d._past ? null : 'none');
+    });
+
+    // Markers and free labels
+    Lo.markers.selectAll('g.marker').attr('transform', (d) => {
+      const p = toScreen(d._at);
+      return p ? `translate(${p})` : 'translate(-999,-999)';
+    });
+    Lo.labels.selectAll('text').each(function (d) {
+      const p = toScreen(d._at);
+      d3.select(this).attr('x', p ? p[0] : -999).attr('y', p ? p[1] : -999);
+    });
+
+    // Ghost labels
+    const ghostLabels = ghosts.filter((g) => g.label).map((g) => ({ g, p: toScreen(ghostCentre(g)) }));
+    Lo['ghost-labels'].selectAll('text').data(ghostLabels, (d) => d.g._key).join('text')
+      .attr('class', 'lbl ghost-label').text((d) => d.g.label)
+      .attr('x', (d) => d.p[0]).attr('y', (d) => d.p[1])
+      .style('fill', (d) => paint(d.g.color, PALETTE.blue));
+
+    placeAutoLabels();
+  }
+
+  function placeAutoLabels() {
+    const placed = [];
+    const shown = [];
+    for (const c of labelCandidates) {
+      const size = c.cls.startsWith('state') ? U * 0.78 : c.cls.startsWith('river') ? U * 0.8 : U * 0.92;
+      const p = c.f ? projected(c.f)._p && fromProjected(c.f._p) : toScreen(c.at);
+      if (!p || p[0] < 0 || p[0] > W || p[1] < 0 || p[1] > H) continue;
+      const tw = textWidth(c.text, size);
+      if (!c.forced && c.f) {
+        const b = boundsCached(c.f);
+        const bw = (b[1][0] - b[0][0]) * T.k;
+        const bh = (b[1][1] - b[0][1]) * T.k;
+        if (bw < tw * 0.85 || bh < size * 0.9) continue;
+      }
+      // Labels that must show try a few nearby spots before giving up.
+      const offsets = c.forced
+        ? [[0, 0], [0, size * 1.1], [0, -size * 1.1], [tw * 0.4, size * 0.6], [-tw * 0.4, size * 0.6],
+          [0, size * 2.2], [0, -size * 2.2], [-tw * 0.6, -size * 1.1], [tw * 0.6, -size * 1.1]]
+        : [[0, 0]];
+      let spot = null;
+      for (const [dx, dy] of offsets) {
+        const x = p[0] + dx, y = p[1] + dy;
+        const box = [x - tw / 2 - 2, y - size * 0.8, x + tw / 2 + 2, y + size * 0.3];
+        if (!placed.some((q) => box[0] < q[2] && box[2] > q[0] && box[1] < q[3] && box[3] > q[1])) { spot = { x, y, box }; break; }
+      }
+      if (!spot) continue;
+      placed.push(spot.box);
+      shown.push({ ...c, x: spot.x, y: spot.y, size });
+    }
+    Lo['auto-labels'].selectAll('text').data(shown, (d) => d.key).join('text')
+      .attr('class', (d) => `lbl auto ${d.cls}`)
+      .text((d) => d.text)
+      .attr('x', (d) => d.x).attr('y', (d) => d.y)
+      .style('font-size', (d) => `${d.size}px`);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Caption, notes, timeline, menu, help
+
+  const el = (id) => document.getElementById(id);
+
+  function renderCaption(s) {
+    el('cap-year').textContent = s.year ?? '';
+    el('cap-title').textContent = s.title || '';
+    el('cap-text').innerHTML = s.caption || '';
+    const chips = [];
+    if (s.history) {
+      const layer = historyLayer(s.history);
+      if (layer && String(layer.year) !== String(s.year)) chips.push(`Borders shown: ${layer.year}`);
+      if (layer) chips.push('Borders are approximate');
+    }
+    el('cap-chip').textContent = chips.join(' · ');
+    el('caption').classList.toggle('empty', !s.title && !s.caption && s.year == null);
+    el('notes-text').innerHTML = s.notes || '<em>No notes for this step.</em>';
+    el('scenario-title').textContent = scenario.title;
+  }
+
+  function renderTimeline() {
+    const steps = scenario.steps;
+    d3.select('#steps').selectAll('button').data(steps).join('button')
+      .attr('class', (d, i) => (i === stepIndex ? 'on' : i < stepIndex ? 'done' : null))
+      .attr('title', (d, i) => `${i + 1}. ${d.title || ''}`)
+      .text((d, i) => (d.year != null ? d.year : i + 1))
+      .on('click', (ev, d) => go(steps.indexOf(d)));
+    el('prev').disabled = stepIndex === 0;
+    el('next').disabled = stepIndex === steps.length - 1;
+  }
+
+  function buildMenu() {
+    const groups = d3.group(A.scenarios, (s) => s.group || 'Other');
+    const menu = d3.select('#menu-list').html('');
+    for (const [group, list] of groups) {
+      menu.append('h3').text(group);
+      for (const s of list) {
+        menu.append('button').attr('class', 'scenario')
+          .html(`<b>${s.title}</b><span>${s.description || ''}</span><i>${s.steps.length} steps</i>`)
+          .on('click', () => { closePanels(); load(s.id, 0); });
+      }
+    }
+  }
+
+  function closePanels() {
+    el('menu').hidden = true;
+    el('help').hidden = true;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Navigation
+
+  function load(id, idx, animated = false) {
+    const sc = A.scenarios.find((s) => s.id === id) || A.scenarios[0];
+    if (!sc) return;
+    if (scenario !== sc) { overrides = {}; revealed.clear(); }
+    scenario = sc;
+    stepIndex = Math.max(0, Math.min(sc.steps.length - 1, idx || 0));
+    render(animated);
+  }
+  function go(idx) {
+    if (!scenario) return;
+    idx = Math.max(0, Math.min(scenario.steps.length - 1, idx));
+    // Animate a move to the next or previous step; a longer jump flies but skips the drawing-in.
+    const delta = idx - stepIndex;
+    stepIndex = idx;
+    render(delta !== 0, delta === 1);
+  }
+  const next = () => go(stepIndex + 1);
+  const prev = () => go(stepIndex - 1);
+
+  let playing = false, playTimer = null;
+  function schedulePlay() {
+    clearTimeout(playTimer);
+    if (!playing) return;
+    if (stepIndex >= scenario.steps.length - 1) { setPlaying(false); return; }
+    playTimer = setTimeout(next, (current.duration || 6) * 1000);
+  }
+  function setPlaying(on) {
+    playing = on;
+    el('play').textContent = on ? '⏸' : '⏵';
+    el('play').classList.toggle('on', on);
+    schedulePlay();
+  }
+
+  function toggleOverride(key, value) {
+    if (key in overrides) delete overrides[key];
+    else overrides[key] = value;
+    render(false);
+  }
+
+  const STYLES = ['atlas', 'night', 'trace'];
+  document.addEventListener('keydown', (ev) => {
+    if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    const k = ev.key;
+    if (k === 'Escape') { closePanels(); return; }
+    if (!el('menu').hidden && k !== 'm' && k !== 'M') return;
+    if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(k)) { ev.preventDefault(); next(); }
+    else if (['ArrowLeft', 'PageUp', 'Backspace'].includes(k)) { ev.preventDefault(); prev(); }
+    else if (k === 'Home') go(0);
+    else if (k === 'End') go(scenario.steps.length - 1);
+    else if (k === 'p' || k === 'P') setPlaying(!playing);
+    else if (k === 'f' || k === 'F') toggleFullscreen();
+    else if (k === 'm' || k === 'M') { el('help').hidden = true; el('menu').hidden = !el('menu').hidden; }
+    else if (k === '?' || k === 'h' || k === 'H') { el('menu').hidden = true; el('help').hidden = !el('help').hidden; }
+    else if (k === 'n' || k === 'N') document.body.classList.toggle('show-notes');
+    else if (k === 'c' || k === 'C') document.body.classList.toggle('hide-caption');
+    else if (k === 'l' || k === 'L') { overrides.hideLabels = !overrides.hideLabels; if (!overrides.hideLabels) delete overrides.hideLabels; document.body.classList.toggle('no-labels', !!overrides.hideLabels); buildLabelCandidates(); placeOverlay(); }
+    else if (k === 'r' || k === 'R') toggleOverride('rivers', !computeState(scenario, stepIndex).rivers);
+    else if (k === 'g' || k === 'G') toggleOverride('graticule', computeState(scenario, stepIndex).graticule ? false : 15);
+    else if (k === 's' || k === 'S') {
+      const cur = overrides.style || computeState(scenario, stepIndex).style;
+      overrides.style = STYLES[(STYLES.indexOf(cur) + 1) % STYLES.length];
+      render(false);
+    } else if (k === '0') { revealed.clear(); flyTo(current.view); buildLabelCandidates(); }
+  });
+
+  function toggleFullscreen() {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen().catch(() => {});
+  }
+
+  el('prev').onclick = prev;
+  el('next').onclick = next;
+  el('play').onclick = () => setPlaying(!playing);
+  el('menu-btn').onclick = () => { el('help').hidden = true; el('menu').hidden = !el('menu').hidden; };
+  el('help-btn').onclick = () => { el('menu').hidden = true; el('help').hidden = !el('help').hidden; };
+  el('full-btn').onclick = toggleFullscreen;
+  for (const b of document.querySelectorAll('[data-close]')) b.onclick = closePanels;
+
+  // Mouse: drag to pan, wheel to zoom. The next step flies back to its own view.
+  const zoom = d3.zoom().scaleExtent([0.5, 60]).on('zoom', (ev) => {
+    if (!ev.sourceEvent) return;
+    stop(viewAnim);
+    const t = ev.transform;
+    setView([(W / 2 - t.x) / t.k, (H / 2 - t.y) / t.k, W / t.k]);
+    placeOverlay();
+  });
+  svg.call(zoom).on('dblclick.zoom', null);
+
+  // Hide the controls and cursor when the mouse is still.
+  let idleTimer = null;
+  const wake = () => {
+    document.body.classList.remove('idle');
+    clearTimeout(idleTimer);
+    idleTimer = setTimeout(() => document.body.classList.add('idle'), 2500);
+  };
+  document.addEventListener('mousemove', wake);
+  wake();
+
+  // Warnings for scenario authors, shown once each.
+  const warned = new Set();
+  function warn(msg) {
+    if (warned.has(msg)) return null;
+    warned.add(msg);
+    console.warn('[map-player]', msg);
+    const t = document.createElement('div');
+    t.className = 'toast';
+    t.textContent = msg;
+    el('toasts').appendChild(t);
+    setTimeout(() => t.remove(), 9000);
+    return null;
+  }
+
+  function resize() {
+    W = window.innerWidth;
+    H = window.innerHeight;
+    U = Math.max(13, Math.min(W, H * 1.75) / 85);
+    document.documentElement.style.setProperty('--u', `${U}px`);
+    svg.attr('viewBox', `0 0 ${W} ${H}`).attr('width', W).attr('height', H);
+    fitProjection();
+    redrawGeo();
+    if (scenario) {
+      setView(resolveView(current.view));
+      renderMarkers(current);
+      renderLabels(current);
+      buildLabelCandidates();
+      placeOverlay();
+    }
+  }
+  let resizeTimer = null;
+  window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(resize, 150); });
+
+  window.addEventListener('hashchange', () => {
+    const [id, n] = location.hash.slice(1).split('/');
+    if (scenario && id === scenario.id && +n - 1 === stepIndex) return;
+    load(decodeURIComponent(id), (+n || 1) - 1);
+  });
+
+  // ---------------------------------------------------------------------------
+  // Start
+
+  buildMenu();
+  resize();
+  const [hashId, hashStep] = location.hash.slice(1).split('/');
+  if (hashId && A.scenarios.some((s) => s.id === decodeURIComponent(hashId))) {
+    load(decodeURIComponent(hashId), (+hashStep || 1) - 1);
+  } else {
+    load(A.scenarios[0] && A.scenarios[0].id, 0);
+    el('menu').hidden = false;
+  }
+
+  // For debugging in the console.
+  window.MapPlayer = { go, load, get state() { return current; }, projection, toScreen, debug: { redrawGeo, fitProjection, placeOverlay, proj, geo, drawGhosts } };
+})();

@@ -1,0 +1,17 @@
+{
+  "name": "map-player",
+  "private": true,
+  "description": "Offline projector map player for geography and history lessons",
+  "type": "module",
+  "scripts": {
+    "build-data": "node tools/build-data.mjs"
+  },
+  "devDependencies": {
+    "mapshaper": "0.6.102"
+  },
+  "license": "GPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/xorbh/map-player.git"
+  }
+}

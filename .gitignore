@@ -1,0 +1,4 @@
+# Downloaded sources and build intermediates (npm run build-data recreates them)
+.cache/
+node_modules/
+.DS_Store
