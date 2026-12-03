@@ -202,15 +202,24 @@ npm run build-data   # downloads into .cache/raw (≈70 MB, skipped if already t
 
 Add a `<script>` line for any new pack in `index.html`. The base map uses Natural Earth's India point-of-view edition, with Jammu and Kashmir and Ladakh completed to the official boundary.
 
-The relief (`data/relief.js`) has its own build, which downloads about 15 MB of elevation tiles:
+The relief has its own build. It downloads about 260 MB of elevation tiles into `.cache/` (once; they are never published) and writes three levels:
 
 ```
-npm run build-relief
+npm run build-relief                    # all levels (a few minutes)
+npm run build-relief -- --no-detail     # only the overview
 ```
+
+| Level | Files | Sharpness | Size |
+|---|---|---|---|
+| Overview | `data/relief.js` | 50 pixels a degree | 1.2 MB |
+| Closer | `data/relief-detail/100/*.js`, one per 5° square with land | 100 pixels a degree | 4.3 MB in all |
+| Closest | `data/relief-detail/200/*.js` | 200 pixels a degree | 16 MB in all |
 
 It covers 60°E–100°E and 5°N–40°N. To cover more, change `BBOX` in `tools/build-relief.mjs`. The colours stop at the borders of India, Pakistan, Nepal, Bhutan, Bangladesh and Sri Lanka; the land around them gets the shading only.
 
-**Why the relief is light on the computer:** it is not a 3D model. The build turns the heights into two small grey pictures (heights and hillshade). When a map with `relief` opens, the player bends them into the map's projection once (about half a second) and from then on zooms them like any picture. Maps without `relief` never load them.
+**Why the relief is light on the computer:** it is not a 3D model. The build turns the heights into small grey pictures (heights and hillshade). When a map with `relief` opens, the player bends the overview into the map's projection once (about half a second) and from then on zooms it like any picture. Maps without `relief` never load any of it.
+
+Zoomed in so far that the overview would be enlarged more than twice, the player waits until the view stops moving, then loads only the squares on screen, at the coarsest level that is sharp enough (the closest level only when 6 squares or fewer cover the view, the closer one up to 12), and bends just the part on screen, once. The sharper picture appears within a second or two; the page is busy for only a fraction of a second of that, and nothing runs while the map moves. The last dozen squares stay in memory, so stepping back and forth does not load them again.
 
 ## How it is built
 

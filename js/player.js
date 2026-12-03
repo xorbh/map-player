@@ -301,7 +301,30 @@
     type: 'FeatureCollection',
     features: ['India', 'Pakistan', 'Nepal', 'Bhutan', 'Bangladesh', 'Sri Lanka'].map((n) => countryByName.get(n)).filter(Boolean),
   };
-  let reliefKey = null, reliefJob = 0, reliefLegend = false;
+  // Zoomed in further than the overview can show, a sharper picture of just the part on screen
+  // is drawn over it (see updateReliefDetail).
+  const reliefDetailImg = {
+    tint: Lg['relief-tint'].append('image').attr('preserveAspectRatio', 'none'),
+    shade: Lg['relief-shade'].append('image').attr('preserveAspectRatio', 'none'),
+  };
+  let reliefKey = null, reliefJob = 0, reliefLegend = false, reliefBase = null;
+  let reliefDetail = null, reliefDetailJob = 0, reliefDetailTimer = null;
+  function showReliefPictures(imgs, r, isCurrent) {
+    for (const k of ['tint', 'shade']) {
+      r[k].then((url) => {
+        if (!isCurrent()) { URL.revokeObjectURL(url); return; }
+        const img = imgs[k];
+        if (img.attr('href')) URL.revokeObjectURL(img.attr('href'));
+        img.attr('x', r.x).attr('y', r.y).attr('width', r.w).attr('height', r.h).attr('href', url);
+      });
+    }
+  }
+  function clearReliefPictures(imgs) {
+    for (const img of Object.values(imgs)) {
+      if (img.attr('href')) URL.revokeObjectURL(img.attr('href'));
+      img.attr('href', null);
+    }
+  }
   function updateRelief() {
     const on = !!current.relief && !!A.relief;
     if (current.relief && !on) warn('relief needs js/relief.js in index.html.');
@@ -313,17 +336,52 @@
     if (key === reliefKey) return;
     reliefKey = key;
     const job = ++reliefJob;
-    for (const img of Object.values(reliefImg)) img.attr('href', null);
+    reliefBase = null;
+    clearReliefPictures(reliefImg);
+    reliefDetail = null; reliefDetailJob++;
+    clearReliefPictures(reliefDetailImg);
     A.relief.make(projection, (bbox) => boundsOf({ bbox }), geo.land, reliefTintArea).then((r) => {
-      for (const k of ['tint', 'shade']) {
-        r[k].then((url) => {
-          if (job !== reliefJob) { URL.revokeObjectURL(url); return; }
-          const img = reliefImg[k];
-          if (img.attr('href')) URL.revokeObjectURL(img.attr('href'));
-          img.attr('x', r.x).attr('y', r.y).attr('width', r.w).attr('height', r.h).attr('href', url);
-        });
-      }
+      if (job !== reliefJob) return;
+      reliefBase = r;
+      showReliefPictures(reliefImg, r, () => job === reliefJob);
+      scheduleReliefDetail();
     }).catch((err) => { reliefKey = null; warn(`The relief could not be drawn: ${err.message}`); });
+  }
+
+  // The closer look: once the view has stopped moving, if the screen shows the overview enlarged
+  // more than it can bear, draw the part on screen (with a margin) from data/relief-detail/.
+  function scheduleReliefDetail() {
+    clearTimeout(reliefDetailTimer);
+    reliefDetailTimer = setTimeout(updateReliefDetail, 250);
+  }
+  function updateReliefDetail() {
+    if (!current.relief || !A.relief || proj.b || !reliefBase || anims.size) return;
+    const want = T.k * (window.devicePixelRatio || 1); // screen pixels per map unit
+    if (want < reliefBase.s * 2) return; // the overview is sharp enough (enlarged at most twice)
+    // The part of the map on screen, in map units, and a margin so a little panning stays sharp.
+    const ux0 = (vp.x - T.x) / T.k, ux1 = (vp.x + vp.w - T.x) / T.k, uy0 = -T.y / T.k, uy1 = (H - T.y) / T.k;
+    const mx = (ux1 - ux0) * 0.1, my = (uy1 - uy0) * 0.1;
+    const area = [ux0 - mx, uy0 - my, ux1 + mx, uy1 + my];
+    const have = reliefDetail;
+    // Already drawn here, and enlarged at most twice (or as sharp as an area this wide can get)?
+    if (have && (want <= have.s * 2 || (have.s >= have.max * 0.95 && ux1 - ux0 >= have.viewW * 0.7)) &&
+      have.x <= ux0 && have.y <= uy0 && have.x + have.w >= ux1 && have.y + have.h >= uy1) return;
+    // The same area in longitude and latitude, inside the relief's box.
+    let w = 180, s = 90, e = -180, n = -90;
+    for (let i = 0; i <= 6; i++) for (let j = 0; j <= 6; j++) {
+      const p = projection.invert([area[0] + ((area[2] - area[0]) * i) / 6, area[1] + ((area[3] - area[1]) * j) / 6]);
+      if (!p || !isFinite(p[0])) continue;
+      w = Math.min(w, p[0]); e = Math.max(e, p[0]); s = Math.min(s, p[1]); n = Math.max(n, p[1]);
+    }
+    const [W0, S0, E0, N0] = A.data.relief.bbox;
+    w = Math.max(w, W0); s = Math.max(s, S0); e = Math.min(e, E0); n = Math.min(n, N0);
+    if (!(e > w && n > s)) return;
+    const job = ++reliefDetailJob;
+    A.relief.detail(projection, (bbox) => boundsOf({ bbox }), [w, s, e, n], want, geo.land, reliefTintArea).then((r) => {
+      if (job !== reliefDetailJob || !r) return;
+      reliefDetail = { ...r, viewW: ux1 - ux0 };
+      showReliefPictures(reliefDetailImg, r, () => job === reliefDetailJob);
+    }).catch((err) => warn(`The closer relief could not be drawn: ${err.message}`));
   }
   let riverDirty = true;
   let projVersion = 0;
@@ -431,7 +489,7 @@
     } catch (err) {
       console.error(err);
     }
-    if (!anims.size) { timer.stop(); timer = null; }
+    if (!anims.size) { timer.stop(); timer = null; if (current.relief) scheduleReliefDetail(); }
   }
 
   let viewAnim = null, morphAnim = null;
@@ -1657,6 +1715,7 @@
     const t = ev.transform;
     setView([(vp.x + vp.w / 2 - t.x) / t.k, (H / 2 - t.y) / t.k, vp.w / t.k]);
     placeOverlay();
+    if (current.relief) scheduleReliefDetail();
   });
   svg.call(zoom).on('dblclick.zoom', null);
 
@@ -1733,5 +1792,5 @@
   }
 
   // For debugging in the console.
-  window.MapPlayer = { go, load, meanwhileFor: (id, ref) => { const sc = A.scenarios.find((s) => s.id === id); return meanwhileFor(sc, findStep(sc, ref)); }, get state() { return current; }, projection, toScreen, debug: { redrawGeo, fitProjection, placeOverlay, proj, geo, drawGhosts } };
+  window.MapPlayer = { go, load, meanwhileFor: (id, ref) => { const sc = A.scenarios.find((s) => s.id === id); return meanwhileFor(sc, findStep(sc, ref)); }, get state() { return current; }, projection, toScreen, debug: { redrawGeo, fitProjection, placeOverlay, proj, geo, drawGhosts, relief: () => ({ base: reliefBase, detail: reliefDetail, T, vp, anims: anims.size }) } };
 })();
