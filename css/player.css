@@ -46,6 +46,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ocean)
 .lines path { fill: none; stroke-width: 2.4px; }
 .boxes path { fill: none; stroke-width: 2.8px; stroke-dasharray: 9 6; }
 .ghosts path { fill-opacity: 0.55; stroke-width: 2px; }
+.night path { fill: #08163a; fill-opacity: 0.16; stroke: none; pointer-events: none; }
+.night path:first-child { fill-opacity: 0.2; stroke: rgba(8, 22, 58, 0.35); stroke-width: 1px; }
+body.style-night .night path { fill: #000; fill-opacity: 0.22; }
+body.style-trace .night path { fill: #000; fill-opacity: 0.07; }
 
 .history path { stroke: var(--border); stroke-width: 0.8px; fill: transparent; transition: fill 0.6s; }
 .history path.hl { fill-opacity: 0.78; stroke: rgba(0, 0, 0, 0.55); stroke-width: 1.2px; }
@@ -111,6 +115,14 @@ body.no-labels .arrow-label { display: none; }
 .arrow-label { text-anchor: middle; font-weight: 750; fill: var(--c); font-size: calc(var(--u) * 1.0); transition: opacity 0.4s; }
 .arrow-token { text-anchor: middle; dominant-baseline: central; stroke-width: 0; }
 .arrow.past { opacity: 0.45; }
+.arrow.dashed:not(.drawing) .arrow-line { stroke-dasharray: 10 8; }
+.arrow.no-head .arrow-head { display: none; }
+/* Winds and currents: the dashes keep moving once the arrow is drawn */
+.arrow.flow:not(.drawing) .arrow-line { stroke-dasharray: 18 12; animation: flow 1.1s linear infinite; }
+.arrow.flow.past .arrow-line { animation-duration: 2.2s; }
+@keyframes flow { to { stroke-dashoffset: -30; } }
+.sun-icon { text-anchor: middle; dominant-baseline: central; fill: #f5b301 !important; stroke: rgba(255, 220, 120, 0.55) !important;
+  stroke-width: 6px !important; filter: drop-shadow(0 0 8px rgba(255, 190, 0, 0.9)); }
 
 /* ---------- Panels */
 .panel {
@@ -131,6 +143,8 @@ body.no-labels .arrow-label { display: none; }
 #cap-text b { color: var(--accent); }
 #cap-chip { margin-top: 0.6em; font-size: calc(var(--u) * 0.72); color: var(--muted); }
 #cap-chip:empty { display: none; }
+#cap-clock, #p-clock { margin-top: 0.5em; font-size: calc(var(--u) * 0.95); font-weight: 650; font-variant-numeric: tabular-nums; }
+#cap-clock:empty, #p-clock:empty { display: none; }
 
 #notes {
   position: fixed; right: calc(var(--u) * 1.2); top: calc(var(--u) * 1.2);

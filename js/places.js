@@ -116,3 +116,72 @@ Atlas.addPlaces({
   'Southern Ocean': [-20, -60],
   'Arctic Ocean': [-150, 77],
 });
+
+// Places for the climate, rivers, ideas and Silk Road maps.
+Atlas.addPlaces({
+  // India: weather, rivers and history
+  'Thiruvananthapuram': [76.94, 8.52],
+  'Mawsynram': [91.58, 25.30], // among the wettest places on Earth
+  'Cherrapunji': [91.73, 25.27],
+  'Jaisalmer': [70.91, 26.92],
+  'Bhuj': [69.67, 23.25],
+  'Mandvi': [69.35, 22.83], // dhow-building port in Kutch
+  'Dong': [97.40, 28.07], // Arunachal Pradesh: India's first sunrise
+  'Lake Mansarovar': [81.45, 30.68],
+  'Gaumukh': [79.08, 30.93], // the snout of the Gangotri glacier
+  'Farakka': [87.93, 24.81],
+  'Sundarbans': [89.20, 21.90],
+  'Lumbini': [83.28, 27.47],
+  'Sarnath': [83.03, 25.38],
+  'Kushinagar': [83.89, 26.74],
+  'Pataliputra': [85.14, 25.59], // today's Patna
+  'Taxila': [72.83, 33.75],
+  'Ujjain': [75.78, 23.18],
+  'Bhinmal': [72.27, 25.00], // Brahmagupta's home town
+  'Bharuch': [72.98, 21.71], // the ancient port of Barygaza
+  'Muziris': [76.21, 10.16], // ancient port near today's Kochi
+  'Mamallapuram': [80.19, 12.62],
+  'Thanjavur': [79.14, 10.79],
+  'Gangaikonda Cholapuram': [79.45, 11.21],
+  'Nagapattinam': [79.84, 10.77],
+  'Anuradhapura': [80.40, 8.31],
+  'Namcha Barwa': [95.06, 29.63], // where the Brahmaputra makes its great bend
+
+  // Asia
+  'Kashgar': [75.99, 39.47],
+  'Turpan': [89.19, 42.95],
+  'Dunhuang': [94.66, 40.14],
+  'Luoyang': [112.45, 34.62],
+  'Bamiyan': [67.83, 34.82],
+  'Balkh': [66.90, 36.76],
+  'Merv': [62.19, 37.66],
+  'Ctesiphon': [44.58, 33.09],
+  'Antioch': [36.16, 36.20],
+  'Seoul': [126.98, 37.57],
+  'Gyeongju': [129.22, 35.84],
+  'Borobudur': [110.20, -7.61],
+  'Prambanan': [110.49, -7.75],
+  'Ayutthaya': [100.57, 14.36],
+  'Kedah': [100.40, 5.70], // Kadaram, the Bujang valley
+  'Palembang': [104.75, -2.99],
+  'Riyadh': [46.68, 24.71],
+  'Doha': [51.53, 25.29],
+  'Kuwait City': [47.98, 29.38],
+  'Abu Dhabi': [54.37, 24.45],
+  'Manama': [50.59, 26.23],
+  'Jeddah': [39.17, 21.49],
+  'Aden': [45.03, 12.79],
+
+  // Africa, Europe, Americas, Pacific
+  'Berenice': [35.48, 23.91], // Roman port on the Red Sea
+  'Alexandria': [29.92, 31.20],
+  'Béjaïa': [5.08, 36.75], // Bugia, where Fibonacci learned Indian numerals
+  'Córdoba': [-4.78, 37.89],
+  'Pisa': [10.40, 43.72],
+  'Venice': [12.32, 45.44],
+  'Mogadishu': [45.34, 2.05],
+  'Mexico City': [-99.13, 19.43],
+  'São Paulo': [-46.63, -23.55],
+  'Kiritimati': [-157.40, 1.87], // Kiribati: the first place to reach a new day
+  'Honolulu': [-157.86, 21.31],
+});

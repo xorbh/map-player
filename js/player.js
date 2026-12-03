@@ -26,7 +26,7 @@
     borders: true, showStates: true, political: false,
     countries: null, states: null, continents: null,
     countryLabels: false, stateLabels: false, highlightLabels: true, rivers: false, graticule: false,
-    lines: [], boxes: [], history: null, ghosts: [], year: null,
+    lines: [], boxes: [], history: null, ghosts: [], night: null, year: null,
     arrows: [], markers: [], labels: [],
   };
   const KNOWN = new Set([...Object.keys(DEFAULTS), ...PER_STEP]);
@@ -222,12 +222,12 @@
   const gGeo = svg.append('g').attr('class', 'geo');
   const Lg = {};
   for (const k of ['ocean', 'graticule', 'land', 'countries', 'states', 'history', 'rivers', 'coast',
-    'country-borders', 'state-borders', 'morph', 'ghosts', 'lines', 'boxes']) {
+    'country-borders', 'state-borders', 'morph', 'night', 'ghosts', 'lines', 'boxes']) {
     Lg[k] = gGeo.append('g').attr('class', k);
   }
   const gOver = svg.append('g').attr('class', 'overlay');
   const Lo = {};
-  for (const k of ['line-labels', 'auto-labels', 'arrows', 'markers', 'labels', 'ghost-labels']) {
+  for (const k of ['line-labels', 'auto-labels', 'sun', 'arrows', 'markers', 'labels', 'ghost-labels']) {
     Lo[k] = gOver.append('g').attr('class', k);
   }
 
@@ -265,6 +265,7 @@
       Lg.lines.selectAll('path').attr('d', (d) => path(d._geom));
       Lg.boxes.selectAll('path').attr('d', (d) => path(d._geom));
       drawGhosts();
+      drawNight();
       return;
     }
     Lg.morph.selectAll('path').remove();
@@ -282,6 +283,7 @@
     Lg.lines.selectAll('path').attr('d', (d) => path(d._geom));
     Lg.boxes.selectAll('path').attr('d', (d) => path(d._geom));
     drawGhosts();
+    drawNight();
   }
   let riverDirty = true;
   let projVersion = 0;
@@ -508,6 +510,7 @@
     renderHistory(s, animated);
     renderLines(s);
     renderGhosts(s, animated);
+    renderNight(s, forward);
 
     // Pictures: open the side panel first, so the view is fitted to the space left.
     openStepMedia(s);
@@ -658,6 +661,108 @@
     return { type: geometry.type, coordinates: walk(geometry.coordinates) };
   }
 
+  // --- Day and night: the Earth's shadow for a date and time of day.
+  //   night: { date: 'Jun 21', ist: 12 }   time in India, or  utc: 6.5
+  //   night: 'now'                          the shadow at this moment
+  //   turns: 1  spins a whole extra day on the way;  seconds: 8  sets how long the change takes.
+  let sky = null; // what is drawn now: { day, utc, ... }; day counts from 1 January = 0
+  let skyAnim = null, skyTimer = null;
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  const mod = (x, n) => ((x % n) + n) % n;
+
+  function parseNight(spec) {
+    if (!spec) return null;
+    const opts = typeof spec === 'object' ? spec : {};
+    if (spec === true || spec === 'now' || opts.now) {
+      const d = new Date();
+      const day = (Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - Date.UTC(d.getUTCFullYear(), 0, 1)) / 864e5;
+      return { ...opts, day, utc: d.getUTCHours() + d.getUTCMinutes() / 60, now: true };
+    }
+    let day = opts.day ?? 79; // 20 March
+    if (opts.date) {
+      const m = MONTHS.findIndex((n) => new RegExp(n.slice(0, 3), 'i').test(opts.date));
+      const n = +(String(opts.date).match(/\d+/) || [1])[0];
+      if (m < 0) warn(`Unknown date "${opts.date}" in night. Write it like 'Jun 21'.`);
+      else day = MONTH_DAYS.slice(0, m).reduce((a, b) => a + b, 0) + n - 1;
+    }
+    const utc = opts.utc ?? (opts.ist != null ? opts.ist - 5.5 : 6.5);
+    return { ...opts, day, utc: mod(utc, 24) };
+  }
+
+  // Where the Sun is straight overhead (with the equation of time, so it is right to a minute or two).
+  function subsolar(k) {
+    const decl = -23.44 * Math.cos((2 * Math.PI * (k.day + 10)) / 365);
+    const B = (2 * Math.PI * (k.day - 81)) / 364;
+    const eot = 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B);
+    return [mod(-15 * (k.utc - 12 + eot / 60) + 180, 360) - 180, decl];
+  }
+
+  const nightCircle = d3.geoCircle().precision(2);
+  function drawNight() {
+    let shapes = [];
+    if (sky) {
+      const [lon, lat] = subsolar(sky);
+      const anti = [lon > 0 ? lon - 180 : lon + 180, -lat];
+      // Night, then deeper night: twilight fades over the first 18° past the edge.
+      shapes = [90, 84, 78, 72].map((r) => nightCircle.center(anti).radius(r)());
+    }
+    // Resample these few shapes, so where the shadow wraps round the map's edge it follows the curve.
+    projection.precision(0.4);
+    Lg.night.selectAll('path').data(shapes).join('path').attr('d', path);
+    projection.precision(0);
+    const text = sky && sky.clock !== false ? clockText(sky) : '';
+    el('cap-clock').textContent = text;
+    el('p-clock').textContent = text;
+  }
+
+  function timeText(h) {
+    h = mod(h, 24);
+    let hh = Math.floor(h), mm = Math.round((h - hh) * 60);
+    if (mm === 60) { hh = (hh + 1) % 24; mm = 0; }
+    if (hh === 12 && mm === 0) return '12 noon';
+    if (hh === 0 && mm === 0) return '12 midnight';
+    return `${hh % 12 || 12}:${String(mm).padStart(2, '0')} ${hh < 12 ? 'am' : 'pm'}`;
+  }
+  function dateText(day) {
+    let d = Math.floor(mod(day, 365)), m = 0;
+    while (d >= MONTH_DAYS[m]) d -= MONTH_DAYS[m++];
+    return `${d + 1} ${MONTHS[m]}`;
+  }
+  function clockText(k) {
+    const z = k.zone ?? 5.5;
+    const local = mod(k.utc + z, 24);
+    const day = k.day + (k.utc + z >= 24 ? 1 : 0);
+    const where = k.zoneName || (z === 5.5 ? 'in India (IST)' : `at UTC${z >= 0 ? '+' : ''}${z}`);
+    const utcText = `${String(Math.floor(k.utc)).padStart(2, '0')}:${String(Math.round((k.utc % 1) * 60) % 60).padStart(2, '0')} UTC`;
+    return `☀ ${dateText(day)} · ${timeText(local)} ${where} · ${utcText}`;
+  }
+  function markerText(d) {
+    const name = d.label ?? (typeof d.at === 'string' ? d.at : '');
+    return d.clock != null && sky ? `${name} ${timeText(sky.utc + d.clock)}` : name;
+  }
+
+  function renderNight(s, animated) {
+    const target = parseNight(s.night);
+    stop(skyAnim);
+    clearInterval(skyTimer);
+    document.body.classList.toggle('has-night', !!target);
+    if (target && target.now) skyTimer = setInterval(() => { sky = parseNight(current.night); drawNight(); placeOverlay(); }, 30000);
+    if (!target || !animated || !sky) { sky = target; drawNight(); return; }
+    // Time only runs forward; the date takes the short way round the year.
+    const from = sky;
+    const dh = mod(target.utc - from.utc, 24) + 24 * (target.turns || 0);
+    let dd = mod(target.day - from.day, 365);
+    if (dd > 182.5) dd -= 365;
+    if (!dh && !dd) { sky = target; drawNight(); return; }
+    const seconds = target.seconds ?? Math.min(9, 1.2 + dh / 5 + Math.abs(dd) / 80);
+    skyAnim = animate(seconds * 1000, (e, k) => {
+      const t = target.turns ? k : e; // a whole-day spin runs at a steady speed
+      sky = { ...target, day: from.day + dd * t, utc: mod(from.utc + dh * t, 24) };
+      drawNight();
+    }, () => { sky = target; drawNight(); });
+  }
+
   // --- Arrows (draw themselves in), markers and free labels
   const arrowProgress = new Map();
   function renderArrows(s, animated) {
@@ -684,6 +789,9 @@
       return g;
     });
     sel.classed('past', (d) => d._past)
+      .classed('flow', (d) => !!d.flow)
+      .classed('dashed', (d) => !!d.dash)
+      .classed('no-head', (d) => d.head === false)
       .style('--c', (d) => paint(d.color, PALETTE.red));
     sel.select('.arrow-line').style('stroke-width', (d) => (d.width ? `${d.width}px` : null))
       .style('stroke-dasharray', null);
@@ -711,7 +819,7 @@
       .attr('class', (d) => `dot ${d.kind || 'city'}`)
       .style('fill', (d) => paint(d.color, null));
     sel.select('.icon').text((d) => d.icon || '').style('font-size', `${U * 1.5}px`);
-    sel.select('.marker-label').text((d) => d.label ?? (typeof d.at === 'string' ? d.at : ''))
+    sel.select('.marker-label').text(markerText)
       .attr('text-anchor', (d) => (d.side === 'left' ? 'end' : d.side === 'above' || d.side === 'below' ? 'middle' : 'start'))
       .attr('x', (d) => {
         const off = d.icon ? U * 1.0 : U * 0.65;
@@ -844,6 +952,7 @@
       const len = node.getTotalLength();
       const p = arrowProgress.get(d._key) ?? 1;
       line.style('stroke-dasharray', p >= 1 ? null : `${len * p} ${len + 20}`);
+      g.classed('drawing', p < 1);
       const at = node.getPointAtLength(len * p);
       const back = node.getPointAtLength(Math.max(0, len * p - 3));
       const ang = (Math.atan2(at.y - back.y, at.x - back.x) * 180) / Math.PI;
@@ -863,10 +972,17 @@
       const p = toScreen(d._at);
       return p ? `translate(${p})` : 'translate(-999,-999)';
     });
+    if (sky) Lo.markers.selectAll('g.marker').filter((d) => d.clock != null).select('.marker-label').text(markerText);
     Lo.labels.selectAll('text').each(function (d) {
       const p = toScreen(d._at);
       d3.select(this).attr('x', p ? p[0] : -999).attr('y', p ? p[1] : -999);
     });
+
+    // The Sun, straight overhead
+    const sunAt = sky && sky.sun !== false ? toScreen(subsolar(sky)) : null;
+    Lo.sun.selectAll('text').data(sunAt ? [sunAt] : []).join('text')
+      .attr('class', 'sun-icon').text('☀')
+      .attr('x', (d) => d[0]).attr('y', (d) => d[1]).style('font-size', `${U * 2.2}px`);
 
     // Ghost labels
     const ghostLabels = ghosts.filter((g) => g.label).map((g) => ({ g, p: toScreen(ghostCentre(g)) }));

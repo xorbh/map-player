@@ -31,10 +31,16 @@ The address bar remembers the scenario and step (for example `index.html#mughal-
 | Scenario | What it shows |
 |---|---|
 | India: states and neighbours | Every state and union territory, a quiz step, the neighbours and their capitals |
+| India: the shape of the land | A relief map coloured by height: the Himalayas, plains, desert, plateau, coasts and islands |
 | Big Wall Map: world outline to trace | Black outlines to trace onto paper, then the Equator, Tropics and key lines |
 | Greenland, India and the true size of Africa | Why flat maps lie: Mercator vs Equal Earth, with countries slid to compare sizes |
 | India's Earth address | Latitude and longitude, the Tropic of Cancer's 8 states, why IST is UTC+5:30 |
+| Rivers that cross borders | Where the Indus, Brahmaputra and Ganga begin, the Indus Waters Treaty, the delta, upstream and downstream |
+| The monsoon: winds that bring the rain | Hot land and cool sea, the south-west monsoon's two branches, its march across India, the winter wind, sailing with it |
+| Day and night, time zones and seasons | The Earth's real shadow: a day's spin, sunrise across India, IST, 24 time zones, the date line, June and December, right now |
 | The Mughal Empire, 1526–1857 | From Babur at Panipat to the last emperor's exile, on historical borders |
+| How ideas travelled | Buddhism to Sri Lanka, China, Korea and Japan; Xuanzang; Borobudur and Angkor Wat; the Chola navy in 1025 |
+| The Silk Road, Indian numbers and the Gulf | Silk and pepper between China, India and Rome; zero's journey to Europe; Indians in the Gulf today; dhows |
 
 ## Making a new scenario
 
@@ -80,10 +86,13 @@ Atlas.addScenario({
       markers: [{ at: 'Samarkand', kind: 'city' }, { at: 'Delhi', kind: 'capital', side: 'left' },
                 { at: [75.8, 11.3], icon: '⛵', label: 'Calicut 1498', side: 'below' }],
       arrows: [{ from: "Xi'an", via: ['Samarkand', 'Baghdad'], to: 'Istanbul', label: 'silk', token: '🐫', color: 'gold' }],
-      labels: [{ at: 'Indian Ocean', text: 'Indian Ocean', style: 'ocean' }],
+      night: { date: 'Jun 21', ist: 12 },   // the Earth's shadow for a date and a time in India (or utc: 6.5, or 'now')
+      labels: [{ at: 'Indian Ocean', text: 'Indian Ocean', style: 'ocean' },
+               { at: [80.9, 30.1], text: 'Himalayas', style: 'range', angle: 22 }],   // styles: ocean · continent · range · region
 
       history: { year: 1600, colors: { 'Mughal Empire': 'red' }, names: { 'Mughal Empire': 'Mughals' } },
       ghosts: [{ country: 'Greenland', to: [80, 23], turn: 0, label: 'Greenland' }],  // true-size outline slid across the globe
+      relief: true,                 // land coloured by height and shaded (South Asia only); 'shade' for shading only
 
       style: 'night',               // atlas · night · trace
       duration: 8,                  // seconds on this step when playing with P
@@ -96,7 +105,9 @@ Atlas.addScenario({
 
 **Places:** `at`, `from`, `to` and `via` take `[longitude, latitude]` (east and north positive), a name from `js/places.js`, or a country or state name. Add places you use often to `js/places.js`.
 
-**Arrows:** `curve` bends a two-point arrow (default 0.18, 0 is straight, negative bends the other way). `labelAt` (0–1) moves the label along it. `token` is an emoji that rides on the arrowhead.
+**Arrows:** `curve` bends a two-point arrow (default 0.18, 0 is straight, negative bends the other way). `labelAt` (0–1) moves the label along it. `token` is an emoji that rides on the arrowhead. `flow: true` keeps the dashes moving once it is drawn (for winds and currents), `dash: true` draws it dashed, `head: false` leaves off the head, `delay` (ms) and `duration` (ms) time the drawing.
+
+**Day and night:** `night: { date: 'Mar 20', ist: 6 }` shades the night side of the Earth and puts a ☀ where the Sun is overhead; the caption shows the date and time. Moving to the next step runs the clock forward to the new time, and `turns: 1` adds a whole day's spin (`seconds` sets how long it takes). `night: 'now'` uses the computer's clock. A marker with `clock: 5.5` (hours from UTC) shows the local time next to its name.
 
 **Names** follow Natural Earth's spelling: `United States`, `Republic of Korea`, `Democratic Republic of the Congo`, `Côte d'Ivoire`. States use full names, such as `Jammu and Kashmir` and `Andaman and Nicobar`.
 
@@ -146,6 +157,16 @@ npm run build-data   # downloads into .cache/raw (≈70 MB, skipped if already t
 
 Add a `<script>` line for any new pack in `index.html`. The base map uses Natural Earth's India point-of-view edition, with Jammu and Kashmir and Ladakh completed to the official boundary.
 
+The relief (`data/relief.js`) has its own build, which downloads about 15 MB of elevation tiles:
+
+```
+npm run build-relief
+```
+
+It covers 60°E–100°E and 5°N–40°N. To cover more, change `BBOX` in `tools/build-relief.mjs`. The colours stop at the borders of India, Pakistan, Nepal, Bhutan, Bangladesh and Sri Lanka; the land around them gets the shading only.
+
+**Why the relief is light on the computer:** it is not a 3D model. The build turns the heights into two small grey pictures (heights and hillshade). When a map with `relief` opens, the player bends them into the map's projection once (about half a second) and from then on zooms them like any picture. Maps without `relief` never load them.
+
 ## How it is built
 
 `js/player.js` is the engine (D3 v7 and topojson, both kept in `vendor/`). Geography is projected once and zoomed with an SVG transform, so moving around stays smooth. Text, arrows and markers are redrawn in screen pixels on every frame, so they stay the same size at any zoom. A projection change (Mercator → Equal Earth) morphs through a simplified copy of the map. For debugging, open the browser console and use `MapPlayer.go(3)` or `MapPlayer.state`.
@@ -158,3 +179,4 @@ This project is licensed under the **GNU GPL v3** (see `LICENSE`), because it in
 - Modern countries, states and rivers: [Natural Earth](https://www.naturalearthdata.com/), public domain (India point-of-view edition).
 - Pictures in `media/`: public domain or free licences, credited on each card and in each folder's `CREDITS.md`.
 - Libraries in `vendor/`: [D3](https://d3js.org) and [topojson-client](https://github.com/topojson/topojson-client) by Mike Bostock, ISC licence.
+- Relief: [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Mapzen), made from SRTM, GMTED2010, ETOPO1 and other open sources ([attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)).
