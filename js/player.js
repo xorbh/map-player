@@ -19,6 +19,7 @@
   // Arrays that add up from step to step (use  clear: true  to start afresh).
   const ACCUM = ['arrows', 'markers', 'labels'];
   // Keys that belong to one step only.
+  let relabelTimer = null; // see render(): names are placed again once markers have popped in
   const PER_STEP = ['id', 'title', 'caption', 'notes', 'duration', 'clear', 'media', 'when', 'meanwhile'];
   // Everything else is inherited from the previous step until a step changes it.
   const DEFAULTS = {
@@ -568,6 +569,10 @@
     renderMeanwhile();
     placeOverlay();
     if (!timer) timer = d3.timer(tick); // runs at least one frame
+    // Markers pop in over half a second; place the region and state names again once they are full size,
+    // so a name never lands on a marker that was still tiny when the names were first placed.
+    clearTimeout(relabelTimer);
+    relabelTimer = setTimeout(() => placeAutoLabels(), 650);
     history.replaceState(null, '', `#${stepKey(scenario, stepIndex)}`);
     schedulePlay();
   }

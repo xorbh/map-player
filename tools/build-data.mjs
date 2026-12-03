@@ -32,8 +32,16 @@ const HISTORY = [
     bbox: [40, -5, 110, 50], // west, south, east, north: Persia → Burma, Central Asia → Sri Lanka
     years: [1500, 1530, 1600, 1650, 1700, 1715, 1783, 1800],
   },
-  // Example for later:
-  // { pack: 'history-ancient', bbox: [20, -5, 110, 50], years: ['bc323', 'bc200', 'bc1', 100, 400] },
+  {
+    pack: 'history-ancient-india',
+    bbox: [40, -5, 110, 50],
+    years: ['bc2000', 'bc1000', 'bc500', 'bc323', 'bc200', 'bc1', 400, 1000, 1200, 1400],
+  },
+  {
+    pack: 'history-modern-india',
+    bbox: [40, -5, 110, 50],
+    years: [1815, 1880, 1914, 1938, 1945, 1960],
+  },
 ];
 
 // Friendlier names for rivers as Indian textbooks write them.
