@@ -19,7 +19,7 @@
   // Arrays that add up from step to step (use  clear: true  to start afresh).
   const ACCUM = ['arrows', 'markers', 'labels'];
   // Keys that belong to one step only.
-  const PER_STEP = ['title', 'caption', 'notes', 'duration', 'clear'];
+  const PER_STEP = ['title', 'caption', 'notes', 'duration', 'clear', 'media'];
   // Everything else is inherited from the previous step until a step changes it.
   const DEFAULTS = {
     view: 'world', projection: 'equalEarth', center: 0, frame: null, style: 'atlas',
@@ -312,11 +312,13 @@
 
   let view = { cx: W / 2, cy: H / 2, w: W };
   let T = { k: 1, x: 0, y: 0 };
+  // The part of the screen the map is fitted into: all of it, or the part left of a docked panel.
+  let vp = { x: 0, w: W };
 
   function setView(v) {
     view = { cx: v[0] ?? v.cx, cy: v[1] ?? v.cy, w: v[2] ?? v.w };
-    const k = W / view.w;
-    T = { k, x: W / 2 - view.cx * k, y: H / 2 - view.cy * k };
+    const k = vp.w / view.w;
+    T = { k, x: vp.x + vp.w / 2 - view.cx * k, y: H / 2 - view.cy * k };
     gGeo.attr('transform', `translate(${T.x},${T.y}) scale(${T.k})`);
     svg.property('__zoom', d3.zoomIdentity.translate(T.x, T.y).scale(T.k)); // keep mouse zoom in step
   }
@@ -335,17 +337,25 @@
     return path.bounds({ type: 'FeatureCollection', features: feats.map((f) => ({ ...f, geometry: spec.largest === false ? f.geometry : largestPart(f.geometry) })) });
   }
 
+  // Change the map's area without moving anything on screen (the next flyTo moves it).
+  function setViewport(next) {
+    if (next.x === vp.x && next.w === vp.w) return false;
+    vp = next;
+    setView([(vp.x + vp.w / 2 - T.x) / T.k, (H / 2 - T.y) / T.k, vp.w / T.k]);
+    return true;
+  }
+
   function resolveView(spec) {
-    if (!spec || spec === 'world') return [W / 2, H / 2, W];
+    if (!spec || spec === 'world') return [W / 2, H / 2, vp.w];
     if (spec.center) {
       const p = projection(place(spec.center, 'view') || [0, 0]);
       return [p[0], p[1], W / (spec.zoom || 2)];
     }
     const b = boundsOf(spec);
-    if (!b) return [W / 2, H / 2, W];
+    if (!b) return [W / 2, H / 2, vp.w];
     const pad = spec.pad ?? 1.12;
     const bw = b[1][0] - b[0][0], bh = b[1][1] - b[0][1];
-    const w = Math.max(bw, (bh * W) / H) * pad;
+    const w = Math.max(bw, (bh * vp.w) / H) * pad;
     return [(b[0][0] + b[1][0]) / 2, (b[0][1] + b[1][1]) / 2, w];
   }
 
@@ -498,6 +508,9 @@
     renderHistory(s, animated);
     renderLines(s);
     renderGhosts(s, animated);
+
+    // Pictures: open the side panel first, so the view is fitted to the space left.
+    openStepMedia(s);
 
     // View (after a possible morph has been set up)
     if (morph) morphTo(s.projection, s.view, false);
@@ -683,15 +696,19 @@
     const sel = Lo.markers.selectAll('g.marker').data(markers, (d) => d._key).join((enter) => {
       const g = enter.append('g').attr('class', 'marker');
       const inner = g.append('g').attr('class', 'pop');
+      inner.append('circle').attr('class', 'ring');
       inner.append('circle');
       inner.append('text').attr('class', 'icon');
       inner.append('text').attr('class', 'lbl marker-label');
       return g;
     });
-    sel.classed('past', (d) => d._past);
-    sel.select('circle')
+    sel.classed('past', (d) => d._past)
+      .classed('has-media', (d) => !!d.media)
+      .on('click', (ev, d) => { if (d.media) { ev.stopPropagation(); openMarkerMedia(d); } });
+    sel.select('circle.ring').attr('r', (d) => (d.media ? U * (d.icon ? 1.15 : 0.85) : 0));
+    sel.select('circle:not(.ring)')
       .attr('r', (d) => (d.icon ? 0 : d.kind === 'capital' ? U * 0.42 : U * 0.3))
-      .attr('class', (d) => d.kind || 'city')
+      .attr('class', (d) => `dot ${d.kind || 'city'}`)
       .style('fill', (d) => paint(d.color, null));
     sel.select('.icon').text((d) => d.icon || '').style('font-size', `${U * 1.5}px`);
     sel.select('.marker-label').text((d) => d.label ?? (typeof d.at === 'string' ? d.at : ''))
@@ -862,7 +879,12 @@
   }
 
   function placeAutoLabels() {
+    // Keep clear of marker, arrow and free labels, which are placed first.
     const placed = [];
+    for (const n of document.querySelectorAll('.markers .marker-label, .markers .icon, .arrow-label, .free-label')) {
+      const r = n.getBoundingClientRect();
+      if (r.width && r.height) placed.push([r.left, r.top, r.right, r.bottom]);
+    }
     const shown = [];
     for (const c of labelCandidates) {
       const size = c.cls.startsWith('state') ? U * 0.78 : c.cls.startsWith('river') ? U * 0.8 : U * 0.92;
@@ -914,6 +936,10 @@
     }
     el('cap-chip').textContent = chips.join(' · ');
     el('caption').classList.toggle('empty', !s.title && !s.caption && s.year == null);
+    el('p-year').textContent = el('cap-year').textContent;
+    el('p-title').textContent = el('cap-title').textContent;
+    el('p-text').innerHTML = el('cap-text').innerHTML;
+    el('p-chip').textContent = el('cap-chip').textContent;
     el('notes-text').innerHTML = s.notes || '<em>No notes for this step.</em>';
     el('scenario-title').textContent = scenario.title;
   }
@@ -946,6 +972,138 @@
     el('menu').hidden = true;
     el('help').hidden = true;
   }
+
+  // ---------------------------------------------------------------------------
+  // Picture panel. Cards come from a step's  media  or a marker's  media.
+  // A card is { image, title, caption, credit, link } or the id of one in the
+  // scenario's  media  library.
+
+  const panel = { cards: [], index: 0, from: null, docked: false, hidden: false };
+
+  function resolveCards(spec, where) {
+    return [].concat(spec || []).map((c) => {
+      if (typeof c !== 'string') return c;
+      const card = scenario.media && scenario.media[c];
+      if (!card) warn(`Unknown picture "${c}" in ${where}. Add it to the scenario's media list.`);
+      return card ? { id: c, ...card } : null;
+    }).filter((c) => c && (c.image || c.caption || c.title));
+  }
+
+  function panelWidth() {
+    return Math.round(Math.max(320, Math.min(620, W * 0.32)));
+  }
+
+  // Docked when the step has pictures and isn't a whole-world view; otherwise the panel floats.
+  function layoutPanel(animated) {
+    const open = panel.cards.length > 0 && !panel.hidden;
+    const world = !current.view || current.view === 'world';
+    panel.docked = open && panel.from === 'step' && !world;
+    document.body.classList.toggle('panel-open', open);
+    document.body.classList.toggle('panel-docked', panel.docked);
+    el('panel').hidden = !open;
+    el('panel').style.width = `${panelWidth()}px`;
+    document.documentElement.style.setProperty('--panel-w', `${panelWidth()}px`);
+    const changed = setViewport(panel.docked ? { x: 0, w: W - panelWidth() } : { x: 0, w: W });
+    if (changed && animated) flyTo(current.view);
+    return changed;
+  }
+
+  function openStepMedia(s) {
+    const cards = resolveCards(s.media, `step ${stepIndex + 1}`);
+    if (cards.length) {
+      panel.cards = cards; panel.index = 0; panel.from = 'step'; panel.hidden = false;
+    } else {
+      panel.cards = []; panel.from = null;
+    }
+    showCard();
+    layoutPanel(false);
+    preloadNext();
+  }
+
+  function openMarkerMedia(m) {
+    const cards = resolveCards(m.media, `marker "${m.label || m.at}"`);
+    if (!cards.length) return;
+    // If the panel already shows these cards, jump to the first one; otherwise show the marker's cards.
+    const at = panel.cards.findIndex((c) => c.image === cards[0].image);
+    if (at >= 0 && !panel.hidden) { panel.index = at; showCard(); return; }
+    if (!panel.docked) panel.from = 'marker';
+    panel.cards = cards; panel.index = 0; panel.hidden = false;
+    showCard();
+    layoutPanel(true);
+    placeOverlay();
+  }
+
+  function showCard() {
+    const c = panel.cards[panel.index];
+    const img = el('p-img');
+    el('p-card').classList.toggle('no-image', !(c && c.image));
+    if (!c) { img.removeAttribute('src'); return; }
+    if (c.image && img.getAttribute('src') !== c.image) {
+      img.classList.add('loading');
+      img.onload = () => img.classList.remove('loading');
+      img.onerror = () => { img.classList.remove('loading'); warn(`Picture not found: ${c.image}`); };
+      img.src = c.image;
+    }
+    img.alt = c.title || '';
+    el('p-card-title').textContent = c.title || '';
+    el('p-card-text').innerHTML = c.caption || '';
+    el('p-credit').innerHTML = [c.credit, c.link ? `<a href="${c.link}" target="_blank" rel="noopener">source</a>` : '']
+      .filter(Boolean).join(' · ');
+    el('p-count').textContent = panel.cards.length > 1 ? `${panel.index + 1} / ${panel.cards.length}` : '';
+    el('p-prev').hidden = el('p-next').hidden = panel.cards.length < 2;
+  }
+
+  function stepCard(d) {
+    if (panel.cards.length < 2) return;
+    panel.index = (panel.index + d + panel.cards.length) % panel.cards.length;
+    showCard();
+  }
+
+  function togglePanel() {
+    if (!panel.cards.length) return;
+    panel.hidden = !panel.hidden;
+    layoutPanel(true);
+    placeOverlay();
+  }
+
+  function closePanel() {
+    if (panel.from === 'marker') { panel.cards = []; panel.from = null; }
+    else panel.hidden = true;
+    layoutPanel(true);
+    placeOverlay();
+  }
+
+  // Load the next step's pictures in the background, so they appear at once.
+  function preloadNext() {
+    const nextStep = scenario.steps[stepIndex + 1];
+    if (!nextStep) return;
+    for (const c of resolveCards(nextStep.media, `step ${stepIndex + 2}`)) if (c.image) new Image().src = c.image;
+  }
+
+  // Full-screen look at the picture, to explore its details.
+  function openLightbox() {
+    const c = panel.cards[panel.index];
+    if (!c || !c.image) return;
+    el('lightbox-img').src = c.image;
+    el('lightbox-cap').textContent = [c.title, c.credit].filter(Boolean).join(' · ');
+    el('lightbox').hidden = false;
+  }
+  const closeLightbox = () => { el('lightbox').hidden = true; };
+
+  function printCard() {
+    if (!panel.cards[panel.index]) return;
+    document.body.classList.add('print-card');
+    const done = () => { document.body.classList.remove('print-card'); window.removeEventListener('afterprint', done); };
+    window.addEventListener('afterprint', done);
+    window.print();
+  }
+
+  el('p-prev').onclick = () => stepCard(-1);
+  el('p-next').onclick = () => stepCard(1);
+  el('p-close').onclick = closePanel;
+  el('p-print').onclick = printCard;
+  el('p-img').onclick = openLightbox;
+  el('lightbox').onclick = closeLightbox;
 
   // ---------------------------------------------------------------------------
   // Navigation
@@ -993,7 +1151,12 @@
   document.addEventListener('keydown', (ev) => {
     if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
     const k = ev.key;
-    if (k === 'Escape') { closePanels(); return; }
+    if (!el('lightbox').hidden) { if (k === 'Escape' || k === ' ' || k === 'Enter') { ev.preventDefault(); closeLightbox(); } return; }
+    if (k === 'Escape') {
+      if (!el('menu').hidden || !el('help').hidden) closePanels();
+      else if (panel.cards.length && !panel.hidden) closePanel();
+      return;
+    }
     if (!el('menu').hidden && k !== 'm' && k !== 'M') return;
     if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(k)) { ev.preventDefault(); next(); }
     else if (['ArrowLeft', 'PageUp', 'Backspace'].includes(k)) { ev.preventDefault(); prev(); }
@@ -1005,6 +1168,10 @@
     else if (k === '?' || k === 'h' || k === 'H') { el('menu').hidden = true; el('help').hidden = !el('help').hidden; }
     else if (k === 'n' || k === 'N') document.body.classList.toggle('show-notes');
     else if (k === 'c' || k === 'C') document.body.classList.toggle('hide-caption');
+    else if (k === 'v' || k === 'V') togglePanel();
+    else if (k === 'ArrowDown') { ev.preventDefault(); stepCard(1); }
+    else if (k === 'ArrowUp') { ev.preventDefault(); stepCard(-1); }
+    else if (k === 'z' || k === 'Z') { if (!panel.hidden) openLightbox(); }
     else if (k === 'l' || k === 'L') { overrides.hideLabels = !overrides.hideLabels; if (!overrides.hideLabels) delete overrides.hideLabels; document.body.classList.toggle('no-labels', !!overrides.hideLabels); buildLabelCandidates(); placeOverlay(); }
     else if (k === 'r' || k === 'R') toggleOverride('rivers', !computeState(scenario, stepIndex).rivers);
     else if (k === 'g' || k === 'G') toggleOverride('graticule', computeState(scenario, stepIndex).graticule ? false : 15);
@@ -1033,7 +1200,7 @@
     if (!ev.sourceEvent) return;
     stop(viewAnim);
     const t = ev.transform;
-    setView([(W / 2 - t.x) / t.k, (H / 2 - t.y) / t.k, W / t.k]);
+    setView([(vp.x + vp.w / 2 - t.x) / t.k, (H / 2 - t.y) / t.k, vp.w / t.k]);
     placeOverlay();
   });
   svg.call(zoom).on('dblclick.zoom', null);
@@ -1071,6 +1238,8 @@
     fitProjection();
     redrawGeo();
     if (scenario) {
+      vp = { x: 0, w: W };
+      layoutPanel(false);
       setView(resolveView(current.view));
       renderMarkers(current);
       renderLabels(current);

@@ -16,6 +16,35 @@
     <div id="cap-chip"></div>
   </div>
 
+  <aside id="panel" class="panel" hidden>
+    <button id="p-close" class="close" title="Close (Esc) · V hides and shows">✕</button>
+    <header>
+      <div id="p-year"></div>
+      <h1 id="p-title"></h1>
+      <p id="p-text"></p>
+      <div id="p-chip"></div>
+    </header>
+    <figure id="p-card">
+      <div class="p-frame"><img id="p-img" alt="" title="Click to see it full screen (Z)"></div>
+      <figcaption>
+        <b id="p-card-title"></b>
+        <span id="p-card-text"></span>
+        <small id="p-credit"></small>
+      </figcaption>
+    </figure>
+    <nav>
+      <button id="p-prev" title="Previous picture (↑)">◀</button>
+      <span id="p-count"></span>
+      <button id="p-next" title="Next picture (↓)">▶</button>
+      <button id="p-print" title="Print this card">🖨 Print</button>
+    </nav>
+  </aside>
+
+  <div id="lightbox" hidden>
+    <img id="lightbox-img" alt="">
+    <div id="lightbox-cap"></div>
+  </div>
+
   <div id="notes" class="panel">
     <h4>Parent notes (N to hide)</h4>
     <div id="notes-text"></div>
@@ -53,6 +82,10 @@
       <tr><td><kbd>G</kbd></td><td>Latitude and longitude grid</td></tr>
       <tr><td><kbd>R</kbd></td><td>Rivers</td></tr>
       <tr><td><kbd>C</kbd></td><td>Hide or show the caption box</td></tr>
+      <tr><td><kbd>V</kbd></td><td>Hide or show the picture panel</td></tr>
+      <tr><td><kbd>↑</kbd><kbd>↓</kbd></td><td>Previous / next picture in the panel</td></tr>
+      <tr><td><kbd>Z</kbd> or click the picture</td><td>See the picture full screen</td></tr>
+      <tr><td>Click a glowing marker</td><td>Open its picture</td></tr>
       <tr><td><kbd>N</kbd></td><td>Parent notes for this step</td></tr>
       <tr><td><kbd>0</kbd></td><td>Clear clicked names and fly back to this step's view</td></tr>
       <tr><td>Click a country or state</td><td>Show its name (click again to hide it)</td></tr>

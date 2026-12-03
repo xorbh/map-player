@@ -19,6 +19,7 @@ It also works offline: download the repo (green **Code** button → **Download Z
 | S | Change the look: **atlas**, **night**, **trace** (black outlines on white, for tracing the wall map) |
 | G · R | Latitude/longitude grid · rivers |
 | C · N | Hide the caption · show parent notes |
+| V · ↑ ↓ · Z | Picture panel: hide/show · previous/next picture · full screen |
 | 0 | Clear clicked names and fly back to the step's view |
 | Click | Show a country's or state's name |
 | Drag, scroll | Move and zoom by hand; the next step flies back |
@@ -99,6 +100,35 @@ Atlas.addScenario({
 
 **Names** follow Natural Earth's spelling: `United States`, `Republic of Korea`, `Democratic Republic of the Congo`, `Côte d'Ivoire`. States use full names, such as `Jammu and Kashmir` and `Andaman and Nicobar`.
 
+## Pictures
+
+A step can show pictures in a panel on the right. The map makes room for it, and the step's caption moves into the panel. Markers with a picture glow; clicking one opens its picture. Click a picture (or press **Z**) to see it full screen, use **↑ ↓** to move between a step's pictures, **V** to hide the panel and **🖨 Print** to print the card on A5.
+
+Put the image files in `media/<scenario>/` and list them once in the scenario's `media`, then refer to them by name:
+
+```js
+Atlas.addScenario({
+  id: 'mughal-empire',
+  media: {
+    taj: {
+      image: 'media/mughal/taj-mahal.jpg',
+      title: 'The Taj Mahal',
+      caption: 'Built between 1632 and 1653 by Shah Jahan.',
+      credit: 'Photo: Yann, 2010 · CC BY-SA 4.0',        // shown under the picture
+      link: 'https://commons.wikimedia.org/wiki/File:…',  // optional "source" link
+    },
+  },
+  steps: [
+    { title: 'Shah Jahan', media: ['shah-jahan', 'taj'],             // the panel opens with these
+      markers: [{ at: 'Agra', icon: '🕌', label: 'Taj Mahal', media: 'taj' }] },   // click to open
+  ],
+});
+```
+
+A step's pictures belong to that step only. On a whole-world view the panel floats over the map instead of pushing it aside. A card can also be written straight into a step (`media: [{ image: '…', title: '…' }]`).
+
+**Picture rights:** this repo is public, so only add pictures you may share: public domain or freely licensed (Wikimedia Commons is the best source; old paintings are usually public domain). Keep each picture's credit on its card and in a `CREDITS.md` next to the files. Pictures you can't share go in `media/private/`, which git ignores: they work on your computer but are never published. Resize pictures to about 1400 px on the long side (on a Mac: `sips -Z 1400 picture.jpg`) so the page stays quick.
+
 ## Historical borders
 
 `history.year` must be one of the years in a history pack. The current pack, `data/history-south-asia.js`, covers **1500, 1530, 1600, 1650, 1700, 1715, 1783 and 1800**, from Persia to Burma. A step's `year` can be anything; when it differs from the borders' year, the caption box says which borders are shown. Colour regions by their name (`'Mughal Empire'`) or by their ruler (`'British East India Company'`); a wrong name brings up a message listing that year's names.
@@ -126,4 +156,5 @@ This project is licensed under the **GNU GPL v3** (see `LICENSE`), because it in
 
 - Historical borders: [aourednik/historical-basemaps](https://github.com/aourednik/historical-basemaps), GPL-3.0. Approximate.
 - Modern countries, states and rivers: [Natural Earth](https://www.naturalearthdata.com/), public domain (India point-of-view edition).
+- Pictures in `media/`: public domain or free licences, credited on each card and in each folder's `CREDITS.md`.
 - Libraries in `vendor/`: [D3](https://d3js.org) and [topojson-client](https://github.com/topojson/topojson-client) by Mike Bostock, ISC licence.

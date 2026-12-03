@@ -2,3 +2,6 @@
 .cache/
 node_modules/
 .DS_Store
+
+# Pictures you may not share (textbook scans etc.): they play locally but are never published
+media/private/
