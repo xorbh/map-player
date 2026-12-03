@@ -25,7 +25,7 @@
   const DEFAULTS = {
     view: 'world', projection: 'equalEarth', center: 0, frame: null, style: 'atlas',
     borders: true, showStates: true, political: false,
-    countries: null, states: null, continents: null,
+    countries: null, states: null, continents: null, deserts: null,
     countryLabels: false, stateLabels: false, highlightLabels: true, rivers: false, graticule: false,
     lines: [], boxes: [], history: null, ghosts: [], night: null, relief: false, year: null,
     arrows: [], markers: [], labels: [],
@@ -35,7 +35,7 @@
   const PALETTE = {
     saffron: '#e8892b', red: '#c8412f', green: '#3f8f4f', blue: '#2f6fb0', purple: '#7a4fa3',
     teal: '#1f8a8a', brown: '#8a5a2b', pink: '#c24f86', gold: '#c9a227', grey: '#7d8790',
-    india: '#e8892b',
+    sand: '#e2a94f', india: '#e8892b',
   };
   const POLITICAL = ['#f2c48d', '#a9d39e', '#f4a7a0', '#b9c7ec', '#e9d78a', '#cdb4e0', '#9fd6cf'];
   const paint = (c, fallback) => (c === true || c == null ? fallback : PALETTE[c] || c);
@@ -69,6 +69,7 @@
     countryBorders: topojson.mesh(base, base.objects.countries, (a, b) => a !== b),
     stateBorders: topojson.mesh(base, base.objects.states, (a, b) => a !== b),
     rivers: A.data.rivers ? topojson.feature(A.data.rivers, A.data.rivers.objects.rivers).features : [],
+    deserts: A.data.deserts ? topojson.feature(A.data.deserts, A.data.deserts.objects.deserts).features : [],
   };
 
   // Give neighbouring areas different colours for "political" maps.
@@ -224,7 +225,7 @@
   const svg = d3.select('#map');
   const gGeo = svg.append('g').attr('class', 'geo');
   const Lg = {};
-  for (const k of ['ocean', 'graticule', 'land', 'relief-tint', 'countries', 'states', 'history', 'relief-shade', 'rivers', 'coast',
+  for (const k of ['ocean', 'graticule', 'land', 'relief-tint', 'countries', 'states', 'history', 'deserts', 'relief-shade', 'rivers', 'coast',
     'country-borders', 'state-borders', 'morph', 'night', 'ghosts', 'lines', 'boxes']) {
     Lg[k] = gGeo.append('g').attr('class', k);
   }
@@ -248,6 +249,10 @@
   const statePaths = Lg.states.selectAll('path').data(geo.states).join('path')
     .on('click', (ev, f) => toggleReveal(f.properties.name));
   const riverPaths = Lg.rivers.selectAll('path').data(geo.rivers).join('path');
+  // Deserts are drawn only once a step asks for one (deserts: {...}), then kept.
+  const desertPaths = Lg.deserts.selectAll('path').data(geo.deserts).join('path');
+  const desertNames = new Set(geo.deserts.map((f) => f.properties.name));
+  let desertDirty = true;
 
   function toggleReveal(name) {
     if (revealed.has(name)) revealed.delete(name);
@@ -281,6 +286,8 @@
     projVersion++; // label points and bounds are recomputed lazily, see projected()
     if (current.rivers) riverPaths.attr('d', path);
     else riverDirty = true;
+    if (current.deserts) desertPaths.attr('d', path);
+    else desertDirty = true;
     graticulePath.attr('d', current.graticule ? path(graticule(current.graticule)) : null);
     Lg.history.selectAll('path').attr('d', path);
     Lg.lines.selectAll('path').attr('d', (d) => path(d._geom));
@@ -605,6 +612,12 @@
     if (s.rivers && riverDirty) { riverPaths.attr('d', path); riverDirty = false; }
     riverPaths.attr('class', (f) => (riverSet && riverSet.has(f.properties.name) ? 'major' : null));
 
+    // Deserts: true fills them all in sand; { 'Thar Desert': 'sand' } only the ones named.
+    if (s.deserts && desertDirty) { desertPaths.attr('d', path); desertDirty = false; }
+    desertPaths
+      .attr('class', (f) => (desertFill(f, s) ? 'hl' : null))
+      .style('fill', (f) => desertFill(f, s));
+
     renderHistory(s, animated);
     renderLines(s);
     renderGhosts(s, animated);
@@ -637,7 +650,7 @@
 
   function countryFill(f, s) {
     const n = f.properties.name;
-    if (s.countries && n in s.countries) return paint(s.countries[n], PALETTE.saffron);
+    if (s.countries && n in s.countries) return s.countries[n] === false ? null : paint(s.countries[n], PALETTE.saffron);
     if (s.continents && f.properties.continent in s.continents) return paint(s.continents[f.properties.continent], PALETTE.green);
     if (s.political === 'countries' || s.political === 'both') return POLITICAL[f._pc % POLITICAL.length];
     return null;
@@ -648,12 +661,20 @@
     if (s.political === 'states' || s.political === 'both') return POLITICAL[f._pc % POLITICAL.length];
     return null;
   }
+  function desertFill(f, s) {
+    if (s.deserts === true) return PALETTE.sand;
+    const c = s.deserts && s.deserts[f.properties.name];
+    return c ? paint(c, PALETTE.sand) : null;
+  }
 
   function validateNames(s) {
     for (const n of Object.keys(s.countries || {})) if (!countryByName.has(n)) warn(`Unknown country "${n}". Check the spelling in README.md's name list.`);
     for (const n of Object.keys(s.states || {})) if (!stateByName.has(n)) warn(`Unknown state "${n}"`);
     for (const n of Object.keys(s.continents || {})) if (!continents.has(n)) warn(`Unknown continent "${n}". Use: ${[...continents].join(', ')}`);
     if (Array.isArray(s.rivers)) for (const n of s.rivers) if (!riverNames.has(n)) warn(`Unknown river "${n}"`);
+    if (s.deserts && s.deserts !== true) for (const n of Object.keys(s.deserts)) {
+      if (!desertNames.has(n)) warn(`Unknown desert "${n}". Names: ${[...desertNames].sort().join(', ')}`);
+    }
   }
 
   // --- History: cross-fade from one year's borders to the next.
@@ -733,9 +754,12 @@
       const geom = spec.part === 'all' ? f.geometry : largestPart(f.geometry);
       const from = d3.geoCentroid(geom);
       const to = place(spec.to, 'ghosts') || from;
-      const g = { ...spec, _key: key, _geom: geom, _from: from, _to: to, _t: animated ? 0 : 1 };
+      // It slides out from the country's real place, or with  from  (and  fromTurn) from where an
+      // earlier step left it.
+      const start = (spec.from && place(spec.from, 'ghosts')) || from;
+      const g = { ...spec, _key: key, _geom: geom, _from: from, _start: start, _turn0: spec.from ? spec.fromTurn || 0 : 0, _to: to, _t: animated ? 0 : 1 };
       if (animated) {
-        const interp = d3.geoInterpolate(from, to);
+        const interp = d3.geoInterpolate(start, to);
         g._interp = interp;
         g._anim = animate(spec.duration || 2800, (e) => { g._t = e; drawGhosts(); });
       }
@@ -745,16 +769,18 @@
     ghosts = next;
     Lg.ghosts.selectAll('path').data(ghosts, (d) => d._key).join('path')
       .style('fill', (d) => paint(d.color, PALETTE.blue))
+      .style('fill-opacity', (d) => d.opacity ?? null)
       .style('stroke', (d) => paint(d.color, PALETTE.blue));
     drawGhosts();
   }
   function ghostCentre(g) {
-    return g._t >= 1 ? g._to : (g._interp || d3.geoInterpolate(g._from, g._to))(g._t);
+    return g._t >= 1 ? g._to : (g._interp || d3.geoInterpolate(g._start, g._to))(g._t);
   }
   function drawGhosts() {
     Lg.ghosts.selectAll('path').attr('d', (g) => {
       const r1 = d3.geoRotation([-g._from[0], -g._from[1]]);
-      const spin = d3.geoRotation([0, 0, (g.turn || 0) * Math.min(1, g._t)]);
+      const t = Math.min(1, g._t);
+      const spin = d3.geoRotation([0, 0, g._turn0 + ((g.turn || 0) - g._turn0) * t]);
       const c = ghostCentre(g);
       const r2 = d3.geoRotation([-c[0], -c[1]]);
       return path(mapCoords(g._geom, (p) => r2.invert(spin(r1(p)))));

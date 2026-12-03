@@ -1,8 +1,7 @@
 // India's journey north: from Gondwana, past Madagascar and a volcanic hot spot, into Asia.
-// India's moving outline is a "ghost" (README: ghosts): today's coastline at true size, slid to
-// where India roughly was. Earlier positions stay behind in grey, like footprints.
-// A new ghost always slides out from India's real place, so steps after the first use
-// duration: 1 to make it appear where it belongs, and an arrow shows the move instead.
+// The moving pieces are "ghosts" (README: ghosts): today's coastlines at true size, slid and turned
+// to where they were. Each step slides India on from where the step before left it ( from ); earlier
+// positions stay behind in grey, like footprints.
 Atlas.addPlaces({
   'Réunion': [55.53, -21.12],
   'Mahabaleshwar': [73.66, 17.92], // the Deccan lava pile in the Western Ghats
@@ -14,21 +13,30 @@ Atlas.addPlaces({
   'Muktinath': [83.87, 28.82], // upper Kali Gandaki valley, where shaligram fossils are found
 });
 
-// Where India's outline sits in each step: centre [lon, lat] and turn (negative = clockwise).
-// Simplified from plate reconstructions, roughly relative to Africa as it lies today (the map
-// cannot move Africa), so the steps run steadily north; see the notes on each step.
+// Where each piece was, as [centre, turn] (turn in degrees, negative = clockwise), from the plate
+// reconstruction of Müller et al. (2019), computed with the GPlates Web Service (gws.gplates.org),
+// with Africa held still where it is today: the map cannot move Africa. Madagascar reached its
+// present place by about 120 million years ago. After the Gondwana steps the map follows India only.
 (() => {
-const IJN = {
-  dock: { country: 'India', to: [60, -15], turn: -40 }, // fitted against today's Madagascar
-  split: { country: 'India', to: [61, -14], turn: -38 },
-  deccan: { country: 'India', to: [65, -9], turn: -28 }, // western India (the Deccan) lands at about [57.6, -11]
-  racing: { country: 'India', to: [70, -3], turn: -20 },
-  crash: { country: 'India', to: [76, 8], turn: -10 },
-  today: { country: 'India', to: [79.42, 23.25], turn: 0 },
+const AT = {
+  200: { India: [[56.71, -1.57], -50], 'Sri Lanka': [[44.35, -11.19], -95.2], Madagascar: [[42.85, -3.42], -2.1],
+    Antarctica: [[54.16, -28.84], -21.6], Australia: [[88.53, -22.72], -56] },
+  130: { India: [[59.19, -11.32], -41.2], 'Sri Lanka': [[47.84, -22.54], -88.3], Madagascar: [[45.87, -14.9], -1],
+    Antarctica: [[59.43, -39.9], -17.3], Australia: [[96.8, -29.07], -45] },
+  90: { India: [[60.11, -14.11], -33.1], 'Sri Lanka': [[51.74, -27.74], -35.8], Madagascar: [[46.74, -19.32], 0] },
+  66: { India: [[66.16, -6.87], -20.7], 'Sri Lanka': [[61.57, -21.93], -21.5] },
+  60: { India: [[70.29, -0.3], -19.9], 'Sri Lanka': [[66.08, -15.43], -20.1] },
+  50: { India: [[74.25, 9.88], -16.2], 'Sri Lanka': [[71.14, -5.5], -15.8] },
+  0: { India: [[79.42, 23.25], 0], 'Sri Lanka': [[80.71, 7.61], 0] },
 };
-const ijnNow = (g, label, more) => ({ ...g, color: 'saffron', label, duration: 1, ...more });
-const ijnThen = (g, label) => ({ ...g, color: 'grey', label, duration: 1 });
-
+// A piece where it was at  t  million years ago; with  from, sliding there from where it was then.
+const piece = (country, t, more = {}) => ({ country, to: AT[t][country][0], turn: AT[t][country][1], ...more });
+const moving = (country, from, t, more = {}) =>
+  piece(country, t, { from: AT[from][country][0], fromTurn: AT[from][country][1], duration: 3500, ...more });
+// India (and Sri Lanka, which moved with it) now; grey footprints of India before.
+const indiaNow = (from, t) => [moving('India', from, t, { color: 'saffron', label: 'India' }), moving('Sri Lanka', from, t, { color: 'saffron' })];
+const footprint = (t) => piece('India', t, { color: 'grey', label: '', opacity: 0.55, duration: 1 });
+const IJN = { dock: { to: AT[200].India[0] }, deccan: { to: AT[66].India[0] }, racing: { to: AT[60].India[0] }, crash: { to: AT[50].India[0] }, today: { to: AT[0].India[0] } };
 Atlas.addScenario({
   id: 'india-journey-north',
   title: "India's journey north",
@@ -122,21 +130,34 @@ Atlas.addScenario({
       title: 'Gondwana',
       caption:
         'Long ago the southern lands were joined in one giant continent, <b>Gondwana</b>. ' +
-        'India was tucked between <b>Africa</b>, <b>Madagascar</b>, <b>Antarctica</b> and <b>Australia</b>. ' +
-        'The outline shows India fitted against Madagascar.',
-      view: { bbox: [0, -62, 130, 30] },
+        'Watch the pieces slide back to where they were: India fitted between <b>Africa</b>, <b>Madagascar</b>, ' +
+        '<b>Antarctica</b> and <b>Australia</b>.',
+      view: { bbox: [-22, -68, 122, 22] }, // room at the bottom left for the caption
       clear: true,
-      countries: { Madagascar: 'green', Australia: 'green', Antarctica: 'green' },
+      // Today's Madagascar, Antarctica and Australia stay plain; their moved outlines, each in its own
+      // colour, show the jigsaw (Africa, Arabia and South America in green).
+      countries: {
+        Madagascar: false, 'Saudi Arabia': 'green', Yemen: 'green', Oman: 'green', 'United Arab Emirates': 'green',
+        Qatar: 'green', Kuwait: 'green', Bahrain: 'green',
+      },
       continents: { Africa: 'green', 'South America': 'green' },
-      ghosts: [{ ...IJN.dock, color: 'saffron', label: 'India', duration: 3500 }],
-      labels: [{ at: [97, -47], text: 'Gondwana', style: 'continent' }],
+      ghosts: [
+        piece('Madagascar', 200, { color: 'teal', label: 'Madagascar', opacity: 0.9, duration: 3500 }),
+        piece('Antarctica', 200, { color: 'blue', label: 'Antarctica', opacity: 0.9, duration: 3500 }),
+        piece('Australia', 200, { color: 'purple', label: 'Australia', opacity: 0.9, duration: 3500 }),
+        piece('India', 200, { color: 'saffron', label: 'India', opacity: 0.9, duration: 3500 }),
+        piece('Sri Lanka', 200, { color: 'saffron', opacity: 0.9, duration: 3500 }),
+      ],
+      labels: [{ at: [30, -12], text: 'Gondwana', style: 'continent' }],
       notes:
-        "The outline is today's India at its true size, slid and turned to fit against Madagascar's east coast, " +
-        "which is how the two fitted before they split. But the map can't move everything: the other continents " +
-        'were in different places too, and all of Gondwana lay further south. Antarctica touched India\'s east ' +
-        'coast and Australia was next to Antarctica. So read this as a jigsaw fit, not an exact position. ' +
-        'At 200 million years ago Gondwana was itself the southern half of Pangaea, the one great supercontinent. ' +
-        'Ask: which coast of India fits against Madagascar?',
+        "Each outline is today's coastline at its true size, slid and turned to where it was about 200 million " +
+        'years ago, from a published plate reconstruction (Müller and others, 2019) with Africa held still. ' +
+        "India's west coast lay against Madagascar, which then sat against Kenya and Somalia; India's east coast " +
+        'lay against Antarctica, and Australia was joined to Antarctica. Arabia was part of Africa then. South ' +
+        'America (off the map to the west) was joined to the other side of Africa. The pieces do not fit ' +
+        'perfectly: today\'s coastlines have changed, the continents\' real edges are out under the sea, and ' +
+        "Antarctica's outline includes its ice. Gondwana was itself the southern half of Pangaea, the one great " +
+        'supercontinent. Ask: which coast of India fits against Madagascar? Which against Antarctica?',
     },
     {
       id: 'how-we-know',
@@ -146,7 +167,7 @@ Atlas.addScenario({
         'The <b>same fossils</b> are found in India, Africa, South America, Antarctica and Australia. ' +
         'Plants and land animals could not swim across oceans. The lands must once have been <b>joined</b>. ' +
         "Gondwana is named after a place in India: the land of the <b>Gonds</b>.",
-      markers: [{ at: [80.5, 22.5], kind: 'city', label: 'Gondwana: land of the Gonds', side: 'right' }],
+      markers: [{ at: [80.5, 22.5], kind: 'city', label: 'Land of the Gonds (India today)', side: 'right' }],
       media: ['gondwana', 'glossopteris'],
       notes:
         'Geologists working in central India in the 1870s named a set of rock layers after Gondwana, ' +
@@ -163,20 +184,24 @@ Atlas.addScenario({
       meanwhile: false,
       title: 'Gondwana cracks',
       caption:
-        'Gondwana slowly <b>tore apart</b>. First <b>Africa</b> split away. Then <b>Antarctica</b> and ' +
-        '<b>Australia</b> pulled away to the south and east. India and Madagascar were left together.',
-      markers: [],
-      arrows: [
-        { from: [42, -6], to: [24, 2], color: 'brown', width: 5, label: 'Africa', delay: 0 },
-        { from: [70, -32], to: [72, -60], color: 'blue', width: 5, label: 'Antarctica', delay: 700 },
-        { from: [82, -26], to: [118, -30], color: 'blue', width: 5, label: 'Australia', delay: 1300 },
+        'Gondwana slowly <b>tore apart</b>. India and Madagascar slid south, away from <b>Africa</b>. ' +
+        'Then <b>Antarctica</b> and <b>Australia</b> began to pull away from India. ' +
+        'India and Madagascar were still together.',
+      clear: 'markers',
+      ghosts: [
+        moving('Madagascar', 200, 130, { color: 'teal', label: 'Madagascar', opacity: 0.9 }),
+        moving('Antarctica', 200, 130, { color: 'blue', label: 'Antarctica', opacity: 0.9 }),
+        moving('Australia', 200, 130, { color: 'purple', label: 'Australia', opacity: 0.9 }),
+        moving('India', 200, 130, { color: 'saffron', label: 'India', opacity: 0.9 }),
+        moving('Sri Lanka', 200, 130, { color: 'saffron', opacity: 0.9 }),
       ],
       notes:
-        'The cracking took tens of millions of years. Madagascar and India together moved away from Africa ' +
-        'from about 170–160 million years ago, sliding past East Africa along a long crack in the sea floor. ' +
-        "Antarctica and Australia separated from India's east coast from about 130 million years ago. " +
-        'Dates differ a little between studies. The arrows show the direction of the split as seen from India, ' +
-        'not real paths: the map keeps today\'s continents where they are now.',
+        'The outlines slide from about 200 to about 130 million years ago. The cracking took tens of millions of ' +
+        'years. Madagascar and India together moved away from Africa from about 170–160 million years ago, ' +
+        "sliding past East Africa along a long crack in the sea floor. Antarctica and Australia separated from " +
+        "India's east coast from about 130 million years ago. Dates differ a little between studies. Africa " +
+        'stays still only because the map holds it still: really every piece moved. ' +
+        'Ask: which piece moved furthest?',
     },
     {
       id: 'goodbye-madagascar',
@@ -188,9 +213,13 @@ Atlas.addScenario({
         "A piece of that tear is still on India's west coast: the rock columns of <b>St Mary's Islands</b> near Udupi.",
       view: { bbox: [20, -45, 110, 25] },
       clear: true,
-      countries: { Madagascar: 'green' },
+      countries: { Madagascar: 'teal' },
       continents: null,
-      ghosts: [ijnThen(IJN.dock, ''), ijnNow(IJN.split, 'India')],
+      ghosts: [
+        footprint(200),
+        moving('Madagascar', 130, 90, { color: 'teal', opacity: 0.9 }), // slides home: Madagascar is where it is today
+        ...indiaNow(130, 90),
+      ],
       markers: [{ at: "St Mary's Islands", kind: 'city', label: "St Mary's Islands", side: 'left', media: 'st-marys' }],
       media: ['st-marys'],
       notes:
@@ -198,7 +227,7 @@ Atlas.addScenario({
         'hot rock in the mantle (the Marion hot spot) that thinned and split the crust. The volcanic rock of ' +
         "St Mary's Islands, off Malpe near Udupi in Karnataka, formed at about that time: its six-sided columns " +
         'are cooled lava. Madagascar\'s own lava rocks of the same age match them. ' +
-        'The grey outline is where India was; the coloured one is where it has gone. ' +
+        'The grey outline is where India was 200 million years ago; the coloured one is where it has gone. ' +
         'Ask: which way is India heading now?',
     },
     {
@@ -210,10 +239,10 @@ Atlas.addScenario({
         'India drifted over another <b>hot spot</b>, a plume of hot rock rising from deep inside the Earth. ' +
         'Lava poured out, layer after layer, and covered much of western India: the <b>Deccan Traps</b>. ' +
         'Today the same hot spot is under <b>Réunion</b> island.',
-      ghosts: [ijnThen(IJN.dock, ''), ijnNow(IJN.deccan, 'India')],
+      ghosts: [footprint(200), ...indiaNow(90, 66)],
       clear: 'markers',
       markers: [
-        { at: [57.6, -11], icon: '🌋', label: 'lava pours out', side: 'left' },
+        { at: [59.1, -9.8], icon: '🌋', label: 'lava pours out', side: 'left' }, // Mahabaleshwar 66 million years ago
         { at: 'Réunion', kind: 'city', label: 'Réunion today', side: 'below' },
       ],
       media: ['deccan-traps'],
@@ -272,7 +301,7 @@ Atlas.addScenario({
         'Most plates crawl at 2–5 cm. On the way it left a small piece behind: the <b>Seychelles</b>.',
       view: { bbox: [20, -45, 110, 40] },
       clear: true,
-      ghosts: [ijnThen(IJN.dock, ''), ijnThen(IJN.deccan, ''), ijnNow(IJN.racing, 'India')],
+      ghosts: [footprint(200), footprint(66), ...indiaNow(66, 60)],
       arrows: [{ from: IJN.deccan.to, to: IJN.racing.to, color: 'saffron', width: 5, label: '15–20 cm a year', labelAt: 0.5, curve: 0.1 }],
       markers: [{ at: 'Victoria, Seychelles', kind: 'city', label: 'Seychelles', side: 'left' }],
       media: ['india-moving'],
@@ -293,10 +322,10 @@ Atlas.addScenario({
         "India's front edge hit <b>Asia</b>. The sea between them, the <b>Tethys Ocean</b>, was squeezed shut. " +
         'Its sea floor, full of shells, was crumpled and pushed up. ' +
         'That is why there are <b>sea fossils</b> high in the Himalaya.',
-      ghosts: [ijnThen(IJN.dock, ''), ijnThen(IJN.deccan, ''), ijnThen(IJN.racing, ''), ijnNow(IJN.crash, 'India')],
+      ghosts: [footprint(200), footprint(66), footprint(60), ...indiaNow(60, 50)],
       arrows: [
         { from: IJN.racing.to, to: IJN.crash.to, color: 'saffron', width: 5, curve: 0.1 },
-        { from: [79.5, 19.5], to: [81, 29.5], color: 'saffron', width: 3, dash: true, head: false, curve: 0,
+        { from: [76.9, 16.2], to: [81, 30.6], color: 'saffron', width: 3, dash: true, head: false, curve: 0,
           label: "India's lost front edge", labelAt: 0.5 },
         { from: [72.5, 35.3], via: [[77.5, 33.8], [81, 31.2], [86, 29.4], [91, 29.2]], to: [95, 29.6],
           color: 'red', width: 5, head: false, curve: 0, label: 'where India joined Asia', labelAt: 0.5, delay: 600 },
@@ -324,17 +353,16 @@ Atlas.addScenario({
         'more than <b>4,000 km</b>.',
       view: { bbox: [20, -45, 110, 40] },
       clear: true,
-      ghosts: [ijnThen(IJN.dock, ''), ijnThen(IJN.deccan, ''), ijnThen(IJN.racing, ''), ijnThen(IJN.crash, ''),
-        ijnNow(IJN.today, 'India')],
+      ghosts: [footprint(200), footprint(66), footprint(60), footprint(50), ...indiaNow(50, 0)],
       arrows: [{ from: IJN.deccan.to, via: [IJN.racing.to, IJN.crash.to], to: IJN.today.to, color: 'saffron', width: 5,
         curve: 0, token: '🐘', duration: 4000 }],
       lines: [{ lat: 0, label: 'Equator', color: 'grey', dash: true }],
       notes:
-        "The grey footprints are: fitted to Madagascar (before 90 million years ago), 66, about 60 and about 50 " +
-        'million years ago. They are simplified and drawn roughly relative to Africa as it is today: rock ' +
-        'magnetism tells us how far from the Equator India was, but not how far east or west, and Africa and ' +
-        'Asia were moving too (more slowly). Notice the turn: India has also rotated anticlockwise ' +
-        'on its way. 40° of latitude is about 4,400 km. ' +
+        'The grey footprints are India in Gondwana (about 200 million years ago), then 66, 60 and 50 million years ' +
+        'ago, from a published plate reconstruction with Africa held still where it is today. Africa itself has ' +
+        'crept north since, so on this map India starts a little further north than it really was: the caption\'s ' +
+        "20° south comes from the magnetism frozen in the Deccan lava. Notice the turn: India has also rotated " +
+        'anticlockwise on its way. 40° of latitude is about 4,400 km. ' +
         'Ask: why has India slowed down so much? (It is pushing against the whole of Asia.)',
     },
     {

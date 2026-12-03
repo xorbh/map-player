@@ -87,9 +87,10 @@ Atlas.addScenario({
       view: { bbox: [40, 5, 120, 50] },   // [west, south, east, north]
       // or: view: 'world' · { countries: 'India' } · { countries: ['India', 'China'] } · { center: 'Delhi', zoom: 6 }
 
-      countries: { India: 'saffron', China: 'red' },   // colour countries
+      countries: { India: 'saffron', China: 'red' },   // colour countries (false: leave one plain inside a coloured continent)
       states: { Kerala: 'green' },                     // colour Indian states
       continents: { Africa: 'green' },
+      deserts: { 'Thar Desert': 'sand' },              // shade deserts (true: all of them); names: check-names.mjs --deserts
       political: 'states',          // every state a different soft colour ('countries', 'states', 'both' or false)
       countryLabels: true,          // names for all countries that fit (or a list of names)
       stateLabels: true,
@@ -111,6 +112,8 @@ Atlas.addScenario({
 
       history: { year: 1600, colors: { 'Mughal Empire': 'red' }, names: { 'Mughal Empire': 'Mughals' } },
       ghosts: [{ country: 'Greenland', to: [80, 23], turn: 0, label: 'Greenland' }],  // true-size outline slid across the globe;
+                                    // from: [lon, lat] and fromTurn: start where an earlier step left it, instead of at home;
+                                    // opacity: 0.9 hides the land under it (default 0.55);
                                     // ghosts stay on later steps (even with clear: true) until a step has  ghosts: []
       relief: true,                 // land coloured by height and shaded (South Asia only); 'shade' for shading only
 
@@ -121,7 +124,7 @@ Atlas.addScenario({
 });
 ```
 
-**Colours:** `saffron`, `red`, `green`, `blue`, `purple`, `teal`, `brown`, `pink`, `gold`, `grey`, or any CSS colour such as `'#2a9d8f'`.
+**Colours:** `saffron`, `red`, `green`, `blue`, `purple`, `teal`, `brown`, `pink`, `gold`, `grey`, `sand`, or any CSS colour such as `'#2a9d8f'`.
 
 **Places:** `at`, `from`, `to` and `via` take `[longitude, latitude]` (east and north positive), a name from `js/places.js`, or a country or state name. Add places you use often to `js/places.js`.
 
@@ -130,6 +133,8 @@ Atlas.addScenario({
 **Day and night:** `night: { date: 'Mar 20', ist: 6 }` shades the night side of the Earth and puts a ☀ where the Sun is overhead; the caption shows the date and time. Moving to the next step runs the clock forward to the new time, and `turns: 1` adds a whole day's spin (`seconds` sets how long it takes). `night: 'now'` uses the computer's clock. A marker with `clock: 5.5` (hours from UTC) shows the local time next to its name.
 
 **Names** follow Natural Earth's spelling: `United States`, `Republic of Korea`, `Democratic Republic of the Congo`, `Côte d'Ivoire`. States use full names, such as `Jammu and Kashmir` and `Andaman and Nicobar`.
+
+**Deserts** are Natural Earth's outlines of about 55 deserts (`node tools/check-names.mjs --deserts` lists them). Their edges are rough, as deserts' are: the Sahara takes in much of the Sahel, and there is no outline for the Rann of Kutch, Ladakh or Antarctica. A step under `relief: true` shows the Thar green, because green there means low land; use `relief: 'shade'` with the desert shading instead.
 
 ## Meanwhile: linking maps in time
 
@@ -198,6 +203,7 @@ The data packs in `data/` are already built. To add history years or a new regio
 ```
 npm install          # once
 npm run build-data   # downloads into .cache/raw (≈70 MB, skipped if already there), writes data/*.js
+npm run build-data -- deserts   # only some packs: base, rivers, deserts, history
 ```
 
 Add a `<script>` line for any new pack in `index.html`. The base map uses Natural Earth's India point-of-view edition, with Jammu and Kashmir and Ladakh completed to the official boundary.
@@ -230,7 +236,8 @@ Zoomed in so far that the overview would be enlarged more than twice, the player
 This project is licensed under the **GNU GPL v3** (see `LICENSE`), because it includes data derived from a GPL-3.0 dataset. You may use, change and share it, including your own scenarios, as long as what you share stays under the same licence.
 
 - Historical borders: [aourednik/historical-basemaps](https://github.com/aourednik/historical-basemaps), GPL-3.0. Approximate.
-- Modern countries, states and rivers: [Natural Earth](https://www.naturalearthdata.com/), public domain (India point-of-view edition).
+- Modern countries, states, rivers and deserts: [Natural Earth](https://www.naturalearthdata.com/), public domain (India point-of-view edition).
 - Pictures in `media/`: public domain or free licences, credited on each card and in each folder's `CREDITS.md`.
 - Libraries in `vendor/`: [D3](https://d3js.org) and [topojson-client](https://github.com/topojson/topojson-client) by Mike Bostock, ISC licence.
 - Relief: [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Mapzen), made from SRTM, GMTED2010, ETOPO1 and other open sources ([attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)).
+- India's journey north: positions of India, Madagascar, Antarctica and Australia from the plate model of Müller et al. (2019), *Tectonics* 38, computed with the [GPlates Web Service](https://gws.gplates.org) with Africa held still.
