@@ -32,6 +32,7 @@ The address bar remembers the scenario and step (for example `index.html#mughal-
 |---|---|
 | India: states and neighbours | Every state and union territory, a quiz step, the neighbours and their capitals |
 | India: the shape of the land | A relief map coloured by height: the Himalayas, plains, desert, plateau, coasts and islands |
+| India: what grows where | Kharif, rabi and zaid, then the states that grow rice, wheat, millets, pulses, sugarcane, oilseeds, cotton, jute, tea, coffee and spices. Contributed by Sam |
 | Big Wall Map: world outline to trace | Black outlines to trace onto paper, then the Equator, Tropics and key lines |
 | Greenland, India and the true size of Africa | Why flat maps lie: Mercator vs Equal Earth, with countries slid to compare sizes |
 | India's Earth address | Latitude and longitude, the Tropic of Cancer's 8 states, why IST is UTC+5:30 |
