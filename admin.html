@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Voice notes · Map Player</title>
+  <style>
+    :root { --accent: #c8412f; --muted: #5d6a73; --line: #e3ddd0; font-family: system-ui, sans-serif; color: #1b2833; background: #f6f2ea; }
+    body { max-width: 980px; margin: 0 auto; padding: 24px 18px 60px; }
+    h1 { font-family: Georgia, serif; margin: 0 0 4px; }
+    h2 { font-family: Georgia, serif; margin: 34px 0 10px; display: flex; align-items: baseline; gap: 10px; }
+    h2 small { font: 14px system-ui, sans-serif; color: var(--muted); }
+    p.lead, .muted { color: var(--muted); }
+    section[hidden], [hidden] { display: none !important; }
+    .box { background: #fffdf8; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    input, select, button { font: inherit; }
+    input[type=text], input[type=password], input[type=number], select { padding: 6px 8px; border: 1px solid #c9c1b2; border-radius: 6px; background: #fff; }
+    button { padding: 6px 12px; border: 1px solid #c9c1b2; border-radius: 6px; background: #fff; cursor: pointer; }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+    button.danger { color: #9a1d0f; }
+    button.sure { background: #9a1d0f; color: #fff; border-color: #9a1d0f; }
+    button:disabled { opacity: 0.5; cursor: default; }
+    .clip { display: grid; grid-template-columns: 1fr auto; gap: 6px 14px; padding: 12px 0; border-top: 1px solid var(--line); }
+    .clip:first-child { border-top: 0; }
+    .clip .what { font-weight: 600; }
+    .clip .meta { color: var(--muted); font-size: 14px; }
+    .clip .note { font-size: 14px; background: #f3ede0; padding: 4px 8px; border-radius: 6px; }
+    .clip .acts { grid-column: 1 / -1; }
+    .clip audio { height: 34px; }
+    .tag { font-size: 12px; padding: 1px 7px; border-radius: 99px; background: #e9e2d3; }
+    .tag.family { background: #dbe8f6; }
+    table { border-collapse: collapse; width: 100%; font-size: 14px; }
+    td, th { text-align: left; padding: 7px 6px; border-top: 1px solid var(--line); vertical-align: top; }
+    th { color: var(--muted); font-weight: 500; border-top: 0; }
+    tr.off td { color: #9a948a; }
+    .maps { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 12px; margin: 8px 0; }
+    .maps label { font-size: 14px; }
+    .link-out { margin-top: 12px; padding: 10px 12px; background: #eaf3e6; border: 1px solid #b9d6ae; border-radius: 8px; }
+    .link-out code { word-break: break-all; display: block; margin: 6px 0; font-size: 13px; }
+    #msg { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); padding: 8px 14px; border-radius: 6px; color: #fff; background: #1f5f2c; font-size: 14px; }
+    #msg.err { background: #7a1f12; }
+  </style>
+</head>
+<body>
+  <h1>Voice notes</h1>
+  <p class="lead">Recordings people made on the maps wait here until you approve them. Invite links decide who can record, and on which maps. <a href="./">Back to the maps</a></p>
+
+  <section id="sign-in" class="box">
+    <div class="row">
+      <label>Admin key <input type="password" id="key" size="36" autocomplete="off"></label>
+      <button id="key-save" class="primary">Open</button>
+      <button id="key-forget" hidden>Forget the key on this browser</button>
+    </div>
+    <p class="muted" id="key-help">The admin key is the secret you set on the voice server (see README.md). It is kept on this browser only, and lets it record on any map and hear family-only notes. Forget it when you're done on a shared computer.</p>
+    <p class="muted" id="no-server" hidden>No voice server is set in <code>js/voices-config.js</code> yet.</p>
+  </section>
+
+  <section id="app" hidden>
+    <h2>Waiting for approval <small id="pending-count"></small></h2>
+    <div class="box" id="pending"></div>
+
+    <h2>Approved <small>playing on the maps</small></h2>
+    <div class="row" style="margin-bottom:8px"><label>Map <select id="approved-map"><option value="">All maps</option></select></label></div>
+    <div class="box" id="approved"></div>
+
+    <h2>Invite links</h2>
+    <div class="box">
+      <div class="row">
+        <label>Name, as credited <input type="text" id="inv-name" placeholder="Sam" maxlength="80"></label>
+        <label>Works for <input type="number" id="inv-days" value="90" min="0" style="width:5em"> days (0 = no end)</label>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <label><input type="checkbox" id="inv-record" checked> can record</label>
+        <label><input type="checkbox" id="inv-family"> can hear family-only notes</label>
+      </div>
+      <div class="maps" id="inv-maps"></div>
+      <button id="inv-make" class="primary">Make the link</button>
+      <div class="link-out" id="inv-out" hidden>
+        Send this link to <b id="inv-out-name"></b>. It is shown only once: copy it now.
+        <code id="inv-out-link"></code>
+        <button id="inv-copy">Copy</button>
+      </div>
+    </div>
+    <div class="box" style="margin-top:12px">
+      <table><thead><tr><th>Name</th><th>Maps</th><th>Can</th><th>Notes</th><th>Ends</th><th></th></tr></thead><tbody id="invites"></tbody></table>
+    </div>
+  </section>
+
+  <div id="msg" hidden></div>
+
+  <script src="js/atlas.js"></script>
+  <script src="js/voices-config.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>

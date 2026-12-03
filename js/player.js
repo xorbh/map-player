@@ -568,6 +568,7 @@
     placeOverlay();
     if (!timer) timer = d3.timer(tick); // runs at least one frame
     history.replaceState(null, '', `#${scenario.id}/${stepIndex + 1}`);
+    if (A.voices) A.voices.onStep(scenario, stepIndex, s);
     schedulePlay();
   }
 
@@ -848,11 +849,27 @@
       inner.append('circle');
       inner.append('text').attr('class', 'icon');
       inner.append('text').attr('class', 'lbl marker-label');
+      const badge = inner.append('g').attr('class', 'voice-badge');
+      badge.append('circle');
+      badge.append('text').text('🔊');
       return g;
     });
+    // A marker with a voice recording (js/voices.js) plays it when clicked, and opens its pictures too.
+    const voice = (d) => !!(A.voices && A.voices.hasMarker(d));
     sel.classed('past', (d) => d._past)
       .classed('has-media', (d) => !!d.media)
-      .on('click', (ev, d) => { if (d.media) { ev.stopPropagation(); openMarkerMedia(d); } });
+      .classed('has-voice', voice)
+      .on('click', (ev, d) => {
+        if (voice(d)) { ev.stopPropagation(); A.voices.playMarker(d); }
+        if (d.media) { ev.stopPropagation(); openMarkerMedia(d); }
+      });
+    // The 🔊 badge sits on the side away from the label.
+    sel.select('.voice-badge').attr('transform', (d) => {
+      const off = d.icon ? U * 1.25 : U * 0.95;
+      return d.side === 'left' ? `translate(${off},${-off * 0.45})` : `translate(${-off},${-off * 0.45})`;
+    });
+    sel.select('.voice-badge circle').attr('r', U * 0.62);
+    sel.select('.voice-badge text').style('font-size', `${U * 0.7}px`);
     sel.select('circle.ring').attr('r', (d) => (d.media ? U * (d.icon ? 1.15 : 0.85) : 0));
     sel.select('circle:not(.ring)')
       .attr('r', (d) => (d.icon ? 0 : d.kind === 'capital' ? U * 0.42 : U * 0.3))
@@ -1217,6 +1234,7 @@
       video.removeAttribute('src');
       video.load();
     }
+    if (A.voices) A.voices.onCard(c || null);
     if (!c) { img.removeAttribute('src'); return; }
     if (c.image && img.getAttribute('src') !== c.image) {
       img.classList.add('loading');
@@ -1368,6 +1386,8 @@
   const STYLES = ['atlas', 'night', 'trace'];
   document.addEventListener('keydown', (ev) => {
     if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+    // Typing in a field, or using the recorder's buttons, is not a map command.
+    if (ev.target.closest && ev.target.closest('input, textarea, select, #recorder')) return;
     const k = ev.key;
     if (!el('lightbox').hidden) { if (k === 'Escape' || k === ' ' || k === 'Enter') { ev.preventDefault(); closeLightbox(); } return; }
     if (k === 'Escape') {
@@ -1381,6 +1401,7 @@
     else if (k === 'Home') go(0);
     else if (k === 'End') go(scenario.steps.length - 1);
     else if (k === 'p' || k === 'P') setPlaying(!playing);
+    else if (k === 'a' || k === 'A') { if (A.voices) A.voices.toggleStep(); }
     else if (k === 'f' || k === 'F') toggleFullscreen();
     else if (k === 'm' || k === 'M') { el('help').hidden = true; el('menu').hidden = !el('menu').hidden; }
     else if (k === '?' || k === 'h' || k === 'H') { el('menu').hidden = true; el('help').hidden = !el('help').hidden; }
@@ -1488,5 +1509,9 @@
   }
 
   // For debugging in the console.
-  window.MapPlayer = { go, load, get state() { return current; }, projection, toScreen, debug: { redrawGeo, fitProjection, placeOverlay, proj, geo, drawGhosts } };
+  window.MapPlayer = {
+    go, load, get state() { return current; }, get scenario() { return scenario; }, get step() { return stepIndex; },
+    get card() { return panel.hidden ? null : panel.cards[panel.index] || null; },
+    refreshMarkers() { if (scenario) { renderMarkers(current); placeOverlay(); } },
+    projection, toScreen, debug: { redrawGeo, fitProjection, placeOverlay, proj, geo, drawGhosts } };
 })();

@@ -1,0 +1,16 @@
+{
+  "name": "map-voices",
+  "private": true,
+  "description": "Voice recordings for the map player: a Cloudflare Worker with R2 and D1",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --port 8795",
+    "init-local": "wrangler d1 execute map-voices --local --file=schema.sql",
+    "init-remote": "wrangler d1 execute map-voices --remote --file=schema.sql",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  },
+  "license": "GPL-3.0-only"
+}

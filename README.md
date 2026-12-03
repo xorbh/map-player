@@ -13,6 +13,7 @@ It also works offline: download the repo (green **Code** button → **Download Z
 | → · Space · PgDn | Next: the step's next picture in the side panel if there is one, then the next step (a presentation clicker works too) |
 | ← · PgUp | Back: the previous picture, then the previous step |
 | P | Play the steps on their own |
+| A · 🔊 | Play or pause the step's voice note (see Voice notes) |
 | M | Choose a map |
 | F | Full screen |
 | L | Hide or show the names (quiz mode) |
@@ -145,6 +146,41 @@ A step's pictures belong to that step only. On a whole-world view the panel floa
 
 **Picture rights:** this repo is public, so only add pictures you may share: public domain or freely licensed (Wikimedia Commons is the best source; old paintings are usually public domain). Keep each picture's credit on its card and in a `CREDITS.md` next to the files. Pictures you can't share go in `media/private/`, which git ignores: they work on your computer but are never published. Resize pictures to about 1400 px on the long side (on a Mac: `sips -Z 1400 picture.jpg`) so the page stays quick.
 
+## Voice notes
+
+People you invite can record short spoken notes on the site itself: about a step, a picture, or a place on the map. Once you approve a note, everyone using the map sees a 🔊 button for it in the caption or under the picture, and a 🔊 badge on the place (click it to listen). **A** plays the step's note; a bar above the controls shows what is playing and stops it.
+
+**The recordings are not in this repo.** They are kept online by a small voice server (`server/`: a Cloudflare Worker, with the audio in R2 storage and the list of notes in a D1 database). The maps ask it which notes they have. With no internet, or before the server is set up, the maps play as before, without voices.
+
+**Who can record.** On `admin.html` you make an **invite link** for one person: the name to credit, the maps they may record on (or all maps), and how many days it works. They open the link once; a 🎙 button then appears in the bar on those maps. They choose what the note is about, record, listen, and send. Nothing they send plays until you approve it. You can switch a link off at any time, and the server only keeps a fingerprint of each link, so a lost link can't be shown again (make a new one).
+
+**Family-only notes.** On the admin page, *Approve for family only* keeps a note off the public site: it plays only on a browser that opened a link with *can hear family-only notes* ticked (make one with *can record* unticked for the home laptop). Use this for the children's own voices.
+
+**Approving.** `admin.html` lists notes waiting for approval with a player, who recorded them, and any note to you. Approve for everyone, approve for family only, change the credit, take a note off the maps, or delete it (it asks twice; deleting removes the audio too).
+
+What a note is about is saved as `step:3` (the third step: give a step an `id` if you might reorder steps later), `marker:Mocha` (a marker's `at` name; a marker can set `voice: 'mocha-port'` to choose its own key) or `card:mocha` (a picture's id in the media list).
+
+### Setting up the voice server (once)
+
+You need a free Cloudflare account. Then, in a terminal:
+
+```
+cd server
+npm install
+npx wrangler login                        # opens the browser to sign in to Cloudflare
+npx wrangler r2 bucket create map-voices  # R2 may ask you to switch it on in the dashboard first
+npx wrangler d1 create map-voices         # copy the database_id it prints into wrangler.toml
+npm run init-remote                       # makes the tables
+npx wrangler secret put ADMIN_KEY         # type a long random key and keep it in your password manager
+npm run deploy                            # prints the server's address, https://map-voices.….workers.dev
+```
+
+Put that address in `js/voices-config.js` (`Atlas.voiceServer = 'https://map-voices.….workers.dev';`), commit and push. Then open `admin.html` on the live site, paste the admin key, and make the first invite link. If the site moves to another address, add it to `ALLOWED_ORIGINS` in `wrangler.toml` and deploy again. Cloudflare's free allowance (10 GB of storage; a minute of voice is about 0.5 MB) is far more than this needs.
+
+**Trying it on your computer:** put `ADMIN_KEY=some-local-test-key` in `server/.dev.vars` (git ignores it), run `npm run init-local` and `npm run dev` in `server/`, serve the site on port 8000, and in the browser console run `localStorage.setItem('map-voices:server', 'http://127.0.0.1:8795')`.
+
+**Recording needs** a browser with a microphone (Chrome, Edge, Safari or Firefox) and the live https site or localhost; it can't record from a copy opened from disk.
+
 ## Historical borders
 
 `history.year` must be one of the years in a history pack. The current pack, `data/history-south-asia.js`, covers **1500, 1530, 1600, 1650, 1700, 1715, 1783 and 1800**, from Persia to Burma. A step's `year` can be anything; when it differs from the borders' year, the caption box says which borders are shown. Colour regions by their name (`'Mughal Empire'`) or by their ruler (`'British East India Company'`); a wrong name brings up a message listing that year's names.
@@ -174,7 +210,7 @@ It covers 60°E–100°E and 5°N–40°N. To cover more, change `BBOX` in `tool
 
 ## How it is built
 
-`js/player.js` is the engine (D3 v7 and topojson, both kept in `vendor/`). Geography is projected once and zoomed with an SVG transform, so moving around stays smooth. Text, arrows and markers are redrawn in screen pixels on every frame, so they stay the same size at any zoom. A projection change (Mercator → Equal Earth) morphs through a simplified copy of the map. For debugging, open the browser console and use `MapPlayer.go(3)` or `MapPlayer.state`.
+`js/player.js` is the engine (D3 v7 and topojson, both kept in `vendor/`). Geography is projected once and zoomed with an SVG transform, so moving around stays smooth. Text, arrows and markers are redrawn in screen pixels on every frame, so they stay the same size at any zoom. A projection change (Mercator → Equal Earth) morphs through a simplified copy of the map. For debugging, open the browser console and use `MapPlayer.go(3)` or `MapPlayer.state`. Voice notes are `js/voices.js` (playing and recording), `js/admin.js` (the admin page) and `server/` (the voice server).
 
 ## Licence and credits
 

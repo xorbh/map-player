@@ -5,3 +5,7 @@ node_modules/
 
 # Pictures you may not share (textbook scans etc.): they play locally but are never published
 media/private/
+
+# Voice server: local test database and storage, and local secrets
+server/.wrangler/
+server/.dev.vars
