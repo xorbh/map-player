@@ -1108,8 +1108,7 @@
       .attr('title', (d, i) => `${i + 1}. ${d.title || ''}`)
       .text((d, i) => (d.year != null ? d.year : i + 1))
       .on('click', (ev, d) => go(steps.indexOf(d)));
-    el('prev').disabled = stepIndex === 0;
-    el('next').disabled = stepIndex === steps.length - 1;
+    updateNav();
   }
 
   function buildMenu() {
@@ -1166,6 +1165,7 @@
     document.documentElement.style.setProperty('--panel-w', `${panelWidth()}px`);
     const changed = setViewport(panel.docked ? { x: 0, w: W - panelWidth() } : { x: 0, w: W });
     playVideo();
+    updateNav();
     if (changed && animated) flyTo(current.view);
     return changed;
   }
@@ -1173,7 +1173,8 @@
   function openStepMedia(s) {
     const cards = resolveCards(s.media, `step ${stepIndex + 1}`);
     if (cards.length) {
-      panel.cards = cards; panel.index = 0; panel.from = 'step'; panel.hidden = false;
+      // Coming back with ← opens the step at its last picture, so ← retraces exactly what → showed.
+      panel.cards = cards; panel.index = enterAtEnd ? cards.length - 1 : 0; panel.from = 'step'; panel.hidden = false;
     } else {
       panel.cards = []; panel.from = null;
     }
@@ -1229,6 +1230,7 @@
     el('p-credit').innerHTML = [c.credit, c.link ? `<a href="${c.link}" target="_blank" rel="noopener">source</a>` : '']
       .filter(Boolean).join(' · ');
     el('p-count').textContent = panel.cards.length > 1 ? `${panel.index + 1} / ${panel.cards.length}` : '';
+    updateNav();
     el('p-prev').hidden = el('p-next').hidden = panel.cards.length < 2;
   }
 
@@ -1320,14 +1322,34 @@
     stepIndex = idx;
     render(delta !== 0, delta === 1);
   }
-  const next = () => go(stepIndex + 1);
-  const prev = () => go(stepIndex - 1);
+  // → and ← (and a clicker) first page through the step's pictures in the panel, then move to the
+  // next or previous step. Pictures opened from a marker, or a hidden panel, don't hold the step back.
+  const stepPictures = () => panel.from === 'step' && !panel.hidden && panel.cards.length > 1;
+  let enterAtEnd = false;
+  function next() {
+    if (stepPictures() && panel.index < panel.cards.length - 1) { stepCard(1); updateNav(); schedulePlay(); return; }
+    go(stepIndex + 1);
+  }
+  function prev() {
+    if (stepPictures() && panel.index > 0) { stepCard(-1); updateNav(); return; }
+    if (stepIndex === 0) return;
+    enterAtEnd = true;
+    try { go(stepIndex - 1); } finally { enterAtEnd = false; }
+  }
+  // The ◀ ▶ buttons stay usable while there are pictures left to show.
+  function updateNav() {
+    if (!scenario) return;
+    const last = scenario.steps.length - 1;
+    el('prev').disabled = stepIndex === 0 && !(stepPictures() && panel.index > 0);
+    el('next').disabled = stepIndex === last && !(stepPictures() && panel.index < panel.cards.length - 1);
+  }
 
   let playing = false, playTimer = null;
   function schedulePlay() {
     clearTimeout(playTimer);
     if (!playing) return;
-    if (stepIndex >= scenario.steps.length - 1) { setPlaying(false); return; }
+    const morePictures = stepPictures() && panel.index < panel.cards.length - 1;
+    if (stepIndex >= scenario.steps.length - 1 && !morePictures) { setPlaying(false); return; }
     playTimer = setTimeout(next, (current.duration || 6) * 1000);
   }
   function setPlaying(on) {

@@ -10,8 +10,8 @@ It also works offline: download the repo (green **Code** button → **Download Z
 
 | Key | What it does |
 |---|---|
-| → · Space · PgDn | Next step (a presentation clicker works too) |
-| ← · PgUp | Previous step |
+| → · Space · PgDn | Next: the step's next picture in the side panel if there is one, then the next step (a presentation clicker works too) |
+| ← · PgUp | Back: the previous picture, then the previous step |
 | P | Play the steps on their own |
 | M | Choose a map |
 | F | Full screen |
@@ -116,7 +116,7 @@ Atlas.addScenario({
 
 ## Pictures
 
-A step can show pictures in a panel on the right. The map makes room for it, and the step's caption moves into the panel. Markers with a picture glow; clicking one opens its picture. Click a picture (or press **Z**) to see it full screen, use **↑ ↓** to move between a step's pictures, **V** to hide the panel and **🖨 Print** to print the card on A5.
+A step can show pictures in a panel on the right. The map makes room for it, and the step's caption moves into the panel. Markers with a picture glow; clicking one opens its picture. **→** (or a clicker) shows each of the step's pictures in turn before it moves on to the next step, and **←** goes back the same way. Click a picture (or press **Z**) to see it full screen, use **↑ ↓** to move between a step's pictures without leaving the step, **V** to hide the panel and **🖨 Print** to print the card on A5.
 
 Put the image files in `media/<scenario>/` and list them once in the scenario's `media`, then refer to them by name:
 
