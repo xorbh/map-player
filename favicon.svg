@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- The map player's own mark: a globe in the atlas colours with a pin on it. -->
+  <circle cx="32" cy="34" r="27" fill="#a8cde2" stroke="#3f5f72" stroke-width="3"/>
+  <path d="M10 28c4-9 12-13 19-12 3 4-1 8 2 12 3 3 8 2 9 7 1 6-5 8-6 14-1 4-4 7-8 6-3-5 0-10-4-14-4-3-10-5-12-13z" fill="#f6f1e4" stroke="#3f5f72" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M45 44c3-3 8-3 11 0-1 5-4 9-8 11-3-3-4-7-3-11z" fill="#f6f1e4" stroke="#3f5f72" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M41 2c-7.200 0-13 5.600-13 12.600 0 9 13 21.400 13 21.400s13-12.400 13-21.400c0-7-5.800-12.600-13-12.600z" fill="#c8412f" stroke="#fff" stroke-width="2.500"/>
+  <circle cx="41" cy="14.500" r="4.800" fill="#fff"/>
+</svg>

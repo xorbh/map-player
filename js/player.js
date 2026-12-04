@@ -578,6 +578,7 @@
     const prev = current;
     current = s;
     checkStep(scenario, stepIndex);
+    endPresses = 0;
 
     // Style
     document.body.className = document.body.className.replace(/\bstyle-\S+/g, '').trim();
@@ -2119,9 +2120,15 @@
   // next or previous step. Pictures opened from a marker, or a hidden panel, don't hold the step back.
   const stepPictures = () => panel.from === 'step' && !panel.hidden && panel.cards.length > 1;
   let enterAtEnd = false;
+  let endPresses = 0; // → presses on the last step
   function next() {
     if (current.find && !finding.shown) { showFind(true); schedulePlay(); return; }
     if (stepPictures() && panel.index < panel.cards.length - 1) { stepCard(1); updateNav(); schedulePlay(); return; }
+    // At the end of a map: a second → opens the list of maps (not while a map plays by itself).
+    if (scenario && stepIndex >= scenario.steps.length - 1) {
+      if (!playing && ++endPresses >= 2) { endPresses = 0; el('help').hidden = true; setMenu(true); }
+      return;
+    }
     go(stepIndex + 1);
   }
   function prev() {
@@ -2136,7 +2143,7 @@
     if (!scenario) return;
     const last = scenario.steps.length - 1;
     el('prev').disabled = stepIndex === 0 && !(stepPictures() && panel.index > 0);
-    el('next').disabled = stepIndex === last && !(stepPictures() && panel.index < panel.cards.length - 1);
+    el('next').disabled = false; // on the last step, two presses open the list of maps
   }
 
   let playing = false, playTimer = null;
