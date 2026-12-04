@@ -198,5 +198,15 @@ Atlas.addIcons({
   'idea.danger': { file: 'icons/twemoji/26a0.svg', label: 'danger', topic: 'Ideas', source: 'Twemoji' },
   'idea.star': { file: 'icons/twemoji/2b50.svg', label: 'star', topic: 'Ideas', source: 'Twemoji' },
   'idea.heart': { file: 'icons/twemoji/2764.svg', label: 'heart', topic: 'Ideas', source: 'Twemoji' },
-  'idea.wonder': { file: 'icons/twemoji/2728.svg', label: 'wonder', topic: 'Ideas', source: 'Twemoji' }
+  'idea.wonder': { file: 'icons/twemoji/2728.svg', label: 'wonder', topic: 'Ideas', source: 'Twemoji' },
+
+  // Stories & arts
+  'art.painting': { file: 'icons/twemoji/1f3a8.svg', label: 'painting', topic: 'Stories & arts', source: 'Twemoji' },
+  'art.theatre': { file: 'icons/twemoji/1f3ad.svg', label: 'acting', topic: 'Stories & arts', source: 'Twemoji' },
+  'art.drum': { file: 'icons/twemoji/1fa98.svg', label: 'drum', topic: 'Stories & arts', source: 'Twemoji' },
+  'art.music': { file: 'icons/twemoji/1f3b6.svg', label: 'song and music', topic: 'Stories & arts', source: 'Twemoji' },
+  'art.lamp': { file: 'icons/twemoji/1fa94.svg', label: 'lamp', topic: 'Stories & arts', source: 'Twemoji' },
+  'art.film': { file: 'icons/twemoji/1f3a5.svg', label: 'film', topic: 'Stories & arts', source: 'Twemoji' },
+  'art.tv': { file: 'icons/twemoji/1f4fa.svg', label: 'television', topic: 'Stories & arts', source: 'Twemoji' },
+  'art.phone': { file: 'icons/twemoji/1f4f1.svg', label: 'phone', topic: 'Stories & arts', source: 'Twemoji' }
 });

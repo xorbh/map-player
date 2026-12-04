@@ -11,6 +11,7 @@
     "preview": "python3 tools/preview.py",
     "find-place": "node tools/find-place.mjs",
     "find-media": "node tools/find-media.mjs",
+    "build-share": "node tools/build-share.mjs",
     "prepare": "git config core.hooksPath .githooks || true"
   },
   "devDependencies": {
