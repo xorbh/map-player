@@ -20,7 +20,7 @@
   const ACCUM = ['arrows', 'markers', 'labels'];
   // Keys that belong to one step only.
   let relabelTimer = null; // see render(): names are placed again once markers have popped in
-  const PER_STEP = ['id', 'title', 'caption', 'notes', 'duration', 'clear', 'media', 'when', 'meanwhile', 'quiz'];
+  const PER_STEP = ['id', 'title', 'caption', 'notes', 'duration', 'clear', 'media', 'when', 'meanwhile', 'quiz', 'find'];
   // Everything else is inherited from the previous step until a step changes it.
   const DEFAULTS = {
     view: 'world', projection: 'equalEarth', center: 0, frame: null, style: 'atlas',
@@ -232,7 +232,7 @@
   }
   const gOver = svg.append('g').attr('class', 'overlay');
   const Lo = {};
-  for (const k of ['line-labels', 'auto-labels', 'sun', 'bars', 'arrows', 'markers', 'labels', 'ghost-labels']) {
+  for (const k of ['line-labels', 'auto-labels', 'sun', 'bars', 'arrows', 'find', 'markers', 'labels', 'ghost-labels']) {
     Lo[k] = gOver.append('g').attr('class', k);
   }
 
@@ -244,6 +244,7 @@
   const stateBorderPath = Lg['state-borders'].append('path').datum(geo.stateBorders);
 
   const revealed = new Set(); // names clicked by the user, shown as labels
+  let finding = { key: null, guesses: [], shown: false }; // a Find it page's guesses (see renderFind)
 
   const countryPaths = Lg.countries.selectAll('path').data(geo.countries).join('path')
     .on('click', (ev, f) => toggleReveal(f.properties.name));
@@ -256,6 +257,7 @@
   let desertDirty = true;
 
   function toggleReveal(name) {
+    if (current.find && !finding.shown) return; // a Find it page: a click is a guess, not a name
     if (revealed.has(name)) revealed.delete(name);
     else revealed.add(name);
     buildLabelCandidates();
@@ -637,7 +639,10 @@
 
     renderArrows(s, forward);
     renderBars(s);
-    renderMarkers(s);
+    const fk = stepKey(scenario, stepIndex);
+    if (finding.key !== fk) finding = { key: fk, guesses: [], shown: false };
+    renderFind(s);
+    renderMarkers(withAnswer(s));
     renderLabels(s);
     renderKey(s);
     buildLabelCandidates();
@@ -1342,6 +1347,7 @@
     const p = projection(lonlat);
     return p ? [p[0] * T.k + T.x, p[1] * T.k + T.y] : null;
   };
+  const fromScreen = (p) => (projection.invert ? projection.invert([(p[0] - T.x) / T.k, (p[1] - T.y) / T.k]) : null);
   const fromProjected = (p) => [p[0] * T.k + T.x, p[1] * T.k + T.y];
   const textWidth = (text, size) => text.length * size * 0.56;
 
@@ -1409,6 +1415,7 @@
       return p ? `translate(${p})` : 'translate(-999,-999)';
     });
     if (sky) Lo.markers.selectAll('g.marker').filter((d) => d.clock != null).select('.marker-label').text(markerText);
+    placeFind();
     layoutMarkers();
     Lo.bars.selectAll('g.bar').attr('transform', (d) => {
       const p = toScreen(d._at);
@@ -1477,6 +1484,92 @@
       .style('font-size', (d) => `${d.size}px`);
   }
 
+
+  // ---------------------------------------------------------------------------
+  // Find it: a step with  find: { at: 'Hampi' }  asks where a place is. Clicks on the map drop guesses
+  // (one colour each, click a guess again to take it back); → shows the real place, a line from each
+  // guess and how far it was. No scores: the answer is the point.
+
+  const GUESS_COLOURS = ['blue', 'purple', 'teal', 'pink', 'brown', 'gold'];
+
+  function findAnswer(s) {
+    const f = s.find;
+    const label = f.label ?? (typeof f.at === 'string' ? f.at : '');
+    return { at: f.at, label, icon: f.icon, media: f.media, side: f.side || 'right', _key: 'find:answer', _born: stepIndex };
+  }
+  const withAnswer = (s) => (s.find && finding.shown ? { ...s, markers: [...s.markers, findAnswer(s)] } : s);
+
+  // Round to a distance a child can picture: 'about 350 km'.
+  function aboutKm(a, b) {
+    const km = d3.geoDistance(a, b) * 6371;
+    if (km < 25) return 'right there';
+    const step = km < 100 ? 10 : km < 1000 ? 50 : 100;
+    return `about ${(Math.round(km / step) * step).toLocaleString('en')} km`;
+  }
+
+  function renderFind(s) {
+    const answer = s.find ? place(s.find.at, 'find') : null;
+    const guesses = s.find ? finding.guesses : [];
+    const gs = Lo.find.selectAll('g.guess').data(guesses, (d) => d.id).join((enter) => {
+      const g = enter.append('g').attr('class', 'guess');
+      g.append('line').attr('class', 'find-line').attr('pathLength', 1);
+      g.append('text').attr('class', 'lbl find-dist');
+      const pin = g.append('g').attr('class', 'find-pin').append('g').attr('class', 'find-pop');
+      pin.append('circle').attr('class', 'find-dot');
+      pin.append('circle').attr('class', 'find-centre');
+      return g;
+    });
+    gs.style('--c', (d) => PALETTE[d.colour]);
+    gs.classed('shown', !!(answer && finding.shown));
+    gs.select('.find-dist').text((d) => (answer ? aboutKm(d.at, answer) : ''));
+    finding.answer = answer;
+    document.body.classList.toggle('finding', !!(s.find && !finding.shown));
+    placeFind();
+  }
+
+  function placeFind() {
+    const a = finding.shown && finding.answer ? toScreen(finding.answer) : null;
+    Lo.find.selectAll('g.guess').each(function (d) {
+      const p = toScreen(d.at) || [-999, -999];
+      const g = d3.select(this);
+      g.select('.find-pin').attr('transform', `translate(${p})`);
+      g.select('.find-dot').attr('r', U * 0.55);
+      g.select('.find-centre').attr('r', U * 0.14);
+      g.select('.find-line').attr('display', a ? null : 'none')
+        .attr('x1', p[0]).attr('y1', p[1]).attr('x2', a ? a[0] : p[0]).attr('y2', a ? a[1] : p[1]);
+      // The distance sits just under the guess, in the guess's colour, so it is clear whose it is.
+      const len = a ? Math.hypot(a[0] - p[0], a[1] - p[1]) : 0;
+      g.select('.find-dist').attr('x', p[0]).attr('y', p[1] + U * 1.35).attr('display', a && len > U * 1.5 ? null : 'none');
+    });
+  }
+
+  function showFind(on) {
+    finding.shown = on;
+    renderFind(current);
+    renderMarkers(withAnswer(current));
+    renderCaption(current);
+    placeOverlay();
+    updateNav();
+  }
+
+  svg.on('click.find', (ev) => {
+    if (!current.find || finding.shown || ev.defaultPrevented) return;
+    if (ev.target.closest && ev.target.closest('.marker.has-media, .marker.quiz')) return;
+    const pt = d3.pointer(ev, svg.node());
+    // Clicking a guess again takes it back.
+    const near = finding.guesses.findIndex((g) => { const q = toScreen(g.at); return q && Math.hypot(q[0] - pt[0], q[1] - pt[1]) < U * 0.9; });
+    if (near >= 0) finding.guesses.splice(near, 1);
+    else {
+      const at = fromScreen(pt);
+      if (!at || !isFinite(at[0]) || !isFinite(at[1])) return;
+      const used = new Set(finding.guesses.map((g) => g.colour));
+      const colour = GUESS_COLOURS.find((c) => !used.has(c));
+      if (!colour) return; // six guesses at most
+      finding.guesses.push({ id: `${Date.now()}`, at, colour });
+    }
+    renderFind(current);
+  });
+
   // ---------------------------------------------------------------------------
   // Caption, notes, timeline, menu, help
 
@@ -1485,7 +1578,8 @@
   function renderCaption(s) {
     el('cap-year').textContent = s.year ?? '';
     el('cap-title').textContent = s.title || '';
-    el('cap-text').innerHTML = s.caption || '';
+    const after = s.find && finding.shown && s.find.reveal ? ` <span class="find-reveal">${s.find.reveal}</span>` : '';
+    el('cap-text').innerHTML = (s.caption || '') + after;
     const chips = [];
     if (s.history) {
       const layer = historyLayer(s.history);
@@ -2026,10 +2120,12 @@
   const stepPictures = () => panel.from === 'step' && !panel.hidden && panel.cards.length > 1;
   let enterAtEnd = false;
   function next() {
+    if (current.find && !finding.shown) { showFind(true); schedulePlay(); return; }
     if (stepPictures() && panel.index < panel.cards.length - 1) { stepCard(1); updateNav(); schedulePlay(); return; }
     go(stepIndex + 1);
   }
   function prev() {
+    if (current.find && finding.shown) { showFind(false); return; }
     if (stepPictures() && panel.index > 0) { stepCard(-1); updateNav(); return; }
     if (stepIndex === 0) return;
     enterAtEnd = true;
@@ -2115,6 +2211,7 @@
     } else if (k === '0') {
       revealed.clear(); flyTo(current.view); buildLabelCandidates();
       Lo.markers.selectAll('g.marker').select('.marker-label').text(markerText);
+      if (current.find) { finding.guesses = []; showFind(false); }
     }
   });
 

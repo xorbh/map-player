@@ -16,7 +16,7 @@ Atlas.addScenario({
   id: 'building-blocks',
   title: 'Make your own map: the building blocks',
   group: 'Make your own map',
-  description: 'Icons and a key, shaded areas, the rocks under India, bars, a journey, a quiz, a zoom, and everything that moves: the pieces to build a map with.',
+  description: 'Icons and a key, shaded areas, the rocks under India, bars, a journey, a quiz, a Find it game, a zoom, and everything that moves: the pieces to build a map with.',
   projection: 'equalEarth',
   center: 80,
   steps: [
@@ -138,6 +138,30 @@ Atlas.addScenario({
       key: true,
       notes: '...Atlas.steps.quiz({ id, title, caption, view, markers, key: true }): the names of markers with an icon ' +
         "stay hidden behind '?' until clicked. Any step can say quiz: true.",
+    }),
+    ...Atlas.steps.find({
+      id: 'find-it',
+      view: { bbox: [62, 2, 100, 36] },
+      places: [
+        {
+          at: 'Hampi',
+          id: 'find-it',
+          caption: '<b>Click</b> where you think it is: one click for each of you. Then press <b>→</b>.',
+          reveal: 'The granite boulders of Hampi, in Karnataka.',
+          markerMedia: ['rocks-and-gems/hampi'],
+          notes: '...Atlas.steps.find({ id, view, places: [{ at, reveal, ... }] }), or find: { at } on any step. ' +
+            'Each click drops a guess in its own colour (click it again to take it back). → shows the place and ' +
+            'how far each guess was; ← hides it. No scores.',
+        },
+        {
+          at: 'Mount Everest',
+          id: 'find-mount-everest',
+          title: 'Where is the highest mountain?',
+          caption: 'Where is <b>Mount Everest</b>? Click, then <b>→</b>.',
+          reveal: 'On the border of Nepal and China (Tibet).',
+          view: { bbox: [60, 5, 100, 40] },
+        },
+      ],
     }),
     ...Atlas.steps.zoomIn({
       id: 'zoom-the-world',

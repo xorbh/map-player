@@ -487,3 +487,16 @@ body.style-trace .areas { display: none; }
 
 .marker.quiz { cursor: pointer; }
 .marker.quiz .icon, .marker.quiz .icon-img, .marker.quiz .icon-frame { pointer-events: all; }
+
+/* ---------- Find it: guesses, the line to the real place, the distance ---------- */
+body.finding #map { cursor: crosshair; }
+.find .find-pop { animation: pop 0.4s ease-out backwards; transform-box: fill-box; transform-origin: center; }
+.find .find-dot { fill: var(--c); stroke: #fff; stroke-width: 3px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.4)); }
+.find .find-centre { fill: #fff; }
+.find .find-line { stroke: var(--c); stroke-width: 3px; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.find .guess.shown .find-line { animation: find-draw 1.2s ease-in-out 0.3s forwards; }
+.find .find-dist { fill: var(--c); font-size: calc(var(--u) * 0.9); font-weight: 650; text-anchor: middle; dominant-baseline: central; opacity: 0; }
+.find .guess.shown .find-dist { animation: find-fade 0.6s ease-out 1.4s forwards; }
+@keyframes find-draw { to { stroke-dashoffset: 0; } }
+@keyframes find-fade { to { opacity: 1; } }
+.find-reveal { display: block; margin-top: 0.4em; }

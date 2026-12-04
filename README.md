@@ -174,6 +174,8 @@ A label sits in the middle of its shape (`labelAt: [lon, lat]` moves it). `areas
 
 **Quiz.** `quiz: true` on a step hides the names of its icon markers behind a **?** until each is clicked; **0** hides them again.
 
+**Find it.** `find: { at: 'Hampi' }` on a step asks where a place is, like a small geography guessing game. The children click where they think it is (each click is a new guess in its own colour; click a guess again to take it back). **→** then shows the place, draws a line from every guess and says how far it was ("about 350 km"); **←** hides it again. There are no scores: the answer is the point. Optional: `label`, `icon`, `reveal: 'one more line for the caption'`, `media` (pictures for the answer pin). Leave anything that would give the answer away off these pages (a marker or label on the place, `countryLabels` or `stateLabels` that name it), and keep the step's `media` clue from naming it.
+
 **Pictures from other maps.** A step's or marker's `media` can name another map's picture as `'mughal-empire/taj'`. `npm run find-media -- taj` finds them.
 
 **Kinds of page.** `js/templates.js` makes whole steps for you; put them in the `steps` list with `...`:
@@ -183,6 +185,7 @@ steps: [
   ...Atlas.steps.journey({ id: 'salt-march', title: 'The Salt March', color: 'saffron', token: '🚶',
     stops: [{ at: 'Sabarmati Ashram', label: 'Sabarmati' }, { id: 'dandi', at: 'Dandi', label: 'Dandi', title: 'At the sea' }] }),
   ...Atlas.steps.quiz({ id: 'rock-quiz', title: 'Which rock?', markers: [...], key: true }),
+  ...Atlas.steps.find({ id: 'find-hampi', view: { countries: 'India' }, places: [{ at: 'Hampi', reveal: 'The capital of Vijayanagara.' }, { id: 'find-agra', at: 'Agra' }] }),
   ...Atlas.steps.zoomIn({ id: 'zoom-world', ids: ['zoom-world', 'zoom-india', 'zoom-hampi'], at: 'Hampi', titles: [...], zooms: [6, 25] }),
   ...Atlas.steps.thenAndNow({ id: 'bengal', then: { year: 1880, history: { colors: {...} } }, now: { states: {...} } }),
 ]

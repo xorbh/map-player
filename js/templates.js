@@ -67,6 +67,23 @@
       return [thenStep, nowStep];
     },
 
+    // Find it: one page for each place. The children click where they think it is (each guess gets its own
+    // colour; click a guess again to take it back), then → shows the place, a line from every guess and how
+    // far away it was. No scores.
+    //   find({ id, view, places: [{ at: 'Hampi', id, title, caption, media, reveal: 'The capital of Vijayanagara.' }, ...] })
+    // title defaults to 'Where is Hampi?'. media (a picture as a clue) must not give the name away.
+    find(o) {
+      return (o.places || []).map((st, i) => {
+        const name = st.label || (typeof st.at === 'string' ? st.at : 'it');
+        const step = { ...pick(st, STEP_KEYS) };
+        step.id = st.id || (i === 0 && o.id) || slug(`find ${name}`);
+        step.title = st.title || `Where is ${name}?`;
+        if (i === 0) { step.clear = true; if (o.view && !step.view) step.view = o.view; }
+        step.find = { at: st.at, label: st.label, icon: st.icon, reveal: st.reveal, media: st.markerMedia };
+        return step;
+      });
+    },
+
     // A quiz page: pins with icons whose names stay hidden ('?') until each is clicked. Press 0 to hide them again.
     //   quiz({ id, title, caption, view, markers: [{ at: 'Hampi', icon: 'rock.fire', label: 'granite' }, ...] })
     quiz(o) {

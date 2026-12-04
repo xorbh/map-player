@@ -150,6 +150,7 @@ function checkMedia(sc, maps) {
   const blocks = [['map settings', sc], ...sc.steps.map((st, i) => [stepName(st, i), st])];
   for (const [where, st] of blocks) {
     checkRefs(where, st.media);
+    if (st.find && st.find.media) checkRefs(`${where}, find`, st.find.media);
     for (const m of [].concat(st.markers || [])) if (m && m.media) checkRefs(`${where}, marker ${m.label ? `'${m.label}'` : JSON.stringify(m.at)}`, m.media);
   }
 }

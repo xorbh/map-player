@@ -56,6 +56,7 @@ for (const sc of A.scenarios) {
   const checkPlace = (where, x) => { if (x != null && !placeOk(x)) p(where, `unknown place "${x}" (add it with Atlas.addPlaces or use [lon, lat])`); };
   const checkBlock = (where, s) => {
     for (const m of [].concat(s.markers || [])) checkPlace(where, m.at);
+    if (s.find) checkPlace(where, s.find.at);
     for (const l of [].concat(s.labels || [])) checkPlace(where, l.at);
     for (let a of [].concat(s.arrows || [])) {
       if (a.route) {
