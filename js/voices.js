@@ -14,6 +14,9 @@
 // A step's recording also starts by itself when the step opens, after a soft ting-tong
 // (Shift+A or the speaker button in the bar switches that off or on; the choice is kept on
 // this browser, and the admin page can switch it off for one note).
+// A note can come from a source (a podcast, say) set up on the admin page: its button then
+// shows the source's icon, the playing bar links to its website, and the list of maps can be
+// narrowed to the maps that have its recordings.
 // A note is played tidily: the quiet before and after the speaking is skipped and the volume
 // is evened out, from measurements made when it was recorded (js/voice-measure.js).
 // Recording: open an invite link (…/map-player/?invite=…) once; a 🎙 button then appears
@@ -45,7 +48,10 @@
     history.replaceState(null, '', location.pathname + (q ? `?${q}` : '') + location.hash);
   }
 
-  const token = () => localStorage.getItem(KEY_ADMIN) || localStorage.getItem(KEY_TOKEN) || '';
+  // An invite link or a sign-in comes first: opening one says who you are recording as. The admin
+  // key saved on admin.html is used only when there is neither, so a link made for one map can be
+  // tried on the browser that made it.
+  const token = () => localStorage.getItem(KEY_TOKEN) || localStorage.getItem(KEY_ADMIN) || '';
   const authHeaders = () => (token() ? { Authorization: `Bearer ${token()}` } : {});
   const signedIn = () => (localStorage.getItem(KEY_TOKEN) || '').startsWith('s.');   // a sign-in pass, not an invite
 
@@ -92,7 +98,7 @@
       clipsByMap.set(map, get().catch((err) => {
         // A link that was switched off shouldn't stop anyone hearing the public recordings:
         // forgetting it loads the public list again.
-        if (err.status === 401 && localStorage.getItem(KEY_TOKEN) && !localStorage.getItem(KEY_ADMIN)) forgetLink(err.message);
+        if (err.status === 401 && localStorage.getItem(KEY_TOKEN)) forgetLink(err.message);
         return [];
       }));
     }
@@ -100,6 +106,22 @@
   }
 
   let mapClips = [];   // approved clips of the map on screen
+
+  // Sources, from the voice server: [{ id, name, link, icon, maps: { 'indus-valley': 9 } }]
+  let sources = [];
+  const sourceOf = (c) => (c && c.source ? sources.find((s) => s.id === c.source) : null) || null;
+  const sourceIcon = (s) => (s && s.icon ? `${server}/sources/${encodeURIComponent(s.id)}/icon` : '');
+  async function loadSources() {
+    if (!server) return;
+    try { sources = (await api('/sources')).sources || []; } catch { return; }
+    renderListening();
+    if (window.MapPlayer && window.MapPlayer.refreshMenu) window.MapPlayer.refreshMenu();
+  }
+  // What a note's button shows when it isn't playing: its source's icon, or a speaker.
+  const idleIcon = (c) => {
+    const icon = sourceIcon(sourceOf(c));
+    return icon ? `<img class="from" src="${esc(icon)}" alt="">` : ICON_SPEAKER;
+  };
   const clipsFor = (target) => mapClips.filter((c) => c.target === target);
 
   const audio = new Audio();
@@ -263,7 +285,7 @@
   function chips(box, list) {
     if (!box) return;
     box.innerHTML = list.map((c) => `<button class="voice" data-id="${esc(c.id)}" title="Play or pause (A plays the step's first)">` +
-      `<b>${ICON_SPEAKER}</b><span>Hear ${esc(c.by)}${c.lang ? ` · ${esc(c.lang)}` : ''}${c.family ? ' · family' : ''}</span>` +
+      `<b>${idleIcon(c)}</b><span>Hear ${esc(c.by)}${c.lang ? ` · ${esc(c.lang)}` : ''}${c.family ? ' · family' : ''}</span>` +
       `<i>${fmt(lengthOf(c))}</i></button>`).join('');
     box.hidden = !list.length;
     for (const b of box.querySelectorAll('.voice')) {
@@ -280,12 +302,21 @@
       now.hidden = false;
       now.querySelector('b').textContent = audio.paused ? '▶' : '⏸';
       now.querySelector('span').textContent = `${playingClip.by || 'You'}${playingClip.what ? ` · ${playingClip.what}` : ''}`;
+      // A note from a source links to it: the credit, and where to hear the rest.
+      const from = sourceOf(playingClip);
+      const link = now.querySelector('a');
+      link.hidden = !(from && from.link);
+      if (from && from.link) {
+        link.href = from.link;
+        link.textContent = `${from.link.replace(/^https?:\/\/(www\.)?/, '').replace(/\/.*$/, '')} ↗`;
+        link.title = `From ${from.name}: open their website`;
+      }
     } else now.hidden = true;
     for (const b of document.querySelectorAll('.voice')) {
       const on = b.dataset.id === playingId;
       b.classList.toggle('playing', on && !audio.paused);
       b.classList.toggle('current', on);
-      const icon = on && !audio.paused ? ICON_PAUSE : ICON_SPEAKER;
+      const icon = on && !audio.paused ? ICON_PAUSE : idleIcon(mapClips.find((c) => c.id === b.dataset.id));
       const holder = b.querySelector('b');
       if (holder.dataset.icon !== icon) { holder.dataset.icon = icon; holder.innerHTML = icon; }
       if (!on) b.style.removeProperty('--p');
@@ -356,6 +387,8 @@
 
   A.voices = {
     onStep, onCard, playMarker, toggleStep, toggleAuto,
+    // For the list of maps: the sources that have recordings on at least one map.
+    sources: () => sources.filter((s) => Object.keys(s.maps || {}).length).map((s) => ({ ...s, iconUrl: sourceIcon(s) })),
     // A recording is playing or about to: "play through the steps" waits for it to finish.
     busy: () => !!autoTimer || (!!playingId && !audio.paused && !audio.ended),
     hasMarker: (m) => mapClips.some((c) => c.target === markerKey(m)),
@@ -376,6 +409,7 @@
     if (reason) toast(wasSignedIn ? `${reason} Sign in again from the ? page.` : `${reason} Ask for a new invite link.`);
     offerSignIn();
     reloadMap();
+    if (localStorage.getItem(KEY_ADMIN)) checkLink();   // back to the admin key, if this browser has one
   }
 
   // "Sign in" on the ? page: only on the live site (a copy opened from disk can't come back
@@ -412,7 +446,7 @@
     try {
       who = await api('/me');
     } catch (err) {
-      if (err.status === 401 && !localStorage.getItem(KEY_ADMIN)) forgetLink(err.message);
+      if (err.status === 401 && localStorage.getItem(KEY_TOKEN)) forgetLink(err.message);
       return;
     }
     el('rec-btn').hidden = !who.record;
@@ -651,4 +685,5 @@
   setRecState('idle');
 
   checkLink();
+  loadSources();
 })();

@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS clips (
   trim_end     REAL,                       -- where the speaking ends; NULL = play to the end
   gain         REAL,                       -- play this much louder or softer, so notes sound alike; NULL = as recorded
   auto         INTEGER NOT NULL DEFAULT 1, -- a step's note plays by itself when the step opens; 0 = only when asked
+  source       TEXT,                       -- where it comes from when that is not one person (sources.id), e.g. a podcast
   mime         TEXT NOT NULL,
   bytes        INTEGER NOT NULL,
   status       TEXT NOT NULL DEFAULT 'pending',  -- pending | approved
@@ -41,3 +42,15 @@ CREATE TABLE IF NOT EXISTS clips (
 );
 CREATE INDEX IF NOT EXISTS clips_by_map ON clips (map, status);
 CREATE INDEX IF NOT EXISTS clips_by_invite ON clips (invite_id);
+
+-- A source is who a recording comes from when it isn't one person: a podcast, a museum, a radio
+-- programme. Its recordings show its icon and link to it, and the list of maps can be narrowed
+-- to the maps that have them. The icon is kept in R2 (sources/<id>), like the audio: not in the repo.
+CREATE TABLE IF NOT EXISTS sources (
+  id         TEXT PRIMARY KEY,             -- short name used in addresses: takaro
+  name       TEXT NOT NULL,                -- shown on the maps: Takaro
+  link       TEXT,                         -- their website
+  icon_mime  TEXT,                         -- NULL = no icon yet
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS clips_by_source ON clips (source, map);

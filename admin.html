@@ -34,6 +34,7 @@
     <nav class="tabs" role="tablist">
       <button role="tab" data-tab="waiting">Waiting for you <span class="count" id="pending-count"></span></button>
       <button role="tab" data-tab="playing">On the maps <span class="count plain" id="approved-count"></span></button>
+      <button role="tab" data-tab="files">Add from a file</button>
       <button role="tab" data-tab="people">Who can record</button>
       <button role="tab" data-tab="how">How it works</button>
     </nav>
@@ -68,7 +69,52 @@
       <div class="box" id="approved"></div>
     </div>
 
-    <!-- 3. Who may record -->
+    <!-- 3. Recordings that came as files, and who they come from -->
+    <div class="pane" data-pane="files" hidden>
+      <div class="explain">
+        <p><b>Add a recording you already have as a sound file,</b> such as a clip from a podcast. Say who it comes from and the maps show their icon on the Hear button, link to their website while it plays, and offer <i>With recordings from …</i> in the list of maps.</p>
+        <p class="muted">Only add recordings you have permission to use. The files and icons are kept on the voice server, not in the public code of this site.</p>
+      </div>
+
+      <h3>Who recordings come from</h3>
+      <div class="box">
+        <div id="sources"></div>
+        <details id="src-new">
+          <summary>Add a source, or change one</summary>
+          <div class="row">
+            <label>Name <input type="text" id="src-name" placeholder="Takaro" maxlength="60"></label>
+            <label>Website <input type="text" id="src-link" placeholder="https://…" size="28" maxlength="300"></label>
+          </div>
+          <div class="row">
+            <label>Icon <input type="file" id="src-icon" accept="image/png,image/jpeg,image/webp"></label>
+            <button id="src-save">Save</button>
+          </div>
+          <p class="muted">A square picture works best (PNG or JPEG, under 400 KB). Saving with a name that is already there changes that source; leave the icon empty to keep the one it has.</p>
+        </details>
+      </div>
+
+      <h3>Add a recording</h3>
+      <div class="box">
+        <div class="row">
+          <label>Sound file <input type="file" id="up-file" accept="audio/*"></label>
+        </div>
+        <div class="row">
+          <label>Map <select id="up-map"></select></label>
+          <label>About <select id="up-target"></select></label>
+        </div>
+        <div class="row">
+          <label>It comes from <select id="up-source"></select></label>
+          <label>Credit as <input type="text" id="up-by" maxlength="80" size="16"></label>
+        </div>
+        <div class="row">
+          <label><input type="checkbox" id="up-approve" checked> Put it on the maps now, for everyone</label>
+          <button id="up-send">Add the recording</button>
+        </div>
+        <p class="muted" id="up-hint">A file named after a step or picture (<code>great-bath.mp3</code>) picks that one for you. To put a recording on a place, record it on the map itself.</p>
+      </div>
+    </div>
+
+    <!-- 4. Who may record -->
     <div class="pane" data-pane="people" hidden>
       <div class="explain">
         <p><b>Anyone can listen. Only people you let in can record,</b> and whatever they record waits for your approval. There are two ways to let someone in:</p>
@@ -84,7 +130,7 @@
       <div class="box">
         <table><thead><tr><th>Name</th><th>Maps</th><th>Can</th><th>Notes</th><th>Ends</th><th></th></tr></thead><tbody id="invites"></tbody></table>
       </div>
-      <details class="box" id="inv-new">
+      <details class="box" id="inv-new" open>
         <summary>Make a new invite link</summary>
         <div class="row">
           <label>Name, as credited <input type="text" id="inv-name" placeholder="Sam" maxlength="80"></label>
@@ -104,7 +150,7 @@
       </details>
     </div>
 
-    <!-- 4. The whole thing in five steps -->
+    <!-- 5. The whole thing in five steps -->
     <div class="pane" data-pane="how" hidden>
       <div class="box">
         <ol class="steps">

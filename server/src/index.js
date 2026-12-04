@@ -1,7 +1,8 @@
 // The voice server for the map player (a Cloudflare Worker).
 //
 // Who can do what:
-//  - Anyone: list a map's approved recordings and play them.
+//  - Anyone: list a map's approved recordings and play them, and see the sources
+//    (a podcast, say) that recordings are credited to, with their icons.
 //  - An invited person (a link with a secret, made on the admin page): record on the maps
 //    the invite names. Their recordings wait as "pending" until you approve them.
 //    A "family" invite may also hear recordings you approved as family-only.
@@ -17,6 +18,7 @@ const MAX_SECONDS = 300;
 const MAX_PENDING_PER_INVITE = 150;   // stops a leaked link filling the bucket
 const ID_RE = /^[a-z0-9][a-z0-9-]{0,63}$/i;
 const TARGET_RE = /^(step|marker|card):.{1,120}$/;
+const MAX_ICON_BYTES = 400 * 1024;
 const SESSION_DAYS = 7;               // how long a sign-in lasts on a browser before it asks Access again
 
 export default {
@@ -45,10 +47,12 @@ async function route(request, env) {
   if (path === '/clips' && m === 'GET') return listClips(url, env, who);
   if (path === '/clips' && m === 'POST') return upload(request, env, who);
   if (path === '/mine' && m === 'GET') return mine(url, env, who);
+  if (path === '/sources' && m === 'GET') return listSources(env, who);
 
   let p;
   if ((p = path.match(/^\/audio\/([a-z0-9-]+)$/i)) && m === 'GET') return audio(p[1], request, env, who);
   if ((p = path.match(/^\/clips\/([a-z0-9-]+)$/i)) && m === 'DELETE') return removeClip(p[1], env, who);
+  if ((p = path.match(/^\/sources\/([a-z0-9-]+)\/icon$/i)) && m === 'GET') return sourceIcon(p[1], env);
 
   if (path.startsWith('/admin/')) {
     if (!who.admin) {
@@ -57,6 +61,7 @@ async function route(request, env) {
     }
     if (path === '/admin/clips' && m === 'GET') return adminClips(url, env);
     if ((p = path.match(/^\/admin\/clips\/([a-z0-9-]+)$/i)) && m === 'POST') return review(p[1], request, env);
+    if (path === '/admin/sources' && m === 'POST') return saveSource(request, env);
     if (path === '/admin/invites' && m === 'GET') return listInvites(env);
     if (path === '/admin/invites' && m === 'POST') return createInvite(request, env);
     if ((p = path.match(/^\/admin\/invites\/([a-z0-9-]+)$/i)) && m === 'POST') return updateInvite(p[1], request, env);
@@ -237,7 +242,7 @@ async function listClips(url, env, who) {
   if (!ID_RE.test(map)) throw httpError(400, 'Which map?');
   const family = who.family || who.admin;
   const { results } = await env.DB.prepare(
-    `SELECT id, target, by_name, lang, duration, trim_start, trim_end, gain, auto, family_only, created_at FROM clips
+    `SELECT id, target, by_name, lang, duration, trim_start, trim_end, gain, auto, source, family_only, created_at FROM clips
      WHERE map = ? AND status = 'approved' ${family ? '' : 'AND family_only = 0'} ORDER BY created_at`,
   ).bind(map).all();
   return json({ map, clips: results.map(publicClip) }, 200, family ? 'private, no-store' : 'public, max-age=60');
@@ -245,8 +250,71 @@ async function listClips(url, env, who) {
 
 const publicClip = (c) => ({
   id: c.id, target: c.target, by: c.by_name, lang: c.lang || null, duration: c.duration || null,
-  family: !!c.family_only, ...tidy(c),
+  family: !!c.family_only, source: c.source || null, ...tidy(c),
 });
+
+// ---------------------------------------------------------------------------
+// Sources: who a recording comes from when that is not one person (a podcast, a museum)
+
+// Every source, with how many of its recordings each map plays. The maps' menu uses the
+// counts to offer "maps with recordings from …".
+async function listSources(env, who) {
+  const family = who.family || who.admin;
+  const { results: sources } = await env.DB.prepare('SELECT id, name, link, icon_mime FROM sources ORDER BY name').all();
+  const { results: counts } = await env.DB.prepare(
+    `SELECT source, map, COUNT(*) AS n FROM clips
+     WHERE source IS NOT NULL AND status = 'approved' ${family ? '' : 'AND family_only = 0'} GROUP BY source, map`,
+  ).all();
+  return json({
+    sources: sources.map((s) => ({
+      id: s.id, name: s.name, link: s.link || null, icon: !!s.icon_mime,
+      maps: Object.fromEntries(counts.filter((c) => c.source === s.id).map((c) => [c.map, c.n])),
+    })),
+  }, 200, family ? 'private, no-store' : 'public, max-age=60');
+}
+
+async function sourceIcon(id, env) {
+  const src = await env.DB.prepare('SELECT icon_mime FROM sources WHERE id = ?').bind(id.toLowerCase()).first();
+  const obj = src && src.icon_mime ? await env.AUDIO.get(`sources/${id.toLowerCase()}`) : null;
+  if (!obj) throw httpError(404, 'No icon.');
+  return new Response(obj.body, { headers: { 'Content-Type': src.icon_mime, 'Cache-Control': 'public, max-age=3600' } });
+}
+
+// Admin: add a source or change one. A form with  name , and optionally  id ,  link  and an  icon  picture.
+async function saveSource(request, env) {
+  const form = await request.formData();
+  const name = clean(form.get('name'), 60);
+  if (!name) throw httpError(400, 'What is it called?');
+  const id = String(form.get('id') || name).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40);
+  if (!ID_RE.test(id)) throw httpError(400, 'Give it a short name made of letters and numbers.');
+  let link = clean(form.get('link'), 300);
+  if (link && !/^https?:\/\/[^\s"'<>]+$/i.test(link)) throw httpError(400, 'The website should start with https://');
+  const had = await env.DB.prepare('SELECT icon_mime FROM sources WHERE id = ?').bind(id).first();
+  let iconMime = had ? had.icon_mime : null;
+  const icon = form.get('icon');
+  if (icon && typeof icon !== 'string' && icon.size) {
+    const mime = (icon.type || '').toLowerCase();
+    if (!/^image\/(png|jpeg|webp)$/.test(mime)) throw httpError(415, 'The icon should be a PNG, JPEG or WebP picture.');
+    if (icon.size > MAX_ICON_BYTES) throw httpError(413, 'The icon is too big. Keep it under 400 KB (a 256-pixel square is plenty).');
+    await env.AUDIO.put(`sources/${id}`, icon.stream(), { httpMetadata: { contentType: mime } });
+    iconMime = mime;
+  }
+  await env.DB.prepare(
+    `INSERT INTO sources (id, name, link, icon_mime, created_at) VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT (id) DO UPDATE SET name = excluded.name, link = excluded.link, icon_mime = excluded.icon_mime`,
+  ).bind(id, name, link, iconMime, Date.now()).run();
+  return json({ id, name, link, icon: !!iconMime }, had ? 200 : 201);
+}
+
+// The id of a source that exists, or null for none. Anything else is an error, so a typing
+// slip can't quietly leave a recording uncredited.
+async function knownSource(value, env) {
+  if (value == null || value === '') return null;
+  const id = String(value).toLowerCase();
+  const row = ID_RE.test(id) ? await env.DB.prepare('SELECT id FROM sources WHERE id = ?').bind(id).first() : null;
+  if (!row) throw httpError(400, 'No such source. Add it first.');
+  return row.id;
+}
 
 // How to play a recording tidily: skip the quiet at each end, and even out the volume.
 // The file itself is never changed; these were measured in the browser (js/voice-measure.js).
@@ -323,6 +391,11 @@ async function upload(request, env, who) {
     if (n >= MAX_PENDING_PER_INVITE) throw httpError(429, 'Lots of your recordings are still waiting for approval. Try again later.');
   }
 
+  // The admin can add a recording that came as a file (a clip from a podcast, say): credited
+  // to whoever made it, and to the source it comes from.
+  const creditTo = who.admin ? clean(form.get('by'), 80) : null;
+  const source = who.admin ? await knownSource(form.get('source'), env) : null;
+
   const id = randomId(10);
   await env.AUDIO.put(`clips/${id}`, file.stream(), { httpMetadata: { contentType: file.type || mime } });
   await env.DB.prepare(
@@ -332,6 +405,9 @@ async function upload(request, env, who) {
     id, map, target, clean(form.get('label'), 200), who.name, who.invite || null, clean(form.get('lang'), 30),
     duration, neat.start, neat.end, neat.gain, file.type || mime, file.size, clean(form.get('note'), 500), Date.now(),
   ).run();
+  if (creditTo || source) {
+    await env.DB.prepare('UPDATE clips SET by_name = COALESCE(?, by_name), source = ? WHERE id = ?').bind(creditTo, source, id).run();
+  }
   return json({ id, status: 'pending' }, 201);
 }
 
@@ -392,6 +468,7 @@ async function review(id, request, env) {
   }
   if (body.lang !== undefined) { sets.push('lang = ?'); args.push(clean(body.lang, 30)); }
   if (body.auto != null) { sets.push('auto = ?'); args.push(body.auto ? 1 : 0); }
+  if (body.source !== undefined) { sets.push('source = ?'); args.push(await knownSource(body.source, env)); }
   // tidy: { trim_start, trim_end, gain } measured again on the admin page, or null to play the recording as it is.
   if (body.tidy !== undefined) {
     const neat = body.tidy ? readTidy((name) => body.tidy[name]) : { start: null, end: null, gain: null };

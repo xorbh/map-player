@@ -1669,8 +1669,28 @@
     }
     return maps.concat(steps);
   }
+  // "Maps with recordings from Takaro": a button for each source of voice notes (js/voices.js).
+  // Pressing one shows only the maps that have its recordings; pressing it again shows all.
+  let menuSource = null;
+  function buildMenuFilters() {
+    const list = A.voices && A.voices.sources ? A.voices.sources() : [];
+    if (menuSource && !list.some((s) => s.id === menuSource)) menuSource = null;
+    const box = d3.select('#menu-filters').html('');
+    el('menu-filters').hidden = !list.length;
+    if (!list.length) return null;
+    box.append('span').text('With recordings from');
+    for (const s of list) {
+      const n = Object.keys(s.maps).length;
+      box.append('button').attr('class', 'source').classed('on', s.id === menuSource).attr('aria-pressed', s.id === menuSource)
+        .html(`${s.iconUrl ? `<img src="${s.iconUrl}" alt="">` : ''}<b></b><i>${n} ${n === 1 ? 'map' : 'maps'}</i>`)
+        .on('click', () => { menuSource = s.id === menuSource ? null : s.id; buildMenu(); el('menu').scrollTop = 0; })
+        .select('b').text(s.name);
+    }
+    return list.find((s) => s.id === menuSource) || null;
+  }
   function buildMenu() {
     const query = el('menu-search').value.trim();
+    const source = buildMenuFilters();
     const starters = A.scenarios.filter((s) => s.starter);
     const rest = starters.length
       ? [...d3.group(A.scenarios.filter((s) => !s.starter), (s) => s.group || 'Other').values()].flat()
@@ -1687,14 +1707,23 @@
       const cover = s.cover ? `<img class="cover" src="${s.cover}" alt="" onerror="this.remove()">` : '';
       // A search that matched one of the map's steps names it, and the card opens at that step.
       const found = at > 0 || (at === 0 && query) ? `<u>Step ${at + 1}: ${s.steps[at].title}</u>` : '';
+      // …and say whose recordings it has, when a source is chosen above.
+      const heard = source && source.maps[s.id]
+        ? `<em class="by">${source.iconUrl ? `<img src="${source.iconUrl}" alt="">` : ''}${source.maps[s.id]} ${source.maps[s.id] === 1 ? 'recording' : 'recordings'} from ${source.name}</em>`
+        : '';
       menu.append('button').attr('class', 'scenario')
-        .html(`${cover}<small>${s.group || 'Other'}</small><b>${s.title}</b><span>${s.description || ''}</span>${found}<i>${s.steps.length} steps</i>${by}`)
+        .html(`${cover}<small>${s.group || 'Other'}</small><b>${s.title}</b><span>${s.description || ''}</span>${found}<i>${s.steps.length} steps</i>${heard}${by}`)
         .on('click', () => { closePanels(); mw.back = []; load(s.id, at); });
     };
     if (query) {
-      const hits = searchMaps(query);
+      const hits = searchMaps(query).filter((h) => !source || source.maps[h.s.id]);
       if (!hits.length) menu.append('p').attr('class', 'no-maps').text('No map found. Try another word.');
       hits.forEach((h) => card(h.s, h.at));
+      return;
+    }
+    // A chosen source shows every map that has its recordings, from the whole library.
+    if (source) {
+      A.scenarios.filter((s) => source.maps[s.id]).forEach((s) => card(s));
       return;
     }
     if (starters.length) {
@@ -1724,7 +1753,7 @@
     el('menu').hidden = !open;
     const box = el('menu-search');
     box.blur();
-    if (box.value) { box.value = ''; buildMenu(); }
+    if (box.value || menuSource) { box.value = ''; menuSource = null; buildMenu(); }
   }
   el('menu-search').addEventListener('input', () => { buildMenu(); el('menu').scrollTop = 0; });
 
@@ -2348,5 +2377,6 @@
   window.MapPlayer = { go, load, meanwhileFor: (id, ref) => { const sc = A.scenarios.find((s) => s.id === id); return meanwhileFor(sc, findStep(sc, ref)); }, get state() { return current; }, get scenario() { return scenario; }, get step() { return stepIndex; },
     get card() { return panel.hidden ? null : panel.cards[panel.index] || null; },
     refreshMarkers() { if (scenario) { renderMarkers(current); placeOverlay(); } },
+    refreshMenu() { buildMenu(); },
     projection, toScreen, debug: { redrawGeo, fitProjection, placeOverlay, proj, geo, drawGhosts, relief: () => ({ base: reliefBase, detail: reliefDetail, T, vp, anims: anims.size }) } };
 })();

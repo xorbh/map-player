@@ -87,7 +87,7 @@
     <button id="help-btn" title="Keys (?)">?</button>
   </div>
 
-  <div id="voice-now" class="panel" hidden><b title="Pause / play (A)">⏸</b><span></span><button title="Stop">✕</button></div>
+  <div id="voice-now" class="panel" hidden><b title="Pause / play (A)">⏸</b><span></span><a target="_blank" rel="noopener" hidden></a><button title="Stop">✕</button></div>
 
   <!-- Recording a voice note (js/voices.js): only for people who signed in or opened an invite link -->
   <div id="recorder" class="panel" hidden>
@@ -120,6 +120,7 @@
     <button class="close" data-close title="Close (Esc)">✕</button>
     <h2>Choose a map</h2>
     <input id="menu-search" type="search" placeholder="Search maps" aria-label="Search maps" autocomplete="off" spellcheck="false">
+    <div id="menu-filters" hidden></div>
     <div id="menu-list"></div>
   </div>
 

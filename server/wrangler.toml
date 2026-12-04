@@ -26,4 +26,4 @@ bucket_name = "map-voices"
 [[d1_databases]]
 binding = "DB"
 database_name = "map-voices"
-database_id = "REPLACE_WITH_THE_ID_FROM_wrangler_d1_create"
+database_id = "4534dee9-3809-4e22-ab54-ed9e36bfc215"

@@ -56,7 +56,9 @@
         });
       }
     } catch { /* opened from disk: map ids are shown instead of titles */ }
-    maps = Atlas.scenarios.map((s) => ({ id: s.id, title: s.title, steps: s.steps }));
+    maps = Atlas.scenarios.map((s) => ({ id: s.id, title: s.title, steps: s.steps, media: s.media || {} }));
+    el('up-map').innerHTML = maps.map((m) => `<option value="${esc(m.id)}">${esc(m.title)}</option>`).join('');
+    fillTargets();
     el('approved-map').innerHTML += maps.map((m) => `<option value="${esc(m.id)}">${esc(m.title)}</option>`).join('');
     el('inv-maps').innerHTML = `<label><input type="checkbox" value="*"> <b>All maps</b>, including new ones</label>` +
       maps.map((m) => `<label><input type="checkbox" value="${esc(m.id)}"> ${esc(m.title)}</label>`).join('');
@@ -98,6 +100,7 @@
       <div>
         <div class="what">${about(c)} <span class="map">· ${esc(mapTitle(c.map))}</span></div>
         <div class="meta">by <b>${esc(c.by_name)}</b>${c.lang ? ` · ${esc(c.lang)}` : ''} · ${fmt(length)} · ${day(c.created_at)}
+          ${c.source ? ` · <span class="tag">from ${esc((sources.find((s) => s.id === c.source) || { name: c.source }).name)}</span>` : ''}
           ${pending ? '' : ` · ${c.family_only ? '<span class="tag family">family only</span>' : '<span class="tag">everyone</span>'} · <a href="${mapLink(c)}">see it on the map</a>`}</div>
         <div class="tidy">${tidyText(c)}
           <button class="quiet measure" title="Find the quiet at the start and end, and how loud the speaking is. The recording itself is not changed.">${tidied ? 'measure again' : 'skip the quiet and even out the volume'}</button>
@@ -226,9 +229,111 @@
   el('inv-copy').onclick = () => navigator.clipboard.writeText(el('inv-out-link').textContent).then(() => say('Copied.'));
 
   // ---------------------------------------------------------------------------
+  // Add from a file: sources (a podcast, say) and recordings that came as sound files
+
+  let sources = [];   // [{ id, name, link, icon, maps: { mapId: count } }]
+
+  async function loadSources() {
+    sources = (await api('/sources')).sources;
+    el('sources').innerHTML = sources.map((s) => {
+      const n = Object.values(s.maps).reduce((a, b) => a + b, 0), m = Object.keys(s.maps).length;
+      return `<div class="src" data-id="${esc(s.id)}">
+        ${s.icon ? `<img src="${server}/sources/${esc(s.id)}/icon?${Date.now()}" alt="">` : '<span class="no-icon"></span>'}
+        <span><span class="name">${esc(s.name)}</span>${s.link ? ` · <a href="${esc(s.link)}" target="_blank" rel="noopener">${esc(s.link.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''))}</a>` : ''}</span>
+        <span class="count">${n ? `${n} ${n === 1 ? 'recording' : 'recordings'} on ${m} ${m === 1 ? 'map' : 'maps'}` : 'no recordings on the maps yet'}</span>
+        <button class="quiet edit">change</button>
+      </div>`;
+    }).join('') || '<p class="empty">No sources yet. Add one below, then add its recordings.</p>';
+    for (const row of el('sources').querySelectorAll('.src')) {
+      const s = sources.find((x) => x.id === row.dataset.id);
+      row.querySelector('.edit').onclick = () => {
+        el('src-name').value = s.name; el('src-link').value = s.link || ''; el('src-icon').value = '';
+        el('src-new').open = true; el('src-link').focus();
+      };
+    }
+    const keep = el('up-source').value;
+    el('up-source').innerHTML = '<option value="">one person (no source)</option>' + sources.map((s) => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
+    if (sources.some((s) => s.id === keep)) el('up-source').value = keep;
+  }
+
+  el('src-save').onclick = async () => {
+    const name = el('src-name').value.trim();
+    if (!name) return say('Type the name of the source.', true);
+    const form = new FormData();
+    form.append('name', name);
+    if (el('src-link').value.trim()) form.append('link', el('src-link').value.trim());
+    if (el('src-icon').files[0]) form.append('icon', el('src-icon').files[0]);
+    try {
+      await api('/admin/sources', { method: 'POST', body: form });
+      say('Saved.');
+      el('src-name').value = ''; el('src-link').value = ''; el('src-icon').value = '';
+      await loadSources();
+      refresh();
+    } catch (err) { say(err.message, true); }
+  };
+
+  // What a recording on the chosen map can be about: one of its steps, or one of its pictures.
+  function fillTargets() {
+    const m = maps.find((x) => x.id === el('up-map').value);
+    if (!m) { el('up-target').innerHTML = ''; return; }
+    const steps = m.steps.map((s, i) => `<option value="step:${esc(s.id || i + 1)}">Step ${i + 1}: ${esc(s.title || '')}</option>`);
+    const pictures = Object.entries(m.media).map(([key, c]) => `<option value="card:${esc(key)}">Picture: ${esc((c && c.title) || key)}</option>`);
+    el('up-target').innerHTML = steps.join('') + pictures.join('');
+    guessTarget();
+  }
+  // great-bath.mp3 picks the step or picture called great-bath, on whichever map has one.
+  function guessTarget() {
+    const file = el('up-file').files[0];
+    if (!file) return;
+    const stem = file.name.replace(/\.[^.]+$/, '').toLowerCase();
+    const pick = () => [...el('up-target').options].find((o) => o.value === `step:${stem}`) || [...el('up-target').options].find((o) => o.value === `card:${stem}`);
+    if (pick()) { el('up-target').value = pick().value; return true; }
+    return false;
+  }
+  el('up-map').onchange = fillTargets;
+  el('up-file').onchange = () => { guessTarget(); };
+  // Choosing a source credits the recording to it, unless you typed another name.
+  let creditFilled = '';
+  el('up-source').onchange = () => {
+    const s = sources.find((x) => x.id === el('up-source').value);
+    if (!el('up-by').value.trim() || el('up-by').value === creditFilled) { creditFilled = s ? s.name : ''; el('up-by').value = creditFilled; }
+  };
+
+  el('up-send').onclick = async () => {
+    const file = el('up-file').files[0];
+    const target = el('up-target').value;
+    if (!file) return say('Choose the sound file.', true);
+    if (!target) return say('Choose what the recording is about.', true);
+    el('up-send').disabled = true;
+    try {
+      // Measured like a note recorded on the map: the quiet at each end is skipped and the volume evened out.
+      const m = await Atlas.measureVoice(file);
+      const form = new FormData();
+      form.append('audio', file, file.name);
+      form.append('map', el('up-map').value);
+      form.append('target', target);
+      form.append('label', el('up-target').selectedOptions[0].textContent);
+      if (m) {
+        form.append('duration', String(m.length));
+        if (m.start) form.append('trim_start', String(m.start));
+        if (m.end) form.append('trim_end', String(m.end));
+        form.append('gain', String(m.gain));
+      }
+      if (el('up-by').value.trim()) form.append('by', el('up-by').value.trim());
+      if (el('up-source').value) form.append('source', el('up-source').value);
+      const { id } = await api('/clips', { method: 'POST', body: form });
+      if (el('up-approve').checked) await post(`/admin/clips/${id}`, { status: 'approved', family: false });
+      say(el('up-approve').checked ? 'Added: it plays on the map now.' : 'Added: it is under Waiting for you.');
+      el('up-file').value = '';
+      await Promise.all([refresh(), loadSources()]);
+    } catch (err) { say(err.message, true); }
+    el('up-send').disabled = false;
+  };
+
+  // ---------------------------------------------------------------------------
   // Tabs. The address remembers the tab (admin.html#playing), so a reload stays put.
 
-  const TABS = ['waiting', 'playing', 'people', 'how'];
+  const TABS = ['waiting', 'playing', 'files', 'people', 'how'];
   function showTab(name, remember = true) {
     if (!TABS.includes(name)) name = 'waiting';
     for (const b of document.querySelectorAll('.tabs [data-tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === name));
@@ -271,7 +376,7 @@
     // Start where there is something to do: the waiting notes, or else the ones on the maps.
     const asked = location.hash.slice(1);
     showTab(TABS.includes(asked) ? asked : 'waiting', false);
-    refresh().then(() => {
+    loadSources().then(refresh).then(() => {
       if (!TABS.includes(asked)) showTab(el('pending-count').textContent ? 'waiting' : 'playing', false);
     }).catch((err) => say(err.message, true));
     loadInvites().catch((err) => say(err.message, true));

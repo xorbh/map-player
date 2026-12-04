@@ -246,6 +246,19 @@ body.idle, body.idle #map { cursor: none; }
 #menu-search::placeholder { color: var(--muted); }
 .no-maps { grid-column: 1 / -1; color: var(--muted); font-size: calc(var(--u) * 0.9); }
 .scenario u { text-decoration: none; font-size: calc(var(--u) * 0.78); font-weight: 600; color: var(--accent); }
+/* "With recordings from [Takaro]": narrows the list to maps that have a source's voice notes */
+#menu-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 14px; font-size: calc(var(--u) * 0.8); color: var(--muted); }
+#menu-filters[hidden] { display: none; }
+#menu-filters .source {
+  display: inline-flex; align-items: center; gap: 0.45em; padding: 0.25em 0.8em 0.25em 0.3em; border-radius: 999px;
+  border: 1.5px solid rgba(127, 127, 127, 0.4); background: transparent; color: var(--panel-text); font-size: inherit; cursor: pointer;
+}
+#menu-filters .source:not(:has(img)) { padding-left: 0.8em; }
+#menu-filters .source img { width: 1.7em; height: 1.7em; border-radius: 50%; object-fit: cover; }
+#menu-filters .source b { font-weight: 600; }
+#menu-filters .source i { font-style: normal; color: var(--muted); }
+#menu-filters .source.on { border-color: var(--accent); background: var(--accent); color: #fff; }
+#menu-filters .source.on i { color: rgba(255, 255, 255, 0.85); }
 #menu-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--u) * 17), 1fr)); gap: 10px; }
 #menu-list h3 { grid-column: 1 / -1; }
 .scenario {
@@ -515,6 +528,9 @@ body.finding #map { cursor: crosshair; }
 .voice.current { animation: none; }
 .voice b { font-weight: normal; display: inline-flex; }
 .voice svg { width: 1.45em; height: 1.45em; fill: currentColor; }
+.voice img.from { width: 1.7em; height: 1.7em; border-radius: 50%; object-fit: cover; background: #fff; margin: -0.12em 0 -0.12em -0.25em; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.9); }
+#voice-now a { position: relative; color: var(--accent); font-size: 0.9em; white-space: nowrap; }
+#voice-now a[hidden] { display: none; }
 .voice svg .wave { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
 .voice i { font-style: normal; font-weight: normal; opacity: 0.85; font-variant-numeric: tabular-nums; font-size: 0.9em; }
 @keyframes voice-nudge {
