@@ -8,3 +8,7 @@ media/private/
 
 # Downloads made by the author tools (tools/find-place.mjs: GeoNames)
 tools/cache/
+
+# Voice server: local test database and storage, and local secrets
+server/.wrangler/
+server/.dev.vars

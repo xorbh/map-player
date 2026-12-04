@@ -13,6 +13,7 @@ It also works offline: download the repo (green **Code** button → **Download Z
 | → · Space · PgDn | Next: the step's next picture in the side panel if there is one, then the next step (a presentation clicker works too) |
 | ← · PgUp | Back: the previous picture, then the previous step |
 | P | Play the steps on their own |
+| A · Shift+A | Play or pause the step's voice note · switch notes playing by themselves off or on (see Voice notes) |
 | M | Choose a map (then / to search the maps and their steps) |
 | T · B | Meanwhile: what other maps show at the same time (or click the clock by the year) · come back after a jump |
 | F | Full screen |
@@ -262,6 +263,63 @@ A step's pictures belong to that step only. On a whole-world view the panel floa
 
 **Picture rights:** this repo is public, so only add pictures you may share: public domain or freely licensed (Wikimedia Commons is the best source; old paintings are usually public domain). Keep each picture's credit on its card and in a `CREDITS.md` next to the files. Pictures you can't share go in `media/private/`, which git ignores: they work on your computer but are never published. Resize pictures to about 1400 px on the long side (on a Mac: `sips -Z 1400 picture.jpg`) so the page stays quick.
 
+## Voice notes
+
+People you invite can record short spoken notes on the site itself: about a step, a picture, or a place on the map. Once you approve a note, everyone using the map sees a red **Hear …** button for it in the caption or under the picture, and a red speaker badge on the place (click it to listen). A step's note also plays by itself when the step opens, after a soft ting-tong; **Shift+A** switches that off or on, and the browser remembers the choice. **A** plays or pauses the step's note; a bar above the controls shows what is playing and stops it. With **P** (play through), a page waits for its note to finish before turning. The first step of a visit stays quiet until someone presses a key or clicks, because browsers don't let a page make sound before that.
+
+**The recordings are not in this repo.** They are kept online by a small voice server (`server/`: a Cloudflare Worker, with the audio in R2 storage and the list of notes in a D1 database). The maps ask it which notes they have. With no internet, or before the server is set up, the maps play as before, without voices.
+
+**Who can record.** On `admin.html` you make an **invite link** for one person: the name to credit, the maps they may record on (or all maps), and how many days it works. They open the link once; a 🎙 button then appears in the bar on those maps. They choose what the note is about, record, listen, and send. Nothing they send plays until you approve it. You can switch a link off at any time, and the server only keeps a fingerprint of each link, so a lost link can't be shown again (make a new one).
+
+**Signing in.** People you know by email don't need a link. Once Cloudflare Access is set up (below), **Sign in** shows at the top of the **?** page and on `admin.html`. Cloudflare sends a code to their email and lets in only the emails on your list. Someone signed in can record on any map and hear family-only notes; their notes still wait for your approval, credited with the first part of their email (change the credit when you approve). Emails you list as admins open `admin.html` without the admin key. A sign-in lasts a week on a browser, and Cloudflare remembers the person for as long as you set, so renewing is one click. A child with no email uses a browser a grown-up signed in on.
+
+**Family-only notes.** On the admin page, *Approve for family only* keeps a note off the public site: it plays only on a browser that is signed in, or that opened a link with *can hear family-only notes* ticked. Use this for the children's own voices.
+
+**Approving.** `admin.html` has four tabs, each with a few lines saying what it is for: *Waiting for you* (new notes, with a player, who recorded them, and any note to you), *On the maps* (notes that play now), *Who can record* (sign-in and invite links) and *How it works*. Approve for everyone, approve for family only, change the credit, take a note off the maps, or delete it (it asks twice; deleting removes the audio too).
+
+**Tidy playing.** When someone records, the browser finds the quiet before and after the speaking and how loud the speaking is. The note is then played without the quiet and at an even volume, so every note sounds about as loud as the others. The recording itself is never changed: only the measurements are kept with it. On the admin page, *skip the quiet and even out the volume* measures an older note, *play as recorded* undoes it, and unticking *Plays by itself when the step opens* keeps one note for the Hear button only. Everyone can switch playing-by-itself off for themselves with the speaker button in the bar.
+
+What a note is about is saved as `step:3` (the third step: give a step an `id` if you might reorder steps later), `marker:Mocha` (a marker's `at` name; a marker can set `voice: 'mocha-port'` to choose its own key) or `card:mocha` (a picture's id in the media list).
+
+### Setting up the voice server (once)
+
+You need a free Cloudflare account. Then, in a terminal:
+
+```
+cd server
+npm install
+npx wrangler login                        # opens the browser to sign in to Cloudflare
+npx wrangler r2 bucket create map-voices  # R2 may ask you to switch it on in the dashboard first
+npx wrangler d1 create map-voices         # copy the database_id it prints into wrangler.toml
+npm run init-remote                       # makes the tables
+npx wrangler secret put ADMIN_KEY         # type a long random key and keep it in your password manager
+npm run deploy                            # prints the server's address, https://map-voices.….workers.dev
+```
+
+Put that address in `js/voices-config.js` (`Atlas.voiceServer = 'https://map-voices.….workers.dev';`), commit and push. Then open `admin.html` on the live site, paste the admin key, and make the first invite link. If the site moves to another address, add it to `ALLOWED_ORIGINS` in `wrangler.toml` and deploy again. Cloudflare's free allowance (10 GB of storage; a minute of voice is about 0.5 MB) is far more than this needs.
+
+### Setting up sign-in with Cloudflare Access (once, optional)
+
+Cloudflare Access is free for up to 50 people. It guards one address of the voice server, `/signin`; the rest stays open so the public maps keep playing notes. The server checks Cloudflare's signature on every sign-in, so nobody gets in by going around Access.
+
+1. In the Cloudflare dashboard open **Zero Trust**. The first time, it asks for a team name (your login page becomes `your-team.cloudflareaccess.com`) and a plan: choose Free.
+2. **Access → Applications → Add an application → Self-hosted.** Give it a name, set the session to a month, and for the address use the voice server's domain (`map-voices.….workers.dev`) with the path `signin`. Guard only that path: if Access covers the whole server, the public maps can no longer fetch notes.
+3. Add a policy: action **Allow**, include **Emails**, and list each person's email. The one-time code by email is on already; you can add Google as a login method in Zero Trust's settings.
+4. Copy the application's **Application Audience (AUD) tag** from its page. Put it and the team domain in `server/wrangler.toml` (`ACCESS_AUD`, `ACCESS_TEAM_DOMAIN = "your-team.cloudflareaccess.com"`). Neither is a secret.
+5. In `server/`:
+
+```
+npx wrangler secret put SESSION_SECRET    # a long random text; the server signs each sign-in with it
+npx wrangler secret put ADMIN_EMAILS      # your email (more than one with commas): who may use admin.html
+npm run deploy
+```
+
+To take someone off, remove their email from the Access policy: they can't sign in again, and a browser they already signed in on stops within a week. To sign everyone out at once, set a new `SESSION_SECRET`. Emails stay out of this repo: they are in Cloudflare and in the secret. Sign-in works on the live site and on localhost, not from a copy opened from disk.
+
+**Trying it on your computer:** put `ADMIN_KEY=some-local-test-key` in `server/.dev.vars` (git ignores it), run `npm run init-local` and `npm run dev` in `server/`, serve the site on port 8000, and in the browser console run `localStorage.setItem('map-voices:server', 'http://127.0.0.1:8795')`.
+
+**Recording needs** a browser with a microphone (Chrome, Edge, Safari or Firefox) and the live https site or localhost; it can't record from a copy opened from disk.
+
 ## Historical borders
 
 `history.year` must be one of the years in a history pack. Three packs cover the region from Persia to Burma:
@@ -307,7 +365,7 @@ Zoomed in so far that the overview would be enlarged more than twice, the player
 
 ## How it is built
 
-`js/player.js` is the engine (D3 v7 and topojson, both kept in `vendor/`). Geography is projected once and zoomed with an SVG transform, so moving around stays smooth. Text, arrows and markers are redrawn in screen pixels on every frame, so they stay the same size at any zoom. A projection change (Mercator → Equal Earth) morphs through a simplified copy of the map. For debugging, open the browser console and use `MapPlayer.go(3)` or `MapPlayer.state`.
+`js/player.js` is the engine (D3 v7 and topojson, both kept in `vendor/`). Geography is projected once and zoomed with an SVG transform, so moving around stays smooth. Text, arrows and markers are redrawn in screen pixels on every frame, so they stay the same size at any zoom. A projection change (Mercator → Equal Earth) morphs through a simplified copy of the map. For debugging, open the browser console and use `MapPlayer.go(3)` or `MapPlayer.state`. Voice notes are `js/voices.js` (playing and recording), `js/admin.js` (the admin page) and `server/` (the voice server).
 
 ## Licence and credits
 
@@ -316,7 +374,7 @@ This project is licensed under the **GNU GPL v3** (see `LICENSE`), because it in
 - Historical borders: [aourednik/historical-basemaps](https://github.com/aourednik/historical-basemaps), GPL-3.0. Approximate.
 - Modern countries, states, rivers and deserts: [Natural Earth](https://www.naturalearthdata.com/), public domain (India point-of-view edition).
 - Pictures in `media/`: public domain or free licences, credited on each card and in each folder's `CREDITS.md`.
-- Libraries in `vendor/`: [D3](https://d3js.org) and [topojson-client](https://github.com/topojson/topojson-client) by Mike Bostock, ISC licence.
+- Libraries in `vendor/`: [D3](https://d3js.org) and [topojson-client](https://github.com/topojson/topojson-client) by Mike Bostock, ISC licence. The admin page's base style sheet is [Pico CSS](https://picocss.com), MIT licence; its own styles are in `css/admin.css`.
 - Relief: [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Mapzen), made from SRTM, GMTED2010, ETOPO1 and other open sources ([attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)).
 - What the ground is made of (`data/geology.js`): contains information licensed under the [Open Government Licence – Canada](https://open.canada.ca/en/open-government-licence-canada). Geology from Chorlton, L.B., 2007, *Generalized Geology of the World*, Geological Survey of Canada Open File 5529. Simplified; see `data/GEOLOGY.md`.
 - Icons in `icons/twemoji/`: [Twemoji](https://github.com/jdecked/twemoji) © Twitter, Inc. and other contributors, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (`icons/CREDITS.md`).

@@ -16,6 +16,7 @@
     <div class="year-row"><div id="cap-year"></div><button id="cap-mw" class="mw-badge" title="Meanwhile: other maps at this time (T)" aria-controls="meanwhile" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>Meanwhile <b></b></button></div>
     <h1 id="cap-title"></h1>
     <p id="cap-text"></p>
+    <div id="cap-voices" class="voices" hidden></div>
     <div id="cap-clock"></div>
     <div id="cap-chip"></div>
   </div>
@@ -26,6 +27,7 @@
       <div class="year-row"><div id="p-year"></div><button id="p-mw" class="mw-badge" title="Meanwhile: other maps at this time (T)" aria-controls="meanwhile" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>Meanwhile <b></b></button></div>
       <h1 id="p-title"></h1>
       <p id="p-text"></p>
+      <div id="p-voices" class="voices" hidden></div>
       <div id="p-clock"></div>
       <div id="p-chip"></div>
     </header>
@@ -35,6 +37,7 @@
       <figcaption>
         <b id="p-card-title"></b>
         <span id="p-card-text"></span>
+        <div id="card-voices" class="voices" hidden></div>
         <small id="p-credit"></small>
       </figcaption>
     </figure>
@@ -78,8 +81,39 @@
     <div id="steps"></div>
     <button id="next" title="Next (→ or space)">▶</button>
     <button id="play" title="Play / pause (P)">⏵</button>
+    <button id="auto-btn" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3z"/><path class="wave" d="M15.5 8.5a5 5 0 0 1 0 7M18 5.5a9 9 0 0 1 0 13"/><path class="slash" d="M15 9l6 6M21 9l-6 6"/></svg></button>
+    <button id="rec-btn" title="Record a voice note" hidden>🎙</button>
     <button id="full-btn" title="Full screen (F)">⛶</button>
     <button id="help-btn" title="Keys (?)">?</button>
+  </div>
+
+  <div id="voice-now" class="panel" hidden><b title="Pause / play (A)">⏸</b><span></span><button title="Stop">✕</button></div>
+
+  <!-- Recording a voice note (js/voices.js): only for people who signed in or opened an invite link -->
+  <div id="recorder" class="panel" hidden>
+    <button id="rec-close" class="close" title="Close">✕</button>
+    <h4>🎙 Record a voice note</h4>
+    <p class="rec-who"><span id="rec-who"></span> · <button id="rec-forget" class="link" title="Stop recording on this browser">forget this link</button></p>
+    <p id="rec-elsewhere" hidden></p>
+    <div id="rec-here">
+      <label>About <select id="rec-target"></select></label>
+      <p class="rec-hint">Tell the children about what's on the screen, in a minute or two. You can listen before you send it.</p>
+      <div class="rec-row">
+        <button id="rec-go">● Record</button>
+        <span id="rec-time">0:00</span>
+        <span id="rec-level"></span>
+      </div>
+      <div id="rec-after" hidden>
+        <audio id="rec-preview" controls></audio>
+        <p id="rec-tidy" class="rec-hint" hidden></p>
+        <div class="rec-row"><button id="rec-again">↺ Record again</button><button id="rec-send" class="primary">Send ✓</button></div>
+      </div>
+      <label>Language <input id="rec-lang" list="rec-langs" placeholder="English" maxlength="30"></label>
+      <datalist id="rec-langs"><option>English</option><option>Hindi</option><option>Kannada</option><option>Tamil</option><option>Telugu</option><option>Malayalam</option><option>Marathi</option><option>Bengali</option></datalist>
+      <label>Note for the reviewer <input id="rec-note" maxlength="300" placeholder="optional"></label>
+      <label id="rec-consent-row" class="check"><input type="checkbox" id="rec-consent"> I'm happy for my recording to be played to anyone using these maps, with my name.</label>
+      <div id="rec-mine"></div>
+    </div>
   </div>
 
   <div id="menu" class="panel overlay-panel" hidden>
@@ -92,12 +126,15 @@
   <div id="help" class="panel overlay-panel" hidden>
     <button class="close" data-close title="Close (Esc)">✕</button>
     <h2>Keys</h2>
+    <p id="signin-row" hidden>On the family list? <button id="signin-btn" class="link">Sign in</button> to record voice notes and hear the family-only ones.</p>
     <table>
       <tr><td><kbd>→</kbd><kbd>Space</kbd><kbd>PgDn</kbd></td><td>Next: the step's next picture if there is one, then the next step (a presentation clicker works too)</td></tr>
       <tr><td><kbd>←</kbd><kbd>PgUp</kbd></td><td>Back: the previous picture, then the previous step</td></tr>
       <tr><td><kbd>Home</kbd><kbd>End</kbd></td><td>First / last step</td></tr>
       <tr><td><kbd>→</kbd> <kbd>→</kbd> on the last step</td><td>Open the list of maps</td></tr>
       <tr><td><kbd>P</kbd></td><td>Play through the steps on their own</td></tr>
+      <tr><td><kbd>A</kbd> or the Hear button</td><td>Play or pause the step's voice note, if someone recorded one</td></tr>
+      <tr><td><kbd>Shift</kbd><kbd>A</kbd> or the speaker in the bar</td><td>Voice notes play by themselves when a step opens (after a ting-tong): switch that off or on</td></tr>
       <tr><td><kbd>M</kbd></td><td>Choose another map (then <kbd>/</kbd> to search)</td></tr>
       <tr><td><kbd>T</kbd> or click the clock by the year</td><td>Meanwhile: what other maps show at the same time; pick one to jump there</td></tr>
       <tr><td><kbd>B</kbd></td><td>After a Meanwhile jump, come back where you were</td></tr>
@@ -111,6 +148,7 @@
       <tr><td><kbd>↑</kbd><kbd>↓</kbd></td><td>Previous / next picture in the panel</td></tr>
       <tr><td><kbd>Z</kbd> or click the picture</td><td>See the picture full screen</td></tr>
       <tr><td>Click a glowing marker</td><td>Open its picture</td></tr>
+      <tr><td>Click a place with a speaker badge</td><td>Hear what someone recorded about it</td></tr>
       <tr><td><kbd>N</kbd></td><td>Parent notes for this step</td></tr>
       <tr><td><kbd>0</kbd></td><td>Clear clicked names and fly back to this step's view</td></tr>
       <tr><td>Find it pages</td><td>Click where you think the place is (once for each child); <kbd>→</kbd> shows it and how far each guess was</td></tr>
@@ -171,6 +209,11 @@
 
   <!-- Meanwhile links between steps of different maps: keep this after every map -->
   <script src="scenarios/links.js"></script>
+
+  <!-- Voice notes, kept on the voice server (server/); maps play without them when offline -->
+  <script src="js/voices-config.js"></script>
+  <script src="js/voice-measure.js"></script>
+  <script src="js/voices.js"></script>
 
   <script src="js/relief.js"></script> <!-- loads data/relief.js only when a map uses relief -->
   <script src="js/player.js"></script>

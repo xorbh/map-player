@@ -1,0 +1,312 @@
+// The admin page for voice notes (admin.html): approve recordings and make invite links.
+// It talks to the voice server as you: signed in through Cloudflare Access with an email the
+// server lists as an admin, or with the admin key. Either stays in this browser's storage.
+(() => {
+  'use strict';
+
+  const KEY_ADMIN = 'map-voices:admin';
+  const KEY_TOKEN = 'map-voices:token';   // the sign-in pass, shared with the maps page (js/voices.js)
+
+  // Coming back from signing in puts the pass in the address once; keep it and take it out.
+  const params = new URLSearchParams(location.search);
+  if (params.get('signin')) {
+    localStorage.setItem(KEY_TOKEN, params.get('signin'));
+    params.delete('signin');
+    const q = params.toString();
+    history.replaceState(null, '', location.pathname + (q ? `?${q}` : '') + location.hash);
+  }
+  const server = (localStorage.getItem('map-voices:server') || Atlas.voiceServer || '').replace(/\/+$/, '');
+  const el = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  const fmt = (sec) => (sec == null ? '' : `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`);
+  const day = (ms) => (ms ? new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+  const pass = () => { const t = localStorage.getItem(KEY_TOKEN) || ''; return t.startsWith('s.') ? t : ''; };
+  const key = () => localStorage.getItem(KEY_ADMIN) || pass();
+
+  let maps = [];   // [{ id, title, steps }]
+  const mapTitle = (id) => (id === '*' ? 'All maps' : (maps.find((m) => m.id === id) || { title: id }).title);
+
+  function say(text, err) {
+    const m = el('msg');
+    m.textContent = text;
+    m.className = err ? 'err' : '';
+    m.hidden = false;
+    clearTimeout(say.t);
+    say.t = setTimeout(() => { m.hidden = true; }, 4000);
+  }
+
+  async function api(path, opts = {}) {
+    const headers = { Authorization: `Bearer ${key()}`, ...(opts.body && typeof opts.body === 'string' ? { 'Content-Type': 'application/json' } : {}) };
+    const res = await fetch(server + path, { ...opts, headers });
+    const body = res.headers.get('Content-Type')?.includes('json') ? await res.json() : null;
+    if (!res.ok) throw Object.assign(new Error((body && body.error) || `The voice server said ${res.status}`), { status: res.status });
+    return body;
+  }
+  const post = (path, data) => api(path, { method: 'POST', body: JSON.stringify(data) });
+
+  // The maps come from the same scenario files the player loads, listed in index.html.
+  async function loadMaps() {
+    try {
+      const html = await (await fetch('index.html')).text();
+      for (const src of html.match(/scenarios\/[\w.-]+\.js/g) || []) {
+        await new Promise((ok) => {
+          const s = document.createElement('script');
+          s.src = src; s.onload = ok; s.onerror = ok;
+          document.head.appendChild(s);
+        });
+      }
+    } catch { /* opened from disk: map ids are shown instead of titles */ }
+    maps = Atlas.scenarios.map((s) => ({ id: s.id, title: s.title, steps: s.steps }));
+    el('approved-map').innerHTML += maps.map((m) => `<option value="${esc(m.id)}">${esc(m.title)}</option>`).join('');
+    el('inv-maps').innerHTML = `<label><input type="checkbox" value="*"> <b>All maps</b>, including new ones</label>` +
+      maps.map((m) => `<label><input type="checkbox" value="${esc(m.id)}"> ${esc(m.title)}</label>`).join('');
+  }
+
+  // "step:3" -> "Step 3: Coffee reaches Mocha", using the map as it is now.
+  function about(c) {
+    const [kind, ...rest] = c.target.split(':');
+    const what = rest.join(':');
+    if (kind === 'step') {
+      const m = maps.find((x) => x.id === c.map);
+      const at = m ? (m.steps.findIndex((s) => s.id === what) + 1 || +what || 0) : 0;
+      const step = m && m.steps[at - 1];
+      return step ? `Step ${at}${step.title ? `: ${esc(step.title)}` : ''}` : `Step ${esc(what)}`;
+    }
+    return `${kind === 'marker' ? 'Place' : 'Picture'}: ${esc(what)}`;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Recordings
+
+  // "skips 1.2 s of quiet · volume ×1.6": how the note is played, from the measurements kept with it.
+  function tidyText(c) {
+    const cut = (c.trim_start || 0) + (c.trim_end && c.duration ? Math.max(0, c.duration - c.trim_end) : 0);
+    if (!c.trim_start && !c.trim_end && !c.gain) return 'Plays as recorded';
+    return `${cut >= 0.1 ? `Skips ${cut.toFixed(1)} s of quiet` : 'No quiet to skip'}${c.gain && c.gain !== 1 ? ` · volume ×${c.gain}` : ''}`;
+  }
+
+  // The step a recording is on, as a link to the map (a note on a place or picture has no step of its own).
+  function mapLink(c) {
+    const [kind, ...rest] = c.target.split(':');
+    return `./#${encodeURIComponent(c.map)}${kind === 'step' ? `/${encodeURIComponent(rest.join(':'))}` : ''}`;
+  }
+
+  function clipRow(c, pending) {
+    const tidied = !!(c.trim_start || c.trim_end || c.gain);
+    const length = c.duration == null ? null : Math.max(1, (c.trim_end || c.duration) - (c.trim_start || 0));
+    return `<div class="clip" data-id="${esc(c.id)}">
+      <div>
+        <div class="what">${about(c)} <span class="map">· ${esc(mapTitle(c.map))}</span></div>
+        <div class="meta">by <b>${esc(c.by_name)}</b>${c.lang ? ` · ${esc(c.lang)}` : ''} · ${fmt(length)} · ${day(c.created_at)}
+          ${pending ? '' : ` · ${c.family_only ? '<span class="tag family">family only</span>' : '<span class="tag">everyone</span>'} · <a href="${mapLink(c)}">see it on the map</a>`}</div>
+        <div class="tidy">${tidyText(c)}
+          <button class="quiet measure" title="Find the quiet at the start and end, and how loud the speaking is. The recording itself is not changed.">${tidied ? 'measure again' : 'skip the quiet and even out the volume'}</button>
+          ${tidied ? '<button class="quiet untidy">play as recorded</button>' : ''}
+        </div>
+        ${c.note ? `<div class="note">Note from ${esc(c.by_name)}: ${esc(c.note)}</div>` : ''}
+      </div>
+      <div class="hear"><button class="outline secondary listen">▶ Listen</button><audio controls hidden></audio></div>
+      <div class="acts">
+        ${pending
+    ? `<label>Credit as <input type="text" class="by" value="${esc(c.by_name)}" size="14"></label>
+           <button class="approve">Approve for everyone</button>
+           <button class="outline approve-family">Approve for family only</button>`
+    : `<button class="outline secondary switch">${c.family_only ? 'Let everyone hear it' : 'Make family only'}</button>
+           <button class="outline secondary unapprove">Take off the maps</button>`}
+        ${c.target.startsWith('step:') ? `<label title="When the step opens, after a ting-tong. Unticked, it plays only when someone presses the Hear button."><input type="checkbox" class="auto"${c.auto !== 0 ? ' checked' : ''}> Plays by itself when the step opens</label>` : ''}
+        <span class="spacer"></span>
+        <button class="outline danger delete">Delete</button>
+      </div>
+    </div>`;
+  }
+
+  function wire(box, list, reload) {
+    for (const row of box.querySelectorAll('.clip')) {
+      const c = list.find((x) => x.id === row.dataset.id);
+      const q = (s) => row.querySelector(s);
+      q('.listen').onclick = async () => {
+        try {
+          const res = await fetch(`${server}/audio/${c.id}`, { headers: { Authorization: `Bearer ${key()}` } });
+          if (!res.ok) throw new Error('Could not load the recording.');
+          const a = q('audio');
+          a.src = URL.createObjectURL(await res.blob());
+          a.hidden = false; q('.listen').hidden = true;
+          if (c.trim_start) a.currentTime = c.trim_start;   // start where the children will hear it start
+          a.play().catch(() => {});
+        } catch (err) { say(err.message, true); }
+      };
+      const act = (fn, done) => async () => {
+        try { await fn(); say(done); reload(); } catch (err) { say(err.message, true); }
+      };
+      q('.measure').onclick = act(async () => {
+        const res = await fetch(`${server}/audio/${c.id}`, { headers: { Authorization: `Bearer ${key()}` } });
+        if (!res.ok) throw new Error('Could not load the recording.');
+        const m = await Atlas.measureVoice(await res.blob());
+        if (!m) throw new Error('Could not measure this recording (this browser may not read its format, or nobody is speaking).');
+        await post(`/admin/clips/${c.id}`, { tidy: { trim_start: m.start, trim_end: m.end, gain: m.gain } });
+      }, 'Measured.');
+      if (q('.untidy')) q('.untidy').onclick = act(() => post(`/admin/clips/${c.id}`, { tidy: null }), 'It plays as recorded now.');
+      if (q('.auto')) q('.auto').onchange = act(() => post(`/admin/clips/${c.id}`, { auto: q('.auto').checked }), 'Changed.');
+      if (q('.approve')) q('.approve').onclick = act(() => post(`/admin/clips/${c.id}`, { status: 'approved', family: false, by: q('.by').value }), 'Approved: it plays on the map now.');
+      if (q('.approve-family')) q('.approve-family').onclick = act(() => post(`/admin/clips/${c.id}`, { status: 'approved', family: true, by: q('.by').value }), 'Approved for family links only.');
+      if (q('.switch')) q('.switch').onclick = act(() => post(`/admin/clips/${c.id}`, { family: !c.family_only }), 'Changed.');
+      if (q('.unapprove')) q('.unapprove').onclick = act(() => post(`/admin/clips/${c.id}`, { status: 'pending' }), 'Moved back to waiting.');
+      // Deleting can't be undone, so it takes a second click.
+      q('.delete').onclick = (ev) => {
+        const b = ev.currentTarget;
+        if (!b.classList.contains('sure')) {
+          b.classList.add('sure'); b.textContent = 'Delete for good?';
+          setTimeout(() => { b.classList.remove('sure'); b.textContent = 'Delete'; }, 4000);
+          return;
+        }
+        act(() => api(`/clips/${c.id}`, { method: 'DELETE' }), 'Deleted.')();
+      };
+    }
+  }
+
+  async function loadPending() {
+    const { clips } = await api('/admin/clips?status=pending');
+    el('pending-count').textContent = clips.length ? `${clips.length}` : '';
+    el('pending').innerHTML = clips.length ? clips.map((c) => clipRow(c, true)).join('') : '<p class="empty">Nothing is waiting. New recordings will show here.</p>';
+    wire(el('pending'), clips, refresh);
+  }
+
+  async function loadApproved() {
+    const map = el('approved-map').value;
+    const { clips } = await api(`/admin/clips?status=approved${map ? `&map=${encodeURIComponent(map)}` : ''}`);
+    if (!map) el('approved-count').textContent = clips.length ? `${clips.length}` : '';
+    el('approved').innerHTML = clips.length ? clips.map((c) => clipRow(c, false)).join('') : '<p class="empty">No notes are playing yet. Approve one under Waiting for you.</p>';
+    wire(el('approved'), clips, refresh);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Invite links
+
+  async function loadInvites() {
+    const { invites } = await api('/admin/invites');
+    el('invites').innerHTML = invites.map((i) => {
+      const ended = i.expires_at && i.expires_at < Date.now();
+      return `<tr class="${i.revoked || ended ? 'off' : ''}" data-id="${esc(i.id)}">
+        <td><b>${esc(i.name)}</b></td>
+        <td>${i.maps.map((m) => esc(mapTitle(m))).join(', ')}</td>
+        <td>${[i.can_record ? 'record' : '', i.family ? 'hear family notes' : ''].filter(Boolean).join(', ') || 'listen'}</td>
+        <td>${i.clips}</td>
+        <td>${i.revoked ? 'switched off' : ended ? `ended ${day(i.expires_at)}` : i.expires_at ? day(i.expires_at) : 'never'}</td>
+        <td><button class="outline secondary toggle">${i.revoked ? 'Switch on' : 'Switch off'}</button></td>
+      </tr>`;
+    }).join('') || '<tr><td colspan="6" class="muted">No invite links yet.</td></tr>';
+    for (const tr of el('invites').querySelectorAll('tr[data-id]')) {
+      const inv = invites.find((i) => i.id === tr.dataset.id);
+      tr.querySelector('.toggle').onclick = async () => {
+        try { await post(`/admin/invites/${inv.id}`, { revoked: !inv.revoked }); say(inv.revoked ? 'Switched on.' : 'Switched off: that link no longer works.'); loadInvites(); } catch (err) { say(err.message, true); }
+      };
+    }
+  }
+
+  el('inv-make').onclick = async () => {
+    const name = el('inv-name').value.trim();
+    const chosen = [...el('inv-maps').querySelectorAll('input:checked')].map((i) => i.value);
+    const mapsWanted = chosen.includes('*') ? ['*'] : chosen;
+    if (!name) return say('Type the name to credit.', true);
+    if (!mapsWanted.length) return say('Tick the maps they may record on.', true);
+    try {
+      const { token } = await post('/admin/invites', {
+        name, maps: mapsWanted, days: +el('inv-days').value || 0,
+        record: el('inv-record').checked, family: el('inv-family').checked,
+      });
+      const site = location.href.replace(/[?#].*$/, '').replace(/admin\.html$/, '');
+      el('inv-out-name').textContent = name;
+      el('inv-out-link').textContent = `${site}?invite=${token}`;
+      el('inv-out').hidden = false;
+      el('inv-new').open = true;
+      el('inv-name').value = '';
+      loadInvites();
+    } catch (err) { say(err.message, true); }
+  };
+  el('inv-copy').onclick = () => navigator.clipboard.writeText(el('inv-out-link').textContent).then(() => say('Copied.'));
+
+  // ---------------------------------------------------------------------------
+  // Tabs. The address remembers the tab (admin.html#playing), so a reload stays put.
+
+  const TABS = ['waiting', 'playing', 'people', 'how'];
+  function showTab(name, remember = true) {
+    if (!TABS.includes(name)) name = 'waiting';
+    for (const b of document.querySelectorAll('.tabs [data-tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === name));
+    for (const pane of document.querySelectorAll('[data-pane]')) pane.hidden = pane.dataset.pane !== name;
+    if (remember) history.replaceState(null, '', `${location.pathname}${location.search}#${name}`);
+  }
+  for (const b of document.querySelectorAll('.tabs [data-tab]')) b.onclick = () => showTab(b.dataset.tab);
+
+  // What "Signing in" says under Who can record, from what the server has set up.
+  function explainSignIn() {
+    el('signin-state').textContent = canSignIn ? 'set up' : 'not set up yet';
+    el('signin-state').classList.toggle('on', canSignIn);
+    el('signin-explain').innerHTML = canSignIn
+      ? `<p>People whose email is on your Cloudflare Access list press <b>Sign in</b> at the top of the <b>?</b> page on a map. Cloudflare emails them a code. Once in, they can record on any map and hear family-only notes.</p>
+         <p class="muted">The list is kept in Cloudflare, not here: add or remove an email in Zero Trust → Access → your application's policy. Someone you remove can't sign in again, and a browser they used stops within a week.</p>`
+      : `<p>Not switched on for this voice server, so for now people get in with an invite link (below) or the admin key.</p>
+         <p class="muted">With sign-in, family members use their email instead of a link: Cloudflare sends them a code and lets in only the emails on your list. README.md has the steps, under "Setting up sign-in with Cloudflare Access".</p>`;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Start
+
+  function refresh() { return Promise.all([loadPending(), loadApproved()]); }
+
+  async function open() {
+    try {
+      await api('/admin/invites');
+    } catch (err) {
+      el('app').hidden = true;
+      // A sign-in that has run out is no use: forget it so "Sign in" shows again.
+      if (err.status === 401 && !localStorage.getItem(KEY_ADMIN) && pass()) localStorage.removeItem(KEY_TOKEN);
+      showSignedIn();
+      say(err.status === 401 && localStorage.getItem(KEY_ADMIN) ? 'That admin key is not right.' : err.message, true);
+      return;
+    }
+    el('key').value = '';
+    el('app').hidden = false;
+    showSignedIn();
+    explainSignIn();
+    // Start where there is something to do: the waiting notes, or else the ones on the maps.
+    const asked = location.hash.slice(1);
+    showTab(TABS.includes(asked) ? asked : 'waiting', false);
+    refresh().then(() => {
+      if (!TABS.includes(asked)) showTab(el('pending-count').textContent ? 'waiting' : 'playing', false);
+    }).catch((err) => say(err.message, true));
+    loadInvites().catch((err) => say(err.message, true));
+  }
+
+  el('key-save').onclick = () => {
+    if (!el('key').value.trim()) return;
+    localStorage.setItem(KEY_ADMIN, el('key').value.trim());
+    open();
+  };
+  el('key').onkeydown = (ev) => { if (ev.key === 'Enter') el('key-save').click(); };
+  el('key-forget').onclick = () => {
+    localStorage.removeItem(KEY_ADMIN);
+    if (pass()) localStorage.removeItem(KEY_TOKEN);
+    el('app').hidden = true;
+    showSignedIn();
+    say('Forgotten.');
+  };
+
+  // The sign-in box: "Sign in" when the server has Cloudflare Access set up, and what this browser holds.
+  let canSignIn = false;
+  function showSignedIn() {
+    const withKey = !!localStorage.getItem(KEY_ADMIN);
+    const open = !el('app').hidden;
+    el('sign-in').hidden = open;
+    el('who-line').hidden = !open;
+    el('who-line').textContent = withKey ? 'Open with the admin key' : 'Signed in';
+    el('key-forget').hidden = !key();
+    el('key-forget').textContent = withKey ? 'Forget the key on this browser' : 'Sign out on this browser';
+    el('signin').hidden = !canSignIn || !!key() || !/^https?:$/.test(location.protocol);
+  }
+  el('signin').onclick = () => { location.href = `${server}/signin?back=${encodeURIComponent(location.href)}`; };
+  el('approved-map').onchange = () => loadApproved().catch((err) => say(err.message, true));
+
+  if (!server) { el('no-server').hidden = false; el('key-save').disabled = true; return; }
+  fetch(`${server}/`).then((r) => r.json()).then((info) => { canSignIn = !!info.signin; showSignedIn(); explainSignIn(); }).catch(() => {});
+  loadMaps().then(() => { if (key()) open(); });
+})();

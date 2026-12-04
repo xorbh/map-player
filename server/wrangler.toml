@@ -1,0 +1,29 @@
+# The voice server: a Cloudflare Worker that takes recordings from invited people,
+# keeps them in R2 until you approve them, and tells the map player which ones to play.
+# Setup steps are in README.md ("Voices"). The admin key is a secret: set it with
+#   npx wrangler secret put ADMIN_KEY
+# and never write it in this file.
+name = "map-voices"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+# Pages allowed to call the server from a browser (the live site and local testing).
+ALLOWED_ORIGINS = "https://xorworks.com,http://localhost:8000,http://127.0.0.1:8000,http://127.0.0.1:8941"
+
+# Signing in with Cloudflare Access (README, "Signing in"). Leave these empty and only invite
+# links and the admin key work. The team domain is the one on your Access login page; the AUD
+# is the long tag on the Access application's page. Neither is a secret. The secrets are set with
+#   npx wrangler secret put SESSION_SECRET     (a long random text; changing it signs everyone out)
+#   npx wrangler secret put ADMIN_EMAILS       (your email; more than one with commas)
+ACCESS_TEAM_DOMAIN = ""
+ACCESS_AUD = ""
+
+[[r2_buckets]]
+binding = "AUDIO"
+bucket_name = "map-voices"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "map-voices"
+database_id = "REPLACE_WITH_THE_ID_FROM_wrangler_d1_create"

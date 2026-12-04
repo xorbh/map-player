@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Voice notes · Map Player</title>
+  <link rel="stylesheet" href="vendor/pico.v2.1.1.min.css"> <!-- the base look: Pico (MIT), kept here so the page needs no internet -->
+  <link rel="stylesheet" href="css/admin.css">
+</head>
+<body>
+  <header class="top">
+    <h1>Voice notes</h1>
+    <div class="who">
+      <span id="who-line" hidden></span>
+      <button id="key-forget" class="quiet" hidden>Forget the key on this browser</button>
+      <a href="./">Back to the maps</a>
+    </div>
+  </header>
+  <p class="lead">Recordings people made on the maps wait here until you approve them.</p>
+
+  <!-- The way in: shown until the page is open, then it folds away into the line at the top -->
+  <section id="sign-in" class="box">
+    <div class="row">
+      <button id="signin" hidden>Sign in</button>
+      <label>Admin key <input type="password" id="key" size="36" autocomplete="off"></label>
+      <button id="key-save">Open</button>
+    </div>
+    <p class="muted" id="key-help"><b>Sign in</b> (when it shows) asks Cloudflare Access who you are. The admin key is the other way in: the secret you set on the voice server (see README.md). Either is kept on this browser only. Sign out or forget the key when you're done on a shared computer.</p>
+    <p class="muted" id="no-server" hidden>No voice server is set in <code>js/voices-config.js</code> yet.</p>
+  </section>
+
+  <section id="app" hidden>
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="waiting">Waiting for you <span class="count" id="pending-count"></span></button>
+      <button role="tab" data-tab="playing">On the maps <span class="count plain" id="approved-count"></span></button>
+      <button role="tab" data-tab="people">Who can record</button>
+      <button role="tab" data-tab="how">How it works</button>
+    </nav>
+
+    <!-- 1. New recordings, not yet heard by anyone else -->
+    <div class="pane" data-pane="waiting">
+      <div class="explain">
+        <p><b>New recordings land here, and nobody else can hear them yet.</b> Listen to each one, then choose:</p>
+        <ul>
+          <li><b>Approve for everyone</b>: it plays for anyone who opens the map, on the public site too.</li>
+          <li><b>Approve for family only</b>: it plays only on a browser that is signed in or opened a family link. Use this for the children's own voices.</li>
+          <li><b>Delete</b>: it is removed for good, and the audio with it.</li>
+        </ul>
+        <p class="muted">Before approving you can change the name it is credited to.</p>
+      </div>
+      <div class="box" id="pending"></div>
+    </div>
+
+    <!-- 2. Recordings that play on the maps now -->
+    <div class="pane" data-pane="playing" hidden>
+      <div class="explain">
+        <p><b>These recordings play on the maps now.</b> For each one you can:</p>
+        <ul>
+          <li><b>Make family only</b> or <b>Let everyone hear it</b>: change who can hear it.</li>
+          <li><b>Take off the maps</b>: it stops playing and goes back to <i>Waiting for you</i>. Nothing is lost.</li>
+          <li><b>Plays by itself when the step opens</b>: untick it and the note waits until someone presses its Hear button. Good for long notes.</li>
+          <li><b>skip the quiet and even out the volume</b>: skips the silence before and after the speaking and makes the note as loud as the others. The recording itself is not changed, and <i>play as recorded</i> undoes it. New recordings get this by themselves.</li>
+          <li><b>see it on the map</b>: opens the map at that step, to hear it as the children will.</li>
+        </ul>
+      </div>
+      <div class="filter"><label>Show <select id="approved-map"><option value="">all maps</option></select></label></div>
+      <div class="box" id="approved"></div>
+    </div>
+
+    <!-- 3. Who may record -->
+    <div class="pane" data-pane="people" hidden>
+      <div class="explain">
+        <p><b>Anyone can listen. Only people you let in can record,</b> and whatever they record waits for your approval. There are two ways to let someone in:</p>
+      </div>
+
+      <h3>Signing in <span class="state" id="signin-state"></span></h3>
+      <div class="box explain" id="signin-explain"></div>
+
+      <h3>Invite links</h3>
+      <div class="explain">
+        <p>A link you send to one person, for people outside the family or without an email on your list. They open it once and can then record on the maps you chose, under the name you gave. <b>Switch off</b> stops a link working; their approved notes stay on the maps.</p>
+      </div>
+      <div class="box">
+        <table><thead><tr><th>Name</th><th>Maps</th><th>Can</th><th>Notes</th><th>Ends</th><th></th></tr></thead><tbody id="invites"></tbody></table>
+      </div>
+      <details class="box" id="inv-new">
+        <summary>Make a new invite link</summary>
+        <div class="row">
+          <label>Name, as credited <input type="text" id="inv-name" placeholder="Sam" maxlength="80"></label>
+          <label>Works for <input type="number" id="inv-days" value="90" min="0" style="width:6em"> days (0 = no end)</label>
+        </div>
+        <div class="row">
+          <label><input type="checkbox" id="inv-record" checked> can record</label>
+          <label><input type="checkbox" id="inv-family"> can hear family-only notes</label>
+        </div>
+        <div class="maps" id="inv-maps"></div>
+        <button id="inv-make">Make the link</button>
+        <div class="link-out" id="inv-out" hidden>
+          Send this link to <b id="inv-out-name"></b>. It is shown only once: copy it now.
+          <code id="inv-out-link"></code>
+          <button id="inv-copy" class="outline secondary">Copy</button>
+        </div>
+      </details>
+    </div>
+
+    <!-- 4. The whole thing in five steps -->
+    <div class="pane" data-pane="how" hidden>
+      <div class="box">
+        <ol class="steps">
+          <li><div><b>Someone records.</b> On a map, a person you let in presses 🎙 in the bar at the bottom, picks what the note is about (the step, a picture, or a place), records, listens, and sends it. You can do this yourself: <a href="./">open a map</a> on this browser and the 🎙 is there.</div></li>
+          <li><div><b>It waits here.</b> The note shows under <i>Waiting for you</i>, with a red number on the tab. Nobody else can hear it.</div></li>
+          <li><div><b>You approve it</b>, for everyone or for family only, or delete it.</div></li>
+          <li><div><b>It plays on the map.</b> The step shows a red Hear button, and a place shows a red speaker badge. When a step opens, its note plays by itself after a ting-tong. Anyone can switch that off for themselves with the speaker button in the bar (or Shift+A); you can switch it off for one note under <i>On the maps</i>.</div></li>
+          <li><div><b>You can change your mind.</b> Under <i>On the maps</i>, take a note off, change who hears it, or delete it.</div></li>
+        </ol>
+      </div>
+      <p class="muted">The recordings are kept on the voice server, never in the public code of this site. Setting up the server and sign-in is described in README.md.</p>
+    </div>
+  </section>
+
+  <div id="msg" hidden></div>
+
+  <script src="js/atlas.js"></script>
+  <script src="js/templates.js"></script> <!-- the maps' step makers (Atlas.steps), so their files load here too -->
+  <script src="js/voices-config.js"></script>
+  <script src="js/voice-measure.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>

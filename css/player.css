@@ -500,3 +500,100 @@ body.finding #map { cursor: crosshair; }
 @keyframes find-draw { to { stroke-dashoffset: 0; } }
 @keyframes find-fade { to { opacity: 1; } }
 .find-reveal { display: block; margin-top: 0.4em; }
+
+/* ---------- Voice notes (js/voices.js) */
+.voices { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 0.55em; }
+.voices[hidden] { display: none; }
+.voice {
+  --p: 0%; position: relative; overflow: hidden; display: inline-flex; align-items: center; gap: 0.5em;
+  border: 0; border-radius: 999px; padding: 0.38em 1em 0.38em 0.7em;
+  background: var(--accent); color: #fff; font-size: calc(var(--u) * 0.95); font-weight: 650; cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  animation: voice-nudge 1.5s ease-out 0.5s 2;   /* two soft rings when it appears: "there is something to hear" */
+}
+.voice::before { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--p); background: #fff; opacity: 0.3; transition: width 0.25s linear; }
+.voice.current { animation: none; }
+.voice b { font-weight: normal; display: inline-flex; }
+.voice svg { width: 1.45em; height: 1.45em; fill: currentColor; }
+.voice svg .wave { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+.voice i { font-style: normal; font-weight: normal; opacity: 0.85; font-variant-numeric: tabular-nums; font-size: 0.9em; }
+@keyframes voice-nudge {
+  0% { box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25), 0 0 0 0 color-mix(in srgb, var(--accent) 70%, transparent); }
+  100% { box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25), 0 0 0 0.9em transparent; }
+}
+@media (prefers-reduced-motion: reduce) { .voice { animation: none; } }
+.voice i:empty { display: none; }
+.voice span, .voice b, .voice i { position: relative; }
+#card-voices { margin-top: 0.3em; }
+
+.marker .voice-badge { display: none; }
+.marker.has-voice .voice-badge { display: inline; }
+.marker .voice-badge circle { fill: var(--accent); stroke: #fff; stroke-width: 2.5px; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.45)); }
+.overlay .marker .voice-badge .voice-icon path { fill: #fff; stroke: none; }
+.overlay .marker .voice-badge .voice-icon path.wave { fill: none; stroke: #fff; stroke-width: 2.2px; stroke-linecap: round; }
+.marker.has-voice { cursor: pointer; pointer-events: all; }
+.marker.has-voice .icon, .marker.has-voice .dot, .marker.has-voice .voice-badge { pointer-events: all; }
+
+#auto-btn svg { width: 1.25em; height: 1.25em; vertical-align: middle; fill: currentColor; }
+#auto-btn svg .wave, #auto-btn svg .slash { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+#auto-btn svg .slash { display: none; }
+#auto-btn.off { color: var(--muted); }
+#auto-btn.off svg .wave { display: none; }
+#auto-btn.off svg .slash { display: inline; }
+#auto-btn[hidden] { display: none; }
+
+#recorder {
+  position: fixed; left: calc(var(--u) * 1.2); top: calc(var(--u) * 1.2); z-index: 6;
+  width: min(34vw, calc(var(--u) * 26)); min-width: 280px; padding: calc(var(--u) * 0.8) calc(var(--u) * 1);
+  font-size: calc(var(--u) * 0.85); line-height: 1.4; display: flex; flex-direction: column; gap: 0.5em;
+}
+#recorder[hidden], #recorder [hidden] { display: none !important; }
+#recorder h4 { margin: 0; font-size: 1.05em; }
+#recorder p { margin: 0; }
+#recorder .close { position: absolute; right: 8px; top: 4px; border: 0; background: none; color: var(--muted); font-size: 1.3em; }
+#recorder .rec-who, #recorder .rec-hint { color: var(--muted); font-size: 0.9em; }
+#help button.link { border: 0; background: none; color: var(--accent); text-decoration: underline; padding: 0; font-size: inherit; cursor: pointer; }
+#recorder button.link { border: 0; background: none; color: var(--muted); text-decoration: underline; padding: 0; font-size: inherit; }
+#rec-here { display: flex; flex-direction: column; gap: 0.55em; }
+#recorder label { display: flex; flex-direction: column; gap: 2px; font-size: 0.9em; color: var(--muted); }
+#recorder label.check { flex-direction: row; align-items: flex-start; gap: 6px; color: var(--panel-text); }
+#recorder select, #recorder input:not([type=checkbox]) {
+  font: inherit; font-size: 1.05em; color: var(--panel-text); background: rgba(127, 127, 127, 0.1);
+  border: 1px solid rgba(127, 127, 127, 0.4); border-radius: 6px; padding: 4px 6px;
+}
+.rec-row { display: flex; align-items: center; gap: 8px; }
+#recorder .rec-row button {
+  border: 1px solid rgba(127, 127, 127, 0.45); background: transparent; color: var(--panel-text);
+  border-radius: 6px; padding: 5px 12px; font-size: 1em;
+}
+#rec-go { color: var(--accent) !important; border-color: var(--accent) !important; font-weight: 650; }
+#rec-go.on { background: var(--accent) !important; color: #fff !important; animation: rec-pulse 1.2s ease-in-out infinite; }
+@keyframes rec-pulse { 50% { opacity: 0.7; } }
+#recorder .rec-row button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 650; }
+#recorder .rec-row button:disabled { opacity: 0.5; cursor: default; }
+#rec-time { font-variant-numeric: tabular-nums; min-width: 3em; }
+#rec-level { --level: 0; flex: 1; height: 8px; border-radius: 4px; background: rgba(127, 127, 127, 0.2); overflow: hidden; position: relative; }
+#rec-level::after { content: ''; position: absolute; inset: 0; width: calc(var(--level) * 100%); background: #3a9a4b; transition: width 0.08s; }
+#rec-preview { width: 100%; height: 36px; }
+#rec-mine h5 { margin: 0.4em 0 0.3em; font-size: 0.85em; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+#rec-mine .mine { display: flex; align-items: center; gap: 6px; font-size: 0.9em; padding: 2px 0; }
+#rec-mine .mine span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#rec-mine .mine em { color: var(--muted); font-size: 0.9em; white-space: nowrap; }
+#rec-mine .mine button { border: 0; background: none; color: var(--panel-text); padding: 0 4px; }
+.toast.ok { background: #1f5f2c; }
+
+@media print {
+  .voices, #recorder { display: none !important; }
+}
+#voice-now {
+  --p: 0%; position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--u) * 4.2); z-index: 5;
+  display: flex; align-items: center; gap: 0.6em; padding: 0.35em 0.5em 0.35em 0.9em; border-radius: 999px;
+  font-size: calc(var(--u) * 0.85); overflow: hidden; max-width: 60vw;
+}
+#voice-now[hidden] { display: none; }
+#voice-now::before { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--p); background: var(--accent); opacity: 0.15; transition: width 0.25s linear; }
+#voice-now b, #voice-now span { position: relative; cursor: pointer; font-weight: normal; }
+#voice-now span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#voice-now button { position: relative; border: 0; background: none; color: var(--muted); }
+body.panel-docked #voice-now { left: calc((100vw - var(--panel-w, 32vw)) / 2); }
+@media print { #voice-now { display: none !important; } }
