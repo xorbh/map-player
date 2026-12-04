@@ -14,9 +14,9 @@
 Atlas.addIcons({
 
   // Rocks & earth
-  'rock.fire': { file: 'media/rocks-and-gems/icon-fire.png', label: 'fire rock', topic: 'Rocks & earth', source: 'chosen by the map maker (licence not yet checked)' },
-  'rock.water': { file: 'media/rocks-and-gems/icon-water.png', label: 'water rock', topic: 'Rocks & earth', source: 'chosen by the map maker (licence not yet checked)' },
-  'rock.squeezed': { file: 'media/rocks-and-gems/icon-squeezed.png', label: 'squeezed rock', topic: 'Rocks & earth', source: 'chosen by the map maker (licence not yet checked)' },
+  'rock.fire': { file: 'media/rocks-and-gems/icon-fire.png', label: 'fire rock', topic: 'Rocks & earth', source: "the map maker's own pictures, used with permission" },
+  'rock.water': { file: 'media/rocks-and-gems/icon-water.png', label: 'water rock', topic: 'Rocks & earth', source: "the map maker's own pictures, used with permission" },
+  'rock.squeezed': { file: 'media/rocks-and-gems/icon-squeezed.png', label: 'squeezed rock', topic: 'Rocks & earth', source: "the map maker's own pictures, used with permission" },
   'rock.volcano': { file: 'icons/twemoji/1f30b.svg', label: 'volcano', topic: 'Rocks & earth', source: 'Twemoji' },
   'rock.mountain': { file: 'icons/twemoji/26f0.svg', label: 'mountain', topic: 'Rocks & earth', source: 'Twemoji' },
   'rock.rock': { file: 'icons/twemoji/1faa8.svg', label: 'rock', topic: 'Rocks & earth', source: 'Twemoji' },

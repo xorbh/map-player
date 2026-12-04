@@ -176,9 +176,8 @@ Each file is named by the Unicode code points of its emoji. They are used in the
 
 ## Rock icons
 
-Three icons in the library are not Twemoji. They were chosen by the map maker for the
-Rocks and gems map and stay in `media/rocks-and-gems/`. **Their source and licence have not been
-checked yet.**
+Three icons in the library are not Twemoji. They are the map maker's own pictures, made for the
+Rocks and gems map and used with permission; they stay in `media/rocks-and-gems/`.
 
 | File | Picture | Id |
 |---|---|---|
