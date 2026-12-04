@@ -119,4 +119,20 @@ Atlas.addLinks([
     a: 'making-of-states/bombay-splits', b: 'rivers-beyond-borders/sharing-the-water',
     note: 'In 1960 Bombay State split in two in May, and India and Pakistan signed the Indus Waters Treaty in September.',
   },
+  {
+    a: 'storytelling/yakshagana', b: 'vijayanagara/talikota',
+    note: 'The stone that first mentions Yakshagana was carved near Hampi in 1556, nine years before Vijayanagara fell.',
+  },
+  {
+    a: 'storytelling/kathakali', b: 'mughal-empire/aurangzeb',
+    note: 'Kathakali took shape in Kerala in the 1600s, far to the south of Aurangzeb\'s wars.',
+  },
+  {
+    a: 'storytelling/opera-and-the-stage', b: 'railways/first-train',
+    note: 'Bombay, 1853: the first train and the first Parsi theatre company in the same year. Soon the actors toured by rail.',
+  },
+  {
+    a: 'storytelling/print-and-film', b: 'freedom-struggle/salt-march',
+    note: 'India\'s first talking film came out in March 1931, a year after the Salt March.',
+  },
 ]);

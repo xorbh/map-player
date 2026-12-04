@@ -53,9 +53,23 @@ The address bar remembers the map and step (for example `index.html#coffee/seven
 | Europeans arrive by sea, 1498–1961 | Pepper and Vasco da Gama; Portuguese, Dutch, English, Danish and French trading towns; Plassey; the last enclaves |
 | India's railways | From the first train out of Bombay in 1853 to the hill railways, Partition, the Konkan line, metros and Vande Bharat |
 | The road to freedom, 1857–1947 | The 1857 uprising, Champaran, Jallianwala Bagh, the Salt March, Quit India, Netaji, freedom and Partition |
+| Storytellers: from painted scrolls to phone screens | How stories were carried before books: Patachitra in Bengal, Phad in Rajasthan, Yakshagana in Karnataka, Kathakali in Kerala; then opera and the curtained stage, the printing press, films, television and YouTube. Contributed by Sneha |
 | Coffee: how it came to India | Ethiopia, Yemen and Baba Budan's seven beans; India's coffee goes to Java and the Americas; where it grows, why the hills, Monsooned Malabar, filter coffee. Contributed by Sam |
 | Beer: grain, yeast and a long voyage | Barley in the Fertile Crescent, Sumer and Egypt, monks and hops, lager and Pilsen, Pasteur's yeast; India's rice and millet beers, India Pale Ale, the hill breweries, barley farms and how beer is made. Contributed by Challa |
 | Make your own map: the building blocks | One page for each ready-made piece: icons and a key, shaded areas, the rocks under India, bars, a journey, a quiz and a zoom, then one page for each animation |
+
+## Sharing a map
+
+A link with `#` in it opens the right map, but a chat app such as WhatsApp shows no card for it: the app reads the page's title and picture without running the page, and never sees the part after `#`. So every map also has a small **share page**:
+
+```
+https://xorworks.com/map-player/share/coffee/            the map
+https://xorworks.com/map-player/share/coffee/#seven-beans   one step of it
+```
+
+Send that address and the chat shows a card: the map's title, then "Map by …" if it has a contributor and the start of its description, with a picture (the map's `cover`, or a screenshot of its first step). Opening the link goes straight to the map.
+
+`npm run build-share` writes the pages and pictures into `share/` from each map's `title`, `contributor`, `description` and `cover`; run it after adding a map or changing any of those (`-- coffee` for one map, `-- --pictures` to make the pictures again). `npm run check` fails when a map's share page is missing or out of date. The site's address is set in `tools/lib/share.mjs`. A chat app keeps the first card it saw for a link for some days, so a changed card may take a while to show.
 
 ## Making a new scenario
 
@@ -64,6 +78,7 @@ The address bar remembers the map and step (for example `index.html#coffee/seven
 3. Give **every step an `id`** too: a few lower-case words joined by dashes, different from the map's other steps (`id: 'seven-beans'`). Links and the address bar use them. `npm run add-ids` writes any that are missing, made from the step titles; once a step has an id, keep it even if you change the title.
 4. Reload. If a name is misspelt, a red message at the top says so and lists the names that do exist.
 5. Run `node tools/check-names.mjs scenarios/your-file.js` to check every place, country, state, river and historical region name at once, without a browser. Then run `npm run check`. It fails if a map or step has no id, a map file is missing from `index.html`, or a Meanwhile link points nowhere. The same check runs before every commit (`npm install` turns it on) and stops the commit until it passes.
+6. Run `npm run build-share -- your-map-id` to make its share page and card (see "Sharing a map").
 
 Each step **inherits** everything from the step before, so you only write what changes. `title`, `caption` and `notes` belong to their own step only. Arrows, markers and labels **add up** from step to step (earlier ones fade a little); write `clear: true` in a step to start them afresh.
 
@@ -148,7 +163,7 @@ Ready-made pieces for building a map quickly. The map **Make your own map: the b
 
 **Tools** for map makers, described in [`tools/README.md`](tools/README.md): `npm run preview -- map/step` takes a picture of a step without opening the browser, `npm run find-place -- Bhedaghat` finds coordinates, `npm run find-media -- taj` finds pictures to reuse, and `npm run check` lists everything it looks for (pictures and their credits, icons, routes, dated steps in order).
 
-**Icon library.** `icon: 'rock.fire'` names a picture by what it means, so every map draws the same idea the same way. There are about 165, from `crop.rice` to `history.treaty`; open `icons/index.html` to browse them and click an id to copy it. They live in `data/icons.js` (pictures in `icons/`, credits in `icons/CREDITS.md`). An icon can still be an emoji or a picture file.
+**Icon library.** `icon: 'rock.fire'` names a picture by what it means, so every map draws the same idea the same way. There are about 170, from `crop.rice` to `history.treaty`; open `icons/index.html` to browse them and click an id to copy it. They live in `data/icons.js` (pictures in `icons/`, credits in `icons/CREDITS.md`). An icon can still be an emoji or a picture file.
 
 **Key.** `key: true` puts a key in the top corner listing the page's library icons, shaded areas and rock colours. Write it by hand with `key: [{ icon: 'rock.fire', label: 'fire rock' }, { color: 'green', label: 'forest' }]`, or `{ title: 'Crops', items: [...] }`. `key: null` takes it away.
 

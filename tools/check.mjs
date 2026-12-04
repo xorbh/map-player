@@ -29,6 +29,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { ROOT, reader, scenarioScripts, scenarioFiles, loadAtlas, ID_PATTERN } from './lib/scenarios.mjs';
 import { stepYears } from './lib/years.mjs';
+import { sharePage, sharePath, cardPath } from './lib/share.mjs';
 
 const staged = process.argv.includes('--staged');
 const read = reader(staged);
@@ -240,6 +241,17 @@ function checkInheritedLayers(sc) {
   });
 }
 
+// Share pages (share/<map-id>/): the card a chat shows for a link. Written by  npm run build-share.
+function checkShare(sc) {
+  if (!sc.id) return;
+  let page = null;
+  try { page = read(sharePath(sc.id)); } catch { /* not there */ }
+  const fix = `Run  npm run build-share -- ${sc.id}${staged ? '  and git add share/' : ''}`;
+  if (page == null) return fail(`${sc.id}: no share page (${sharePath(sc.id)}). ${fix}`);
+  if (page !== sharePage(sc)) fail(`${sc.id}: its share page is out of date (title, contributor or description changed). ${fix}`);
+  if (!fileExists(cardPath(sc.id))) fail(`${sc.id}: no card picture (${cardPath(sc.id)}). ${fix}`);
+}
+
 // ---------------------------------------------------------------------------
 
 if (atlas) {
@@ -248,6 +260,7 @@ if (atlas) {
     checkIcons(sc);
     checkTimeOrder(sc);
     checkInheritedLayers(sc);
+    checkShare(sc);
   }
 }
 

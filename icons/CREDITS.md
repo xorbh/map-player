@@ -36,6 +36,10 @@ Each file is named by the Unicode code points of its emoji. They are used in the
 | `twemoji/1f36f.svg` | honey pot | `food.honey` |
 | `twemoji/1f375.svg` | teacup without handle | `crop.tea` |
 | `twemoji/1f393.svg` | graduation cap | `place.university` |
+| `twemoji/1f3a5.svg` | movie camera | `art.film` |
+| `twemoji/1f3a8.svg` | artist palette | `art.painting` |
+| `twemoji/1f3ad.svg` | performing arts | `art.theatre` |
+| `twemoji/1f3b6.svg` | multiple musical notes | `art.music` |
 | `twemoji/1f3d4.svg` | snow capped mountain | `land.snow-mountain` |
 | `twemoji/1f3d6.svg` | beach with umbrella | `land.beach` |
 | `twemoji/1f3d8.svg` | house buildings | `place.village` |
@@ -84,6 +88,8 @@ Each file is named by the Unicode code points of its emoji. They are used in the
 | `twemoji/1f4dc.svg` | scroll | `history.scroll` |
 | `twemoji/1f4e2.svg` | public address loudspeaker | `history.speech` |
 | `twemoji/1f4e6.svg` | package | `trade.goods` |
+| `twemoji/1f4f1.svg` | mobile phone | `art.phone` |
+| `twemoji/1f4fa.svg` | television | `art.tv` |
 | `twemoji/1f4ff.svg` | prayer beads | `trade.beads` |
 | `twemoji/1f506.svg` | high brightness symbol | `science.solar-power` |
 | `twemoji/1f522.svg` | input symbol for numbers | `idea.numbers` |
@@ -137,6 +143,8 @@ Each file is named by the Unicode code points of its emoji. They are used in the
 | `twemoji/1f9f5.svg` | spool of thread | `trade.thread` |
 | `twemoji/1fa90.svg` | ringed planet | `science.planet` |
 | `twemoji/1fa93.svg` | axe | `history.axe` |
+| `twemoji/1fa94.svg` | diya lamp | `art.lamp` |
+| `twemoji/1fa98.svg` | long drum | `art.drum` |
 | `twemoji/1fa99.svg` | coin | `trade.coin` |
 | `twemoji/1faa8.svg` | rock | `rock.rock` |
 | `twemoji/1fab7.svg` | lotus | `land.lotus` |
