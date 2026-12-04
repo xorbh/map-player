@@ -50,6 +50,7 @@ The address bar remembers the map and step (for example `index.html#coffee/seven
 | The Silk Road, Indian numbers and the Gulf | Silk and pepper between China, India and Rome; zero's journey to Europe; Indians in the Gulf today; dhows |
 | Vijayanagara and the Deccan | The City of Victory on the Tungabhadra, the Deccan Sultanates, horses by sea, Talikota and Hampi today |
 | The Mughal Empire, 1526–1857 | From Babur at Panipat to the last emperor's exile, on historical borders |
+| Humayun's long road back, 1540–1556 | Thrown out by Sher Shah, across the Thar with two camels of books, Akbar born at Umerkot, the forgotten diamonds, help from Persia, Kabul, and Delhi won back; after the podcast *Empire*, episode 208 |
 | Shivaji and the Maratha forts | Shivaji's hill forts, the war with Aurangzeb, the Peshwas, Panipat 1761 and the fall in 1818 |
 | Europeans arrive by sea, 1498–1961 | Pepper and Vasco da Gama; Portuguese, Dutch, English, Danish and French trading towns; Plassey; the last enclaves |
 | India's railways | From the first train out of Bombay in 1853 to the hill railways, Partition, the Konkan line, metros and Vande Bharat |
@@ -287,6 +288,8 @@ People you invite can record short spoken notes on the site itself: about a step
 **Who can record.** On `admin.html` you make an **invite link** for one person: the name to credit, the maps they may record on (or all maps), and how many days it works. They open the link once; a 🎙 button then appears in the bar on those maps. They choose what the note is about, record, listen, and send. Nothing they send plays until you approve it. You can switch a link off at any time, and the server only keeps a fingerprint of each link, so a lost link can't be shown again (make a new one).
 
 **Signing in.** People you know by email don't need a link. Once Cloudflare Access is set up (below), **Sign in** shows at the top of the **?** page and on `admin.html`. Cloudflare sends a code to their email and lets in only the emails on your list. Someone signed in can record on any map and hear family-only notes; their notes still wait for your approval, credited with the first part of their email (change the credit when you approve). Emails you list as admins open `admin.html` without the admin key. A sign-in lasts a week on a browser, and Cloudflare remembers the person for as long as you set, so renewing is one click. A child with no email uses a browser a grown-up signed in on.
+
+**Faces on the list of maps.** The list of maps opens with a row of round faces, one for each person or source with voice notes: a source shows its icon, a person the first letter of their name. A face has a red ring while it has a note this browser has not played. Press a face and that person's newest notes play one after another; each says which map and step it is about, and *See it on the map* opens the map there. A map's card also shows who talks on it. This needs the voice server's `/feed` address: after pulling this change, run `npm run deploy` in `server/` once (nothing in the database changes).
 
 **Family-only notes.** On the admin page, *Approve for family only* keeps a note off the public site: it plays only on a browser that is signed in, or that opened a link with *can hear family-only notes* ticked. Use this for the children's own voices.
 

@@ -48,6 +48,7 @@ async function route(request, env) {
   if (path === '/clips' && m === 'POST') return upload(request, env, who);
   if (path === '/mine' && m === 'GET') return mine(url, env, who);
   if (path === '/sources' && m === 'GET') return listSources(env, who);
+  if (path === '/feed' && m === 'GET') return feed(env, who);
 
   let p;
   if ((p = path.match(/^\/audio\/([a-z0-9-]+)$/i)) && m === 'GET') return audio(p[1], request, env, who);
@@ -246,6 +247,27 @@ async function listClips(url, env, who) {
      WHERE map = ? AND status = 'approved' ${family ? '' : 'AND family_only = 0'} ORDER BY created_at`,
   ).bind(map).all();
   return json({ map, clips: results.map(publicClip) }, 200, family ? 'private, no-store' : 'public, max-age=60');
+}
+
+// The newest notes from every map, for the row of faces on the list of maps: each says which
+// map and what it is about, and when it was recorded. Family-only notes are left
+// out unless the caller may hear them, as in the list for one map.
+const FEED_SIZE = 120;
+async function feed(env, who) {
+  const family = who.family || who.admin;
+  const open = family ? '' : 'AND family_only = 0';
+  const { results } = await env.DB.prepare(
+    `SELECT id, map, target, target_label, by_name, lang, duration, trim_start, trim_end, gain, auto, source, family_only, created_at FROM clips
+     WHERE status = 'approved' ${open} ORDER BY created_at DESC LIMIT ${FEED_SIZE}`,
+  ).all();
+  // Who can be heard on each map, counted over every note and not only the newest.
+  const { results: voices } = await env.DB.prepare(
+    `SELECT map, source, by_name, COUNT(*) AS n FROM clips WHERE status = 'approved' ${open} GROUP BY map, source, by_name`,
+  ).all();
+  return json({
+    clips: results.map((c) => ({ ...publicClip(c), map: c.map, label: c.target_label || null, at: c.created_at })),
+    voices: voices.map((v) => ({ map: v.map, source: v.source || null, by: v.by_name, n: v.n })),
+  }, 200, family ? 'private, no-store' : 'public, max-age=60');
 }
 
 const publicClip = (c) => ({

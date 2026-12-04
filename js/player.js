@@ -1711,8 +1711,10 @@
       const heard = source && source.maps[s.id]
         ? `<em class="by">${source.iconUrl ? `<img src="${source.iconUrl}" alt="">` : ''}${source.maps[s.id]} ${source.maps[s.id] === 1 ? 'recording' : 'recordings'} from ${source.name}</em>`
         : '';
+      // …or, with no source chosen, the faces of everyone who talks on it (js/voices.js).
+      const talks = !heard && A.voices && A.voices.mapLine ? A.voices.mapLine(s.id) : '';
       menu.append('button').attr('class', 'scenario')
-        .html(`${cover}<small>${s.group || 'Other'}</small><b>${s.title}</b><span>${s.description || ''}</span>${found}<i>${s.steps.length} steps</i>${heard}${by}`)
+        .html(`${cover}<small>${s.group || 'Other'}</small><b>${s.title}</b><span>${s.description || ''}</span>${found}<i>${s.steps.length} steps</i>${heard}${talks}${by}`)
         .on('click', () => { closePanels(); mw.back = []; load(s.id, at); });
     };
     if (query) {
@@ -1751,6 +1753,7 @@
   // The menu always opens with an empty search box.
   function setMenu(open) {
     el('menu').hidden = !open;
+    if (!open && A.voices && A.voices.closeStory) A.voices.closeStory();   // the face that was open, and its note
     const box = el('menu-search');
     box.blur();
     if (box.value || menuSource) { box.value = ''; menuSource = null; buildMenu(); }
@@ -2378,5 +2381,6 @@
     get card() { return panel.hidden ? null : panel.cards[panel.index] || null; },
     refreshMarkers() { if (scenario) { renderMarkers(current); placeOverlay(); } },
     refreshMenu() { buildMenu(); },
+    openMap(id, at) { closePanels(); mw.back = []; load(id, at); },
     projection, toScreen, debug: { redrawGeo, fitProjection, placeOverlay, proj, geo, drawGhosts, relief: () => ({ base: reliefBase, detail: reliefDetail, T, vp, anims: anims.size }) } };
 })();

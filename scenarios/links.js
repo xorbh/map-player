@@ -135,4 +135,24 @@ Atlas.addLinks([
     a: 'storytelling/print-and-film', b: 'freedom-struggle/salt-march',
     note: 'India\'s first talking film came out in March 1931, a year after the Salt March.',
   },
+  {
+    a: 'humayun/thrown-out', b: 'mughal-empire/humayun-loses-everything',
+    note: 'The same flight on the whole Mughal story: this map follows Humayun all the way there and back.',
+  },
+  {
+    a: 'humayun/forgotten-diamonds', b: 'mughal-empire/nadir-shah-raids-delhi',
+    note: 'The diamond Humayun left on a river bank may be the Koh-i-Noor that Nadir Shah carried off 200 years later.',
+  },
+  {
+    a: 'humayun/library-in-delhi', b: 'coffee/coffee-houses',
+    note: 'Istanbul\'s first coffee houses opened in about 1554, the year Humayun set out to win Delhi back.',
+  },
+  {
+    a: 'humayun/the-staircase', b: 'mughal-empire/akbar',
+    note: 'The 13-year-old who became emperor when his father fell: what Akbar did next.',
+  },
+  {
+    a: 'humayun/humayuns-tomb', b: 'mughal-empire/shah-jahan',
+    note: 'Humayun\'s tomb was the first draft; Shah Jahan\'s Taj Mahal, 60 years later, is the finished copy in white marble.',
+  },
 ]);
