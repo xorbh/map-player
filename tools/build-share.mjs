@@ -5,7 +5,7 @@
 //   npm run build-share -- coffee beer  only these maps
 //   npm run build-share -- --pictures   make the pictures again too
 //
-// Share  https://xorworks.com/map-player/share/<map-id>/  (add  #<step-id>  to open at a step).
+// Share  https://walkthemap.app/share/<map-id>/  (add  #<step-id>  to open at a step).
 // The card shows the map's title, then "Map by <contributor>" if it has one and the start of its
 // description. Its picture is the map's  cover  (cropped to the card's shape), or, when there is no
 // cover or it is in media/private/, a screenshot of the map's first step (needs Python Playwright,

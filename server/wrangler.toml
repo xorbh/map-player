@@ -9,7 +9,7 @@ compatibility_date = "2026-11-01"
 
 [vars]
 # Pages allowed to call the server from a browser (the live site and local testing).
-ALLOWED_ORIGINS = "https://xorworks.com,http://localhost:8000,http://127.0.0.1:8000,http://127.0.0.1:8941"
+ALLOWED_ORIGINS = "https://walkthemap.app,https://www.walkthemap.app,https://xorworks.com,http://localhost:8000,http://127.0.0.1:8000,http://127.0.0.1:8941"
 
 # Signing in with Cloudflare Access (README, "Signing in"). Leave these empty and only invite
 # links and the admin key work. The team domain is the one on your Access login page; the AUD

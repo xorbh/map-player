@@ -1,8 +1,8 @@
-# Map Player
+# Walk the Map
 
 A full-screen map for the projector. Each map is a **scenario**: a list of steps you click through while you teach. A step can zoom, colour countries or states, show historical borders, draw arrows, drop markers and show a caption.
 
-**Try it online:** https://xorworks.com/map-player/
+**Try it online:** https://walkthemap.app/
 
 It also works offline: download the repo (green **Code** button → **Download ZIP**), unzip it, **double-click `index.html`** (Chrome or Safari), press **F** for full screen and **M** to choose a map.
 
@@ -64,8 +64,8 @@ The address bar remembers the map and step (for example `index.html#coffee/seven
 A link with `#` in it opens the right map, but a chat app such as WhatsApp shows no card for it: the app reads the page's title and picture without running the page, and never sees the part after `#`. So every map also has a small **share page**:
 
 ```
-https://xorworks.com/map-player/share/coffee/            the map
-https://xorworks.com/map-player/share/coffee/#seven-beans   one step of it
+https://walkthemap.app/share/coffee/            the map
+https://walkthemap.app/share/coffee/#seven-beans   one step of it
 ```
 
 Send that address and the chat shows a card: the map's title, then "Map by …" if it has a contributor and the start of its description, with a picture (the map's `cover`, or a screenshot of its first step). Opening the link goes straight to the map.

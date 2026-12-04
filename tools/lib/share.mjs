@@ -5,7 +5,7 @@
 // Used by tools/build-share.mjs (writes the pages) and tools/check.mjs (checks they are up to date).
 
 // Where the site is published. Cards need full addresses for the page and its picture.
-export const SITE = 'https://xorworks.com/map-player/';
+export const SITE = 'https://walkthemap.app/';
 export const CARD = { width: 1200, height: 630 }; // the shape chat apps show without cropping
 const SNIPPET = 120; // characters of the description that fit under the title in a chat
 
@@ -42,7 +42,7 @@ export function sharePage(sc) {
   <title>${esc(title)}</title>
   <meta name="description" content="${esc(text)}">
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="Map Player">
+  <meta property="og:site_name" content="Walk the Map">
   <meta property="og:title" content="${esc(title)}">
   <meta property="og:description" content="${esc(text)}">
   <meta property="og:url" content="${url}">
