@@ -5,3 +5,6 @@ node_modules/
 
 # Pictures you may not share (textbook scans etc.): they play locally but are never published
 media/private/
+
+# Downloads made by the author tools (tools/find-place.mjs: GeoNames)
+tools/cache/

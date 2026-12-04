@@ -178,6 +178,7 @@ Atlas.addScenario({
     },
     {
       id: 'torna-and-rajgad',
+      relief: true,
       year: 'c. 1646',
       title: 'Torna and Rajgad',
       caption:

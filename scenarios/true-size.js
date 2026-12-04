@@ -4,6 +4,7 @@ Atlas.addScenario({
   id: 'true-size',
   title: 'Greenland, India and the true size of Africa',
   group: 'Map skills',
+  starter: true,
   description: 'The Mercator map most classrooms use, Greenland slid down onto India, then every country at true size.',
   projection: 'mercator',
   frame: [-180, -58, 180, 84],

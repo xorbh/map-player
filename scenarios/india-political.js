@@ -3,6 +3,7 @@ Atlas.addScenario({
   id: 'india-political',
   title: 'India: states and neighbours',
   group: 'India',
+  starter: true,
   description: '28 states and 8 union territories, then the neighbours by land and sea, then a quiz.',
   projection: 'equalEarth',
   center: 80,

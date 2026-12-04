@@ -18,6 +18,21 @@ window.Atlas = {
     Object.assign(this.places, places);
   },
 
+  // The icon library (data/icons.js): a meaning, such as 'rock.fire' or 'crop.rice', names a picture
+  // and a label, so every map draws the same idea the same way. A marker's  icon: 'rock.fire'  uses it.
+  //   Atlas.addIcons({ 'rock.fire': { file: 'icons/rock/fire.png', label: 'fire rock', topic: 'Rocks' } })
+  icons: {},
+  addIcons(icons) {
+    Object.assign(this.icons, icons);
+  },
+
+  // Named routes (data/routes.js) that any map can draw as an arrow:  arrows: [{ route: 'silk-road' }].
+  //   Atlas.addRoutes({ 'silk-road': { from: "Xi'an", via: ['Samarkand'], to: 'Istanbul', label: 'silk', color: 'gold' } })
+  routes: {},
+  addRoutes(routes) {
+    Object.assign(this.routes, routes);
+  },
+
   // "Meanwhile" links between steps of different maps (scenarios/links.js):
   //   Atlas.addLinks([{ a: 'coffee/seven-beans', b: 'mughal-empire/aurangzeb', note: '…' }])
   links: [],

@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+  <!-- The rock cycle as a looping cross-section: fire (lava cools), water (grains settle in layers),
+       squeezed (layers pushed deep, heated and pressed), then melted back into magma.
+       One loop is 18 s; each stage lights up in turn. Made for the map player; no scripts, so it plays inside <img>. -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfe6f5"/><stop offset="1" stop-color="#eef6fb"/></linearGradient>
+    <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fb6dc"/><stop offset="1" stop-color="#3d7fb3"/></linearGradient>
+    <radialGradient id="magma" cx="0.5" cy="0.5" r="0.6"><stop offset="0" stop-color="#ffd25a"/><stop offset="0.5" stop-color="#f26b1d"/><stop offset="1" stop-color="#a3200f"/></radialGradient>
+    <linearGradient id="crust" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b59a7a"/><stop offset="1" stop-color="#7c5e45"/></linearGradient>
+    <marker id="head" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L10 5L0 10z" fill="#5a3b2a"/></marker>
+    <path id="river" d="M330 250 C 420 300, 520 290, 600 330 S 760 380, 860 372"/>
+    <path id="sink" d="M900 420 C 920 470, 940 520, 960 560"/>
+    <path id="melt" d="M900 610 C 760 660, 520 660, 330 600"/>
+    <path id="rise" d="M250 560 L 250 300 L 262 175"/>
+  </defs>
+
+  <rect width="1280" height="720" fill="url(#sky)"/>
+
+  <!-- ground, sea and the deep crust -->
+  <path d="M0 330 L 140 300 L 262 170 L 380 280 L 600 340 L 840 372 L 1280 372 L 1280 720 L 0 720 Z" fill="url(#crust)"/>
+  <path d="M840 372 L 1280 372 L 1280 470 L 840 470 Z" fill="url(#sea)" opacity="0.9"/>
+
+  <!-- sea-floor layers: they settle one by one (water) -->
+  <g>
+    <rect x="840" y="452" width="440" height="18" fill="#e8d6a8"><animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.3;0.38;0.95;1" dur="18s" repeatCount="indefinite"/></rect>
+    <rect x="840" y="434" width="440" height="18" fill="#cdb488"><animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.38;0.46;0.95;1" dur="18s" repeatCount="indefinite"/></rect>
+    <rect x="840" y="416" width="440" height="18" fill="#e3cf9b"><animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.46;0.54;0.95;1" dur="18s" repeatCount="indefinite"/></rect>
+  </g>
+
+  <!-- squeezed: deep, folded, banded rock under the sea, with arrows pressing in -->
+  <g>
+    <path d="M820 520 C 880 490, 920 560, 980 525 S 1080 500, 1140 540 S 1220 520, 1280 535 L1280 620 C 1210 600, 1150 630, 1090 605 S 980 640, 920 610 S 860 640, 820 615 Z" fill="#8b7aa8" opacity="0.85"/>
+    <path d="M820 545 C 880 515, 920 585, 980 550 S 1080 525, 1140 565 S 1220 545, 1280 560" fill="none" stroke="#e9e2f3" stroke-width="5"/>
+    <path d="M820 575 C 880 545, 920 615, 980 580 S 1080 555, 1140 595 S 1220 575, 1280 590" fill="none" stroke="#e9e2f3" stroke-width="5"/>
+    <g fill="#5a3b2a">
+      <path d="M760 570 l 40 0 l 0 -14 l 26 24 l -26 24 l 0 -14 l -40 0 z">
+        <animateTransform attributeName="transform" type="translate" values="0 0;0 0;14 0;0 0;0 0" keyTimes="0;0.55;0.65;0.75;1" dur="18s" repeatCount="indefinite"/>
+      </path>
+    </g>
+    <g fill="#5a3b2a" opacity="0.9">
+      <path d="M1060 470 l 0 30 l -12 0 l 22 24 l 22 -24 l -12 0 l 0 -30 z">
+        <animateTransform attributeName="transform" type="translate" values="0 0;0 0;0 10;0 0;0 0" keyTimes="0;0.55;0.65;0.75;1" dur="18s" repeatCount="indefinite"/>
+      </path>
+    </g>
+  </g>
+
+  <!-- the magma chamber, glowing -->
+  <ellipse cx="250" cy="610" rx="170" ry="70" fill="url(#magma)">
+    <animate attributeName="rx" values="170;180;170" dur="3s" repeatCount="indefinite"/>
+  </ellipse>
+  <path d="M238 560 L 250 300 L 262 175 L 274 300 L 262 560 Z" fill="#e2551c" opacity="0.85"/>
+
+  <!-- fire: lava bursts from the volcano and cools from orange to dark grey rock -->
+  <g>
+    <circle cx="262" cy="170" r="10" fill="#f26b1d">
+      <animate attributeName="cy" values="170;100;140" keyTimes="0;0.5;1" dur="2.2s" repeatCount="indefinite"/>
+      <animate attributeName="cx" values="262;230;205" dur="2.2s" repeatCount="indefinite"/>
+      <animate attributeName="fill" values="#ffd25a;#f26b1d;#555" dur="2.2s" repeatCount="indefinite"/>
+    </circle>
+    <circle cx="262" cy="170" r="8" fill="#f26b1d">
+      <animate attributeName="cy" values="170;90;150" keyTimes="0;0.5;1" dur="2.6s" begin="0.7s" repeatCount="indefinite"/>
+      <animate attributeName="cx" values="262;295;325" dur="2.6s" begin="0.7s" repeatCount="indefinite"/>
+      <animate attributeName="fill" values="#ffd25a;#f26b1d;#555" dur="2.6s" begin="0.7s" repeatCount="indefinite"/>
+    </circle>
+    <path d="M262 175 C 300 210, 330 230, 360 262" fill="none" stroke="#f26b1d" stroke-width="12" stroke-linecap="round" stroke-dasharray="0 400">
+      <animate attributeName="stroke-dasharray" values="0 400;160 400;160 400" keyTimes="0;0.6;1" dur="6s" repeatCount="indefinite"/>
+      <animate attributeName="stroke" values="#ffd25a;#f26b1d;#4a4a4a" keyTimes="0;0.5;1" dur="6s" repeatCount="indefinite"/>
+    </path>
+  </g>
+
+  <!-- water: rain on the mountain, a river carrying grains down to the sea -->
+  <g stroke="#4f8fc7" stroke-width="3" stroke-linecap="round">
+    <g>
+      <line x1="430" y1="110" x2="424" y2="128"/><line x1="470" y1="120" x2="464" y2="138"/><line x1="510" y1="108" x2="504" y2="126"/><line x1="550" y1="118" x2="544" y2="136"/>
+      <animateTransform attributeName="transform" type="translate" values="0 0;-12 70" dur="0.9s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values="1;0" dur="0.9s" repeatCount="indefinite"/>
+    </g>
+  </g>
+  <ellipse cx="490" cy="92" rx="90" ry="30" fill="#fff"/><ellipse cx="440" cy="100" rx="50" ry="24" fill="#fff"/><ellipse cx="545" cy="102" rx="55" ry="22" fill="#fff"/>
+  <use href="#river" fill="none" stroke="#5c9fd6" stroke-width="10" stroke-linecap="round"/>
+  <g fill="#c79a5b">
+    <circle r="5"><animateMotion dur="4s" repeatCount="indefinite"><mpath href="#river"/></animateMotion></circle>
+    <circle r="4"><animateMotion dur="4s" begin="1.3s" repeatCount="indefinite"><mpath href="#river"/></animateMotion></circle>
+    <circle r="5"><animateMotion dur="4s" begin="2.6s" repeatCount="indefinite"><mpath href="#river"/></animateMotion></circle>
+  </g>
+
+  <!-- the loop back: layers sink, are squeezed, melt, and the magma rises again -->
+  <g fill="none" stroke="#5a3b2a" stroke-width="4" stroke-dasharray="10 9" marker-end="url(#head)" opacity="0.75">
+    <use href="#sink"/><use href="#melt"/>
+  </g>
+  <g fill="#5a3b2a">
+    <circle r="6"><animateMotion dur="5s" repeatCount="indefinite"><mpath href="#melt"/></animateMotion>
+      <animate attributeName="fill" values="#8b7aa8;#f26b1d" dur="5s" repeatCount="indefinite"/></circle>
+  </g>
+
+  <!-- the three words, each lighting up in turn -->
+  <g font-weight="700" font-size="30" text-anchor="middle">
+    <g transform="translate(150 70)">
+      <rect x="-118" y="-30" width="236" height="76" rx="12" fill="#fff" stroke="#c0392b" stroke-width="3"/>
+      <text y="2" fill="#c0392b">🔥 Fire</text>
+      <text y="32" font-size="17" font-weight="500" fill="#333">lava cools: granite, basalt</text>
+      <animate attributeName="opacity" values="1;1;0.35;0.35;1" keyTimes="0;0.3;0.34;0.96;1" dur="18s" repeatCount="indefinite"/>
+    </g>
+    <g transform="translate(1060 300)">
+      <rect x="-150" y="-30" width="300" height="76" rx="12" fill="#fff" stroke="#2471a3" stroke-width="3"/>
+      <text y="2" fill="#2471a3">💧 Water</text>
+      <text y="32" font-size="17" font-weight="500" fill="#333">grains settle: sandstone, shale</text>
+      <animate attributeName="opacity" values="0.35;0.35;1;1;0.35;0.35" keyTimes="0;0.3;0.34;0.6;0.64;1" dur="18s" repeatCount="indefinite"/>
+    </g>
+    <g transform="translate(1060 670)">
+      <rect x="-150" y="-30" width="300" height="76" rx="12" fill="#fff" stroke="#7d3c98" stroke-width="3"/>
+      <text y="2" fill="#7d3c98">✊ Squeezed</text>
+      <text y="32" font-size="17" font-weight="500" fill="#333">heat and pressure: marble, gneiss</text>
+      <animate attributeName="opacity" values="0.35;0.35;1;1;0.35" keyTimes="0;0.6;0.64;0.96;1" dur="18s" repeatCount="indefinite"/>
+    </g>
+  </g>
+  <text x="560" y="690" font-size="20" font-weight="600" fill="#fff" text-anchor="middle">deep down it melts into magma, and the cycle starts again</text>
+</svg>

@@ -27,6 +27,7 @@ Atlas.addScenario({
   id: 'indus-valley',
   title: 'The Indus Valley cities',
   group: 'History',
+  starter: true,
   color: 'brown',
   description: 'Harappa, Mohenjo-daro, Dholavira and Lothal: planned cities, a script nobody can read, ships to Mesopotamia, and how they were found again.',
   projection: 'equalEarth',

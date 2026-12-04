@@ -20,7 +20,7 @@
   const ACCUM = ['arrows', 'markers', 'labels'];
   // Keys that belong to one step only.
   let relabelTimer = null; // see render(): names are placed again once markers have popped in
-  const PER_STEP = ['id', 'title', 'caption', 'notes', 'duration', 'clear', 'media', 'when', 'meanwhile'];
+  const PER_STEP = ['id', 'title', 'caption', 'notes', 'duration', 'clear', 'media', 'when', 'meanwhile', 'quiz'];
   // Everything else is inherited from the previous step until a step changes it.
   const DEFAULTS = {
     view: 'world', projection: 'equalEarth', center: 0, frame: null, style: 'atlas',
@@ -28,6 +28,7 @@
     countries: null, states: null, continents: null, deserts: null,
     countryLabels: false, stateLabels: false, highlightLabels: true, rivers: false, graticule: false,
     lines: [], boxes: [], history: null, ghosts: [], night: null, relief: false, year: null,
+    areas: null, geology: null, bars: null, key: null, declutter: 'pictures',
     arrows: [], markers: [], labels: [],
   };
   const KNOWN = new Set([...Object.keys(DEFAULTS), ...PER_STEP]);
@@ -225,13 +226,13 @@
   const svg = d3.select('#map');
   const gGeo = svg.append('g').attr('class', 'geo');
   const Lg = {};
-  for (const k of ['ocean', 'graticule', 'land', 'relief-tint', 'countries', 'states', 'history', 'deserts', 'relief-shade', 'rivers', 'coast',
+  for (const k of ['ocean', 'graticule', 'land', 'relief-tint', 'countries', 'states', 'history', 'deserts', 'areas', 'relief-shade', 'rivers', 'coast',
     'country-borders', 'state-borders', 'morph', 'night', 'ghosts', 'lines', 'boxes']) {
     Lg[k] = gGeo.append('g').attr('class', k);
   }
   const gOver = svg.append('g').attr('class', 'overlay');
   const Lo = {};
-  for (const k of ['line-labels', 'auto-labels', 'sun', 'arrows', 'markers', 'labels', 'ghost-labels']) {
+  for (const k of ['line-labels', 'auto-labels', 'sun', 'bars', 'arrows', 'markers', 'labels', 'ghost-labels']) {
     Lo[k] = gOver.append('g').attr('class', k);
   }
 
@@ -290,6 +291,8 @@
     else desertDirty = true;
     graticulePath.attr('d', current.graticule ? path(graticule(current.graticule)) : null);
     Lg.history.selectAll('path').attr('d', path);
+    Lg.areas.selectAll('path').attr('d', (d) => path(d.geom));
+    geologyClip.selectAll('path').attr('d', path);
     Lg.lines.selectAll('path').attr('d', (d) => path(d._geom));
     Lg.boxes.selectAll('path').attr('d', (d) => path(d._geom));
     drawGhosts();
@@ -619,6 +622,7 @@
       .style('fill', (f) => desertFill(f, s));
 
     renderHistory(s, animated);
+    renderAreas(s);
     renderLines(s);
     renderGhosts(s, animated);
     renderNight(s, forward);
@@ -632,8 +636,10 @@
     else flyTo(s.view, !animated || centreChanged || projChanged);
 
     renderArrows(s, forward);
+    renderBars(s);
     renderMarkers(s);
     renderLabels(s);
+    renderKey(s);
     buildLabelCandidates();
     renderCaption(s);
     renderTimeline();
@@ -868,6 +874,8 @@
     return `☀ ${dateText(day)} · ${timeText(local)} ${where} · ${utcText}`;
   }
   function markerText(d) {
+    // quiz: true hides the names of markers with an icon until each is clicked.
+    if (current.quiz && d.icon && !revealed.has(`marker:${d._key}`)) return '?';
     const name = d.label ?? (typeof d.at === 'string' ? d.at : '');
     return d.clock != null && sky ? `${name} ${timeText(sky.utc + d.clock)}` : name;
   }
@@ -897,15 +905,23 @@
   const arrowProgress = new Map();
   function renderArrows(s, animated) {
     const arrows = s.arrows.map((a) => {
+      // route: 'silk-road' takes a named route from data/routes.js; the arrow's own keys win.
+      if (a.route) {
+        const r = A.routes && A.routes[a.route];
+        if (!r) warn(`Unknown route "${a.route}". Routes: ${Object.keys(A.routes || {}).sort().join(', ')}`);
+        a = { ...(r || {}), ...a };
+      }
       const pts = [a.from, ...(a.via || []), a.to].map((p) => place(p, 'an arrow')).filter(Boolean);
       return { ...a, _pts: pts };
     }).filter((a) => a._pts.length >= 2);
     for (const a of arrows) {
       if (a._born === stepIndex && animated) {
         arrowProgress.set(a._key, 0);
-        const delay = a.delay || 0;
-        animate((a.duration || 2200) + delay, (e, k) => {
-          const raw = Math.max(0, (k * ((a.duration || 2200) + delay) - delay) / (a.duration || 2200));
+        // seconds / after are the friendly spellings of duration / delay (which are in milliseconds).
+        const dur = a.seconds ? a.seconds * 1000 : a.duration || 2200;
+        const delay = a.after != null ? a.after * 1000 : a.delay || 0;
+        animate(dur + delay, (e, k) => {
+          const raw = Math.max(0, (k * (dur + delay) - delay) / dur);
           arrowProgress.set(a._key, d3.easeCubicInOut(Math.min(1, raw)));
         });
       } else arrowProgress.set(a._key, 1);
@@ -929,37 +945,327 @@
     sel.select('.arrow-token').text((d) => d.token || '');
   }
 
+
+  // --- The icon library (data/icons.js): icon: 'rock.fire' names a picture by its meaning.
+  const ICON_ID = /^[a-z]+\.[a-z0-9-]+$/;
+  function iconFile(icon) {
+    if (typeof icon !== 'string' || !ICON_ID.test(icon)) return icon;
+    const entry = A.icons && A.icons[icon];
+    if (entry) return entry.file;
+    warn(`Unknown icon "${icon}". Open icons/index.html to see the library.`);
+    return null;
+  }
+  const iconLabel = (id) => (A.icons && A.icons[id] && A.icons[id].label) || null;
+
+  // --- Scripts that are fetched only when a step needs them (data/geology.js).
+  const loading = {};
+  function loadScript(src) {
+    if (!loading[src]) {
+      loading[src] = new Promise((resolve, reject) => {
+        const tag = document.createElement('script');
+        tag.src = src;
+        tag.onload = resolve;
+        tag.onerror = () => reject(new Error(`Could not load ${src}`));
+        document.head.appendChild(tag);
+      });
+    }
+    return loading[src];
+  }
+
+  // --- Areas: shade states, countries, a drawn shape, or what the ground is made of.
+  //   areas: [{ states: ['Assam', 'Meghalaya'], color: 'green', label: 'Seven Sisters' },
+  //           { countries: ['Nepal', 'Bhutan'], color: 'purple' },
+  //           { polygon: [[lon, lat], ...], color: 'sand', label: 'Thar', opacity: 0.4 }]
+  //   geology: true  shades the rock under South Asia: fire, water, squeezed and river mud;
+  //   geology: { fire: 'red', mud: false }  changes a colour or leaves a kind out;
+  //   geology: { within: ['India'] }  shades only inside those countries (the default: South Asia).
+  const GEOLOGY_WITHIN = ['India', 'Pakistan', 'Nepal', 'Bhutan', 'Bangladesh', 'Sri Lanka'];
+  const GEOLOGY = {
+    fire: { color: '#d4593a', label: 'fire rock', icon: 'rock.fire' },
+    water: { color: '#4f8fcf', label: 'water rock', icon: 'rock.water' },
+    squeezed: { color: '#9a6cc4', label: 'squeezed rock', icon: 'rock.squeezed' },
+    mud: { color: '#d8c27e', label: 'river mud and sand', icon: null },
+  };
+  function geologyColours(spec) {
+    const out = {};
+    for (const [k, v] of Object.entries(GEOLOGY)) {
+      const c = spec && typeof spec === 'object' && k in spec ? spec[k] : v.color;
+      if (c !== false) out[k] = paint(c, v.color);
+    }
+    return out;
+  }
+  function areaFeatures(s) {
+    const items = [];
+    if (s.geology) {
+      if (!A.data.geology) {
+        loadScript('data/geology.js').then(() => { if (current.geology) { renderAreas(current); renderKey(current); } })
+          .catch(() => warn('geology needs data/geology.js (node tools/build-geology.mjs makes it).'));
+      } else {
+        if (!geo.geology) geo.geology = topojson.feature(A.data.geology, A.data.geology.objects.geology).features;
+        // Stop at country borders rather than at the data's rectangle.
+        const within = (s.geology && s.geology.within) || GEOLOGY_WITHIN;
+        geologyClip.selectAll('path').data([].concat(within).map((n) => countryByName.get(n)).filter(Boolean)).join('path').attr('d', path);
+        const cols = geologyColours(s.geology);
+        geo.geology.forEach((f, i) => {
+          const c = cols[f.properties.kind];
+          if (c) items.push({ key: `geology:${i}`, geom: f, color: c, opacity: 0.55, cls: 'geology' });
+        });
+      }
+    }
+    [].concat(s.areas || []).forEach((a, i) => {
+      const geoms = [];
+      for (const n of [].concat(a.states || [])) {
+        const f = geo.states.find((x) => x.properties.name === n);
+        if (f) geoms.push(f); else warn(`Unknown state "${n}" in an area.`);
+      }
+      for (const n of [].concat(a.countries || [])) {
+        const f = countryByName.get(n);
+        if (f) geoms.push(f); else warn(`Unknown country "${n}" in an area.`);
+      }
+      if (a.polygon) {
+        // Closed, and wound the way d3 expects (small area = the inside).
+        const ring = a.polygon.map((p) => place(p, 'an area')).filter(Boolean);
+        if (ring.length > 2) {
+          if (ring[0] !== ring[ring.length - 1]) ring.push(ring[0]);
+          let poly = { type: 'Feature', geometry: { type: 'Polygon', coordinates: [ring] } };
+          if (d3.geoArea(poly) > 2 * Math.PI) poly = { type: 'Feature', geometry: { type: 'Polygon', coordinates: [ring.slice().reverse()] } };
+          geoms.push(poly);
+        }
+      }
+      geoms.forEach((g, j) => items.push({ key: `area:${i}:${j}`, geom: g, color: paint(a.color, PALETTE.green), opacity: a.opacity ?? 0.45, cls: a.dashed ? 'dashed' : '' }));
+    });
+    return items;
+  }
+  const geologyClip = svg.append('defs').append('clipPath').attr('id', 'geology-clip');
+  const gGeology = Lg.areas.append('g').attr('class', 'geology').attr('clip-path', 'url(#geology-clip)');
+  const gShapes = Lg.areas.append('g').attr('class', 'shapes');
+  function renderAreas(s) {
+    const items = areaFeatures(s);
+    for (const [g, want] of [[gGeology, true], [gShapes, false]]) {
+      g.selectAll('path').data(items.filter((d) => (d.cls === 'geology') === want), (d) => d.key).join('path')
+        .attr('class', (d) => d.cls || null)
+        .attr('d', (d) => path(d.geom))
+        .style('fill', (d) => d.color)
+        .style('stroke', (d) => (d.cls === 'geology' ? d.color : null)) // hides hairline seams between pieces
+        .style('fill-opacity', (d) => d.opacity)
+        .style('stroke-opacity', (d) => (d.cls === 'geology' ? d.opacity : null));
+    }
+    if (!s.geology) geologyClip.selectAll('path').remove();
+  }
+  // Area names, placed like free labels in the middle of their shapes.
+  function areaLabels(s) {
+    return [].concat(s.areas || []).map((a, i) => {
+      if (!a.label) return null;
+      const fs = [];
+      for (const n of [].concat(a.states || [])) { const f = geo.states.find((x) => x.properties.name === n); if (f) fs.push(f); }
+      for (const n of [].concat(a.countries || [])) { const f = countryByName.get(n); if (f) fs.push(f); }
+      if (a.polygon) fs.push({ type: 'Feature', geometry: { type: 'MultiPoint', coordinates: a.polygon.map((p) => place(p)).filter(Boolean) } });
+      if (!fs.length) return null;
+      const at = a.labelAt ? place(a.labelAt) : d3.geoCentroid({ type: 'FeatureCollection', features: fs });
+      return { at, text: a.label, style: 'region', color: a.labelColor || a.color, size: a.labelSize, _key: `area-label:${i}` };
+    }).filter(Boolean);
+  }
+
+  // --- The key: key: true lists the step's icons (and the rock colours under geology: true);
+  //   key: [{ icon: 'rock.fire', label: 'fire rock' }, { color: 'green', label: 'forest' }] or { title, items }.
+  function keyItems(s) {
+    if (!s.key) return [];
+    if (Array.isArray(s.key) || s.key.items) return [].concat(s.key.items || s.key);
+    const items = [];
+    const seen = new Set();
+    for (const m of s.markers) {
+      const id = m.icon;
+      if (!id || seen.has(id)) continue;
+      const lib = typeof id === 'string' && ICON_ID.test(id);
+      if (!lib) continue; // emoji and photos explain themselves
+      seen.add(id);
+      items.push({ icon: id, label: iconLabel(id) || id });
+    }
+    if (s.geology && A.data.geology) {
+      // The rock colours carry their own icons, so the same icons from the markers aren't listed twice.
+      const cols = geologyColours(s.geology);
+      const rockIcons = new Set(Object.values(GEOLOGY).map((g) => g.icon));
+      for (let i = items.length - 1; i >= 0; i--) if (rockIcons.has(items[i].icon)) items.splice(i, 1);
+      for (const [k, c] of Object.entries(cols)) items.push({ color: c, label: GEOLOGY[k].label, icon: GEOLOGY[k].icon });
+    }
+    for (const a of [].concat(s.areas || [])) if (a.label && a.key !== false) items.push({ color: paint(a.color, PALETTE.green), label: a.label });
+    return items;
+  }
+  function renderKey(s) {
+    const box = d3.select('#map-key');
+    const items = keyItems(s);
+    box.attr('hidden', items.length ? null : '');
+    box.select('.key-title').text((s.key && s.key.title) || 'Key');
+    const rows = box.select('.key-items').selectAll('li').data(items).join('li').html('');
+    rows.each(function (d) {
+      const li = d3.select(this);
+      if (d.color) li.append('span').attr('class', 'key-swatch').style('background', paint(d.color, d.color));
+      const f = d.icon && iconFile(d.icon);
+      if (f && /\.(png|svg|jpe?g|webp)$/i.test(f)) li.append('img').attr('class', 'key-icon').attr('src', f).attr('alt', '');
+      else if (d.icon && !ICON_ID.test(d.icon)) li.append('span').attr('class', 'key-emoji').text(d.icon);
+      li.append('span').attr('class', 'key-label').text(d.label || '');
+    });
+  }
+
+  // --- Bars on the map: bars: { values: { Punjab: 12, 'West Bengal': 15 }, unit: 'Mt', color: 'gold' }
+  function renderBars(s) {
+    const b = s.bars;
+    const vals = b ? Object.entries(b.values || {}) : [];
+    const max = b && (b.max || Math.max(...vals.map(([, v]) => v), 0));
+    const data = vals.map(([n, v]) => ({ n, v, _at: place(n, 'bars'), _key: `bar:${n}` })).filter((d) => d._at);
+    const tall = U * ((b && b.height) || 6);
+    const w = U * 1.1;
+    const sel = Lo.bars.selectAll('g.bar').data(data, (d) => d._key).join((enter) => {
+      const g = enter.append('g').attr('class', 'bar');
+      g.append('rect');
+      g.append('text').attr('class', 'lbl bar-value');
+      return g;
+    });
+    sel.select('rect')
+      .attr('x', -w / 2).attr('width', w)
+      .attr('y', (d) => -(max ? (d.v / max) * tall : 0)).attr('height', (d) => (max ? (d.v / max) * tall : 0))
+      .style('fill', paint(b && b.color, PALETTE.gold));
+    sel.select('.bar-value')
+      .attr('y', (d) => -(max ? (d.v / max) * tall : 0) - U * 0.35)
+      .text((d) => `${d.v.toLocaleString('en-IN')}${b && b.unit ? ` ${b.unit}` : ''}`);
+  }
+
+  // --- Markers that would overlap are moved apart, with a thin line back to their place.
+  //   declutter: 'pictures' (the default) moves picture icons; true moves every icon; false none.
+  //   A marker's own  nudge: [right, down]  (in label heights) is used as given.
+  function iconBox(d) {
+    if (isImageIcon(d.icon)) return U * 2 * (iconHalf(d) + (isPhotoIcon(d.icon) ? 0.18 : 0));
+    return d.icon ? U * 1.6 : 0;
+  }
+  function layoutMarkers() {
+    const nodes = [];
+    const mode = current.declutter;
+    Lo.markers.selectAll('g.marker').each(function (d) {
+      const p = toScreen(d._at);
+      if (!p) return;
+      const box = iconBox(d);
+      const auto = !d.nudge && box && (mode === true || (mode === 'pictures' && isImageIcon(d.icon)));
+      nodes.push({ d, el: this, x: p[0], y: p[1], ox: d.nudge ? d.nudge[0] * U : 0, oy: d.nudge ? d.nudge[1] * U : 0, box, auto });
+    });
+    const movable = nodes.filter((n) => n.auto);
+    if (movable.length && nodes.length > 1) {
+      const gap = U * 0.4;
+      for (let iter = 0; iter < 40; iter++) {
+        let moved = false;
+        for (let i = 0; i < nodes.length; i++) {
+          for (let j = i + 1; j < nodes.length; j++) {
+            const a = nodes[i], b = nodes[j];
+            if (!a.box || !b.box || (!a.auto && !b.auto)) continue;
+            const ax = a.x + a.ox, ay = a.y + a.oy, bx = b.x + b.ox, by = b.y + b.oy;
+            const need = (a.box + b.box) / 2 + gap;
+            const dx = bx - ax, dy = by - ay;
+            const ovx = need - Math.abs(dx), ovy = need - Math.abs(dy);
+            if (ovx <= 0 || ovy <= 0) continue;
+            moved = true;
+            // Push along the shorter way out, split between the two (all to one if the other is fixed).
+            const share = a.auto && b.auto ? 0.5 : 1;
+            if (ovx < ovy) {
+              const sgn = dx >= 0 ? 1 : -1;
+              if (a.auto) a.ox -= sgn * ovx * share;
+              if (b.auto) b.ox += sgn * ovx * share;
+            } else {
+              const sgn = dy >= 0 ? 1 : -1;
+              if (a.auto) a.oy -= sgn * ovy * share;
+              if (b.auto) b.oy += sgn * ovy * share;
+            }
+          }
+        }
+        if (!moved) break;
+      }
+    }
+    for (const n of nodes) {
+      const off = Math.hypot(n.ox, n.oy) > 1;
+      const g = d3.select(n.el);
+      g.select('.body').attr('transform', off ? `translate(${n.ox},${n.oy})` : null);
+      g.select('.leader').attr('x2', n.ox).attr('y2', n.oy).attr('display', off ? null : 'none');
+      g.select('.leader-dot').attr('r', off ? U * 0.22 : 0);
+    }
+  }
+
+  const isImageIcon = (icon) => typeof icon === 'string' && /\.(png|svg|jpe?g|webp)$/i.test(icon);
+  const isPhotoIcon = (icon) => typeof icon === 'string' && /\.(jpe?g|webp)$/i.test(icon);
+  // Half the width of a picture icon, in U. iconSize sets the whole width (default 2.1, a photo 3.6).
+  const iconHalf = (d) => (d.iconSize || (isPhotoIcon(d.icon) ? 3.6 : 2.1)) / 2;
+
   function renderMarkers(s) {
-    const markers = s.markers.map((m) => ({ ...m, _at: place(m.at, `marker "${m.label || ''}"`) })).filter((m) => m._at);
+    const markers = s.markers.map((m) => ({ ...m, icon: iconFile(m.icon), _iconId: m.icon, _at: place(m.at, `marker "${m.label || ''}"`) }))
+      .filter((m) => m._at);
     const sel = Lo.markers.selectAll('g.marker').data(markers, (d) => d._key).join((enter) => {
       const g = enter.append('g').attr('class', 'marker');
       const inner = g.append('g').attr('class', 'pop');
-      inner.append('circle').attr('class', 'ring');
-      inner.append('circle');
-      inner.append('text').attr('class', 'icon');
-      inner.append('text').attr('class', 'lbl marker-label');
+      inner.append('line').attr('class', 'leader');
+      inner.append('circle').attr('class', 'leader-dot');
+      const body = inner.append('g').attr('class', 'body');
+      body.append('circle').attr('class', 'ring');
+      body.append('circle');
+      body.append('text').attr('class', 'icon');
+      body.append('rect').attr('class', 'icon-frame');
+      body.append('image').attr('class', 'icon-img');
+      body.append('text').attr('class', 'lbl marker-label');
       return g;
     });
+    // after: 2  pops a marker in two seconds after the step opens, so markers can appear one at a time.
+    sel.select('.pop').style('animation-delay', (d) => (d.after && !d._past ? `${d.after}s` : null));
     sel.classed('past', (d) => d._past)
       .classed('has-media', (d) => !!d.media)
-      .on('click', (ev, d) => { if (d.media) { ev.stopPropagation(); openMarkerMedia(d); } });
-    sel.select('circle.ring').attr('r', (d) => (d.media ? U * (d.icon ? 1.15 : 0.85) : 0));
-    sel.select('circle:not(.ring)')
+      .classed('quiz', (d) => !!(current.quiz && d.icon))
+      .on('click', (ev, d) => {
+        if (current.quiz && d.icon && !revealed.has(`marker:${d._key}`)) {
+          ev.stopPropagation();
+          revealed.add(`marker:${d._key}`);
+          d3.select(ev.currentTarget).select('.marker-label').text(markerText(d));
+          placeOverlay();
+          return;
+        }
+        if (d.media) { ev.stopPropagation(); openMarkerMedia(d); }
+      });
+    sel.select('circle.ring').attr('r', (d) => {
+      if (!d.media || isPhotoIcon(d.icon)) return 0;
+      return U * (isImageIcon(d.icon) ? iconHalf(d) + 0.25 : d.icon ? 1.15 : 0.85);
+    });
+    sel.select('.body > circle:not(.ring)')
       .attr('r', (d) => (d.icon ? 0 : d.kind === 'capital' ? U * 0.42 : U * 0.3))
       .attr('class', (d) => `dot ${d.kind || 'city'}`)
       .style('fill', (d) => paint(d.color, null));
-    sel.select('.icon').text((d) => d.icon || '').style('font-size', `${U * 1.5}px`);
+    // An icon is an emoji, or a picture when it names an image file ('media/rocks-and-gems/icon-fire.png').
+    // A photo (.jpg) is cut to a square with a white frame, so it reads as a small picture on the map.
+    sel.select('.icon').text((d) => (isImageIcon(d.icon) ? '' : d.icon || '')).style('font-size', `${U * 1.5}px`);
+    sel.select('.icon-img')
+      .attr('href', (d) => (isImageIcon(d.icon) ? d.icon : null))
+      .attr('display', (d) => (isImageIcon(d.icon) ? null : 'none'))
+      .attr('preserveAspectRatio', (d) => (isPhotoIcon(d.icon) ? 'xMidYMid slice' : null))
+      .attr('x', (d) => -U * iconHalf(d)).attr('y', (d) => -U * iconHalf(d))
+      .attr('width', (d) => U * 2 * iconHalf(d)).attr('height', (d) => U * 2 * iconHalf(d));
+    const frame = 0.18;
+    sel.select('.icon-frame')
+      .attr('display', (d) => (isPhotoIcon(d.icon) ? null : 'none'))
+      .attr('x', (d) => -U * (iconHalf(d) + frame)).attr('y', (d) => -U * (iconHalf(d) + frame))
+      .attr('width', (d) => U * 2 * (iconHalf(d) + frame)).attr('height', (d) => U * 2 * (iconHalf(d) + frame))
+      .attr('rx', U * 0.35);
     sel.select('.marker-label').text(markerText)
+      .style('cursor', (d) => (current.quiz && d.icon ? 'pointer' : null))
       .attr('text-anchor', (d) => (d.side === 'left' ? 'end' : d.side === 'above' || d.side === 'below' ? 'middle' : 'start'))
       .attr('x', (d) => {
-        const off = d.icon ? U * 1.0 : U * 0.65;
+        const off = isImageIcon(d.icon) ? U * (iconHalf(d) + (isPhotoIcon(d.icon) ? frame + 0.3 : 0.15)) : d.icon ? U * 1.0 : U * 0.65;
         return d.side === 'left' ? -off : d.side === 'above' || d.side === 'below' ? 0 : off;
       })
-      .attr('y', (d) => (d.side === 'above' ? -U * (d.icon ? 1.1 : 0.7) : d.side === 'below' ? U * (d.icon ? 1.7 : 1.3) : U * 0.35));
+      .attr('y', (d) => {
+        if (isImageIcon(d.icon)) {
+          const h = iconHalf(d) + (isPhotoIcon(d.icon) ? frame : 0);
+          return d.side === 'above' ? -U * (h + 0.3) : d.side === 'below' ? U * (h + 0.9) : U * 0.35;
+        }
+        return d.side === 'above' ? -U * (d.icon ? 1.1 : 0.7) : d.side === 'below' ? U * (d.icon ? 1.7 : 1.3) : U * 0.35;
+      });
   }
 
   function renderLabels(s) {
-    const labels = s.labels.map((l) => ({ ...l, _at: place(l.at || l.text, 'a label') })).filter((l) => l._at);
+    const labels = [...s.labels, ...areaLabels(s)].map((l) => ({ ...l, _at: l.at && Array.isArray(l.at) ? l.at : place(l.at || l.text, 'a label') }))
+      .filter((l) => l._at);
     Lo.labels.selectAll('text').data(labels, (d) => d._key).join('text')
       .attr('class', (d) => `lbl free-label ${d.style || ''}`)
       .classed('past', (d) => d._past)
@@ -1103,6 +1409,11 @@
       return p ? `translate(${p})` : 'translate(-999,-999)';
     });
     if (sky) Lo.markers.selectAll('g.marker').filter((d) => d.clock != null).select('.marker-label').text(markerText);
+    layoutMarkers();
+    Lo.bars.selectAll('g.bar').attr('transform', (d) => {
+      const p = toScreen(d._at);
+      return p ? `translate(${p})` : 'translate(-999,-999)';
+    });
     Lo.labels.selectAll('text').each(function (d) {
       const p = toScreen(d._at);
       d3.select(this).attr('x', p ? p[0] : -999).attr('y', p ? p[1] : -999)
@@ -1128,7 +1439,7 @@
   function placeAutoLabels() {
     // Keep clear of marker, arrow and free labels, which are placed first.
     const placed = [];
-    for (const n of document.querySelectorAll('.markers .marker-label, .markers .icon, .arrow-label, .free-label')) {
+    for (const n of document.querySelectorAll('.markers .marker-label, .markers .icon, .markers .icon-img:not([display]), .markers .icon-frame:not([display]), .arrow-label, .free-label')) {
       const r = n.getBoundingClientRect();
       if (r.width && r.height) placed.push([r.left, r.top, r.right, r.bottom]);
     }
@@ -1190,6 +1501,13 @@
     el('notes-text').innerHTML = s.notes || '<em>No notes for this step.</em>';
     el('scenario-title').textContent = shortTitle(scenario);
     el('scenario-title').title = scenario.title;
+    const who = scenario.contributor, credit = el('credit');
+    credit.hidden = !who;
+    if (who) {
+      credit.querySelector('span').textContent = `Map by ${who.name}`;
+      credit.querySelector('img').hidden = !who.photo;
+      if (who.photo) credit.querySelector('img').src = who.photo;
+    }
   }
 
   function renderTimeline() {
@@ -1220,27 +1538,83 @@
   }
   el('steps').addEventListener('scroll', fadeSteps, { passive: true });
 
+  // The menu opens on the starter shelf: the few maps marked  starter: true . Each press of
+  // "More maps" adds the next few from the rest of the library, kept together by heading.
+  // With no starter maps, the whole library shows at once.
+  const MENU_BATCH = 6;
+  let menuMore = 0;   // how many batches have been added
+  // The search box looks through the whole library, shown or not: a map's title, heading,
+  // description and contributor, and the titles of its steps. Every word typed must be found.
+  const plain = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/<[^>]*>/g, ' ').toLowerCase();
+  function searchMaps(query) {
+    const words = plain(query).split(/\s+/).filter(Boolean);
+    const has = (text) => words.every((w) => text.includes(w));
+    const maps = [], steps = [];
+    for (const s of A.scenarios) {
+      if (has(plain([s.title, s.group, s.description, s.contributor && s.contributor.name].join(' ')))) { maps.push({ s }); continue; }
+      const at = s.steps.findIndex((st) => has(plain(s.title + ' ' + (st.title || ''))));
+      if (at >= 0) steps.push({ s, at });
+    }
+    return maps.concat(steps);
+  }
   function buildMenu() {
-    const groups = d3.group(A.scenarios, (s) => s.group || 'Other');
+    const query = el('menu-search').value.trim();
+    const starters = A.scenarios.filter((s) => s.starter);
+    const rest = starters.length
+      ? [...d3.group(A.scenarios.filter((s) => !s.starter), (s) => s.group || 'Other').values()].flat()
+      : A.scenarios;
+    const shown = starters.length ? rest.slice(0, menuMore * MENU_BATCH) : rest;
     const menu = d3.select('#menu-list').html('');
-    for (const [group, list] of groups) {
-      menu.append('h3').text(group);
-      for (const s of list) {
-        // A scenario can credit who made it:  contributor: { name: 'Sam', photo: 'media/…/sam.jpg' }
-        const by = s.contributor
-          ? `<em class="by">${s.contributor.photo ? `<img src="${s.contributor.photo}" alt="">` : ''}Contributed by ${s.contributor.name}</em>`
-          : '';
-        menu.append('button').attr('class', 'scenario')
-          .html(`<b>${s.title}</b><span>${s.description || ''}</span><i>${s.steps.length} steps</i>${by}`)
-          .on('click', () => { closePanels(); mw.back = []; load(s.id, 0); });
-      }
+    const card = (s, at = 0) => {
+      // A scenario can credit who made it:  contributor: { name: 'Sam', photo: 'media/…/sam.jpg' }
+      const by = s.contributor
+        ? `<em class="by">${s.contributor.photo ? `<img src="${s.contributor.photo}" alt="">` : ''}Contributed by ${s.contributor.name}</em>`
+        : '';
+      // …and show a picture at the top of its card:  cover: 'media/…/cover.jpg'
+      // (hidden if it can't be loaded, e.g. a picture kept in media/private on the live site)
+      const cover = s.cover ? `<img class="cover" src="${s.cover}" alt="" onerror="this.remove()">` : '';
+      // A search that matched one of the map's steps names it, and the card opens at that step.
+      const found = at > 0 || (at === 0 && query) ? `<u>Step ${at + 1}: ${s.steps[at].title}</u>` : '';
+      menu.append('button').attr('class', 'scenario')
+        .html(`${cover}<small>${s.group || 'Other'}</small><b>${s.title}</b><span>${s.description || ''}</span>${found}<i>${s.steps.length} steps</i>${by}`)
+        .on('click', () => { closePanels(); mw.back = []; load(s.id, at); });
+    };
+    if (query) {
+      const hits = searchMaps(query);
+      if (!hits.length) menu.append('p').attr('class', 'no-maps').text('No map found. Try another word.');
+      hits.forEach((h) => card(h.s, h.at));
+      return;
+    }
+    if (starters.length) {
+      menu.append('h3').text('Start here');
+      starters.forEach((s) => card(s));
+      if (shown.length) menu.append('h3').text('More maps');
+    }
+    shown.forEach((s) => card(s));
+    if (starters.length && rest.length) {
+      const left = rest.length - shown.length;
+      menu.append('button').attr('class', 'more-maps')
+        .text(left ? 'More maps' : 'Show fewer maps')
+        .on('click', () => {
+          menuMore = left ? menuMore + 1 : 0;
+          buildMenu();
+          if (!menuMore) el('menu').scrollTop = 0;
+        });
     }
   }
 
   function closePanels() {
-    el('menu').hidden = true;
+    setMenu(false);
     el('help').hidden = true;
   }
+  // The menu always opens with an empty search box.
+  function setMenu(open) {
+    el('menu').hidden = !open;
+    const box = el('menu-search');
+    box.blur();
+    if (box.value) { box.value = ''; buildMenu(); }
+  }
+  el('menu-search').addEventListener('input', () => { buildMenu(); el('menu').scrollTop = 0; });
 
 
   // ---------------------------------------------------------------------------
@@ -1454,8 +1828,14 @@
   function resolveCards(spec, where) {
     return [].concat(spec || []).map((c) => {
       if (typeof c !== 'string') return c;
-      const card = scenario.media && scenario.media[c];
-      if (!card) warn(`Unknown picture "${c}" in ${where}. Add it to the scenario's media list.`);
+      let card = scenario.media && scenario.media[c];
+      // 'mughal-empire/taj' borrows a picture from another map (node tools/find-media.mjs lists them).
+      if (!card && c.includes('/')) {
+        const [mapId, key] = c.split('/');
+        const other = A.scenarios.find((x) => x.id === mapId);
+        card = other && other.media && other.media[key];
+      }
+      if (!card) warn(`Unknown picture "${c}" in ${where}. Add it to the scenario's media list, or name another map's as 'map-id/key'.`);
       return card ? { id: c, ...card } : null;
     }).filter((c) => c && (c.image || c.video || c.caption || c.title));
   }
@@ -1541,6 +1921,9 @@
     el('p-credit').innerHTML = [c.credit, c.link ? `<a href="${c.link}" target="_blank" rel="noopener">source</a>` : '']
       .filter(Boolean).join(' · ');
     el('p-count').textContent = panel.cards.length > 1 ? `${panel.index + 1} / ${panel.cards.length}` : '';
+    // Dots above the picture: which of the step's pictures this is (the header above stays the same).
+    el('p-dots').innerHTML = panel.cards.length > 1
+      ? panel.cards.map((_, i) => `<i${i === panel.index ? ' class="on"' : ''}></i>`).join('') : '';
     updateNav();
     el('p-prev').hidden = el('p-next').hidden = panel.cards.length < 2;
   }
@@ -1557,6 +1940,11 @@
     if (panel.cards.length < 2) return;
     panel.index = (panel.index + d + panel.cards.length) % panel.cards.length;
     showCard();
+    // Slide the new card in from the side it comes from, so the change is easy to see.
+    const card = el('p-card');
+    card.classList.remove('enter-next', 'enter-prev');
+    void card.offsetWidth;   // restart the animation
+    card.classList.add(d > 0 ? 'enter-next' : 'enter-prev');
   }
 
   function togglePanel() {
@@ -1694,6 +2082,12 @@
       else if (panel.cards.length && !panel.hidden) closePanel();
       return;
     }
+    // In the search box letters are letters; Enter opens the first map found.
+    if (ev.target === el('menu-search')) {
+      if (k === 'Enter') { const first = document.querySelector('#menu-list .scenario'); if (first) first.click(); }
+      return;
+    }
+    if (!el('menu').hidden && k === '/') { ev.preventDefault(); el('menu-search').focus(); return; }
     if (!el('menu').hidden && k !== 'm' && k !== 'M') return;
     if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(k)) { ev.preventDefault(); next(); }
     else if (['ArrowLeft', 'PageUp', 'Backspace'].includes(k)) { ev.preventDefault(); prev(); }
@@ -1701,8 +2095,8 @@
     else if (k === 'End') go(scenario.steps.length - 1);
     else if (k === 'p' || k === 'P') setPlaying(!playing);
     else if (k === 'f' || k === 'F') toggleFullscreen();
-    else if (k === 'm' || k === 'M') { el('help').hidden = true; el('menu').hidden = !el('menu').hidden; }
-    else if (k === '?' || k === 'h' || k === 'H') { el('menu').hidden = true; el('help').hidden = !el('help').hidden; }
+    else if (k === 'm' || k === 'M') { el('help').hidden = true; setMenu(el('menu').hidden); }
+    else if (k === '?' || k === 'h' || k === 'H') { setMenu(false); el('help').hidden = !el('help').hidden; }
     else if (k === 'n' || k === 'N') document.body.classList.toggle('show-notes');
     else if (k === 't' || k === 'T') toggleMeanwhile();
     else if (k === 'b' || k === 'B') goBack();
@@ -1718,7 +2112,10 @@
       const cur = overrides.style || computeState(scenario, stepIndex).style;
       overrides.style = STYLES[(STYLES.indexOf(cur) + 1) % STYLES.length];
       render(false);
-    } else if (k === '0') { revealed.clear(); flyTo(current.view); buildLabelCandidates(); }
+    } else if (k === '0') {
+      revealed.clear(); flyTo(current.view); buildLabelCandidates();
+      Lo.markers.selectAll('g.marker').select('.marker-label').text(markerText);
+    }
   });
 
   function toggleFullscreen() {
@@ -1729,8 +2126,8 @@
   el('prev').onclick = prev;
   el('next').onclick = next;
   el('play').onclick = () => setPlaying(!playing);
-  el('menu-btn').onclick = () => { el('help').hidden = true; el('menu').hidden = !el('menu').hidden; };
-  el('help-btn').onclick = () => { el('menu').hidden = true; el('help').hidden = !el('help').hidden; };
+  el('menu-btn').onclick = () => { el('help').hidden = true; setMenu(el('menu').hidden); };
+  el('help-btn').onclick = () => { setMenu(false); el('help').hidden = !el('help').hidden; };
   el('full-btn').onclick = toggleFullscreen;
   for (const b of document.querySelectorAll('[data-close]')) b.onclick = closePanels;
 

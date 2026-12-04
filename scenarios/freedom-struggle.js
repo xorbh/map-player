@@ -289,6 +289,7 @@ Atlas.addScenario({
     },
     {
       id: 'non-cooperation',
+      history: { year: 1914, colors: { 'British Raj': 'pink' }, names: { 'British Raj': 'British India' } },
       year: '1920–1922',
       title: 'Non-cooperation',
       caption:

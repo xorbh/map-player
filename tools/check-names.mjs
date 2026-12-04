@@ -1,6 +1,6 @@
-// Checks every name a map uses, without opening a browser: places (markers, arrows, labels),
-// countries, states, continents, rivers, deserts, true-size ghosts, and historical borders (the year, and
-// the regions coloured in it). The player shows the same problems as red messages; this lists them
+// Checks every name a map uses, without opening a browser: places (markers, arrows, labels, bars),
+// countries, states, continents, rivers, deserts, shaded areas, named routes, true-size ghosts, and
+// historical borders (the year, and the regions coloured in it). The player shows the same problems as red messages; this lists them
 // all at once.
 //
 //   node tools/check-names.mjs scenarios/my-map.js [more files]
@@ -17,7 +17,9 @@ vm.createContext(ctx);
 const run = (f) => vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx, { filename: f });
 run('js/atlas.js');
 run('js/places.js');
-for (const f of fs.readdirSync(path.join(ROOT, 'data'))) if (f.endsWith('.js') && f !== 'relief.js') run(`data/${f}`);
+if (fs.existsSync(path.join(ROOT, 'js/templates.js'))) run('js/templates.js'); // Atlas.steps.journey(...) and friends
+// Every data pack except the big picture ones (relief, and geology, which has no names to check).
+for (const f of fs.readdirSync(path.join(ROOT, 'data'))) if (f.endsWith('.js') && !['relief.js', 'geology.js'].includes(f)) run(`data/${f}`);
 const A = ctx.Atlas;
 
 const props = (pack, obj) => A.data[pack].objects[obj].geometries.map((g) => g.properties);
@@ -55,7 +57,20 @@ for (const sc of A.scenarios) {
   const checkBlock = (where, s) => {
     for (const m of [].concat(s.markers || [])) checkPlace(where, m.at);
     for (const l of [].concat(s.labels || [])) checkPlace(where, l.at);
-    for (const a of [].concat(s.arrows || [])) { checkPlace(where, a.from); checkPlace(where, a.to); for (const v of a.via || []) checkPlace(where, v); }
+    for (let a of [].concat(s.arrows || [])) {
+      if (a.route) {
+        if (!(A.routes || {})[a.route]) { p(where, `unknown route "${a.route}" (data/routes.js lists them)`); continue; }
+        a = { ...A.routes[a.route], ...a };
+      }
+      checkPlace(where, a.from); checkPlace(where, a.to); for (const v of a.via || []) checkPlace(where, v);
+    }
+    for (const a of [].concat(s.areas || [])) {
+      for (const n of [].concat(a.states || [])) if (!states.has(n)) p(where, `unknown state "${n}" in an area`);
+      for (const n of [].concat(a.countries || [])) if (!countries.has(n)) p(where, `unknown country "${n}" in an area`);
+      for (const v of a.polygon || []) checkPlace(where, v);
+      if (a.labelAt) checkPlace(where, a.labelAt);
+    }
+    if (s.bars) for (const n of Object.keys(s.bars.values || {})) checkPlace(where, n);
     for (const g of [].concat(s.ghosts || [])) { if (g.country && !countries.has(g.country)) p(where, `unknown country "${g.country}" in ghosts`); checkPlace(where, g.to); }
     for (const n of Object.keys(s.countries || {})) if (!countries.has(n)) p(where, `unknown country "${n}"`);
     for (const n of Object.keys(s.states || {})) if (!states.has(n)) p(where, `unknown state "${n}"`);

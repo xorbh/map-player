@@ -4,6 +4,7 @@ Atlas.addScenario({
   id: 'monsoon',
   title: 'The monsoon: winds that bring the rain',
   group: 'Earth and climate',
+  starter: true,
   description: 'Hot land pulls in wet sea air. The summer wind, its march across India, and the winter wind that turns round.',
   projection: 'equalEarth',
   center: 80,

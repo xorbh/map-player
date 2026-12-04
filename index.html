@@ -8,6 +8,7 @@
 </head>
 <body class="style-atlas">
   <svg id="map" aria-label="Map"></svg>
+  <div id="map-key" class="panel" hidden><div class="key-title">Key</div><ul class="key-items"></ul></div>
 
   <div id="caption" class="panel">
     <div class="year-row"><div id="cap-year"></div><button id="cap-mw" class="mw-badge" title="Meanwhile: other maps at this time (T)" aria-controls="meanwhile" aria-expanded="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>Meanwhile <b></b></button></div>
@@ -27,6 +28,7 @@
       <div id="p-chip"></div>
     </header>
     <figure id="p-card">
+      <div id="p-dots" aria-hidden="true"></div>
       <div class="p-frame"><img id="p-img" alt="" title="Click to see it full screen (Z)"><video id="p-video" muted loop playsinline preload="auto" title="Click to see it full screen (Z)" hidden></video></div>
       <figcaption>
         <b id="p-card-title"></b>
@@ -64,8 +66,11 @@
     <div id="notes-text"></div>
   </div>
 
+  <!-- Who made this map: a small credit at the top centre, only on maps with a contributor -->
+  <div id="credit" class="panel" hidden><img alt=""><span></span></div>
+
   <div id="bar" class="panel">
-    <button id="menu-btn" title="Choose a map (M)">☰</button>
+    <button id="menu-btn" title="Choose a map (M)"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="1" width="6" height="6" rx="1.2"/><rect x="9" y="1" width="6" height="6" rx="1.2"/><rect x="1" y="9" width="6" height="6" rx="1.2"/><rect x="9" y="9" width="6" height="6" rx="1.2"/></svg>Maps</button>
     <span id="scenario-title"></span>
     <button id="prev" title="Back (←)">◀</button>
     <div id="steps"></div>
@@ -78,6 +83,7 @@
   <div id="menu" class="panel overlay-panel" hidden>
     <button class="close" data-close title="Close (Esc)">✕</button>
     <h2>Choose a map</h2>
+    <input id="menu-search" type="search" placeholder="Search maps" aria-label="Search maps" autocomplete="off" spellcheck="false">
     <div id="menu-list"></div>
   </div>
 
@@ -89,7 +95,7 @@
       <tr><td><kbd>←</kbd><kbd>PgUp</kbd></td><td>Back: the previous picture, then the previous step</td></tr>
       <tr><td><kbd>Home</kbd><kbd>End</kbd></td><td>First / last step</td></tr>
       <tr><td><kbd>P</kbd></td><td>Play through the steps on their own</td></tr>
-      <tr><td><kbd>M</kbd></td><td>Choose another map</td></tr>
+      <tr><td><kbd>M</kbd></td><td>Choose another map (then <kbd>/</kbd> to search)</td></tr>
       <tr><td><kbd>T</kbd> or click the clock by the year</td><td>Meanwhile: what other maps show at the same time; pick one to jump there</td></tr>
       <tr><td><kbd>B</kbd></td><td>After a Meanwhile jump, come back where you were</td></tr>
       <tr><td><kbd>F</kbd></td><td>Full screen</td></tr>
@@ -120,12 +126,16 @@
   <!-- Registry, then map data packs (built by: npm run build-data) -->
   <script src="js/atlas.js"></script>
   <script src="js/places.js"></script>
+  <script src="js/templates.js"></script>
+  <script src="data/icons.js"></script>
+  <script src="data/routes.js"></script>
   <script src="data/base.js"></script>
   <script src="data/rivers.js"></script>
   <script src="data/deserts.js"></script>
   <script src="data/history-south-asia.js"></script>
   <script src="data/history-ancient-india.js"></script>
   <script src="data/history-modern-india.js"></script>
+  <!-- data/geology.js (what the ground is made of) is fetched only when a step says  geology: true -->
 
   <!-- Scenarios: add a line here for each new file in scenarios/. The menu follows this order. -->
   <script src="scenarios/india-political.js"></script>
@@ -140,6 +150,7 @@
   <script src="scenarios/day-night.js"></script>
   <script src="scenarios/india-journey-north.js"></script>
   <script src="scenarios/deserts.js"></script>
+  <script src="scenarios/rocks-and-gems.js"></script>
   <script src="scenarios/indus-valley.js"></script>
   <script src="scenarios/ashoka.js"></script>
   <script src="scenarios/ideas-travel.js"></script>
@@ -152,6 +163,7 @@
   <script src="scenarios/freedom-struggle.js"></script>
   <script src="scenarios/coffee.js"></script>
   <script src="scenarios/beer.js"></script>
+  <script src="scenarios/building-blocks.js"></script>
 
   <!-- Meanwhile links between steps of different maps: keep this after every map -->
   <script src="scenarios/links.js"></script>

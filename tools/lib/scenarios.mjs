@@ -12,7 +12,7 @@ export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 // so the check before a commit sees exactly what is being committed.
 export function reader(staged = false) {
   if (!staged) return (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
-  return (f) => execFileSync('git', ['show', `:${f}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 << 20 });
+  return (f) => execFileSync('git', ['show', `:${f}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'pipe'] });
 }
 
 // The scenario scripts in the order index.html loads them (links.js included).
@@ -30,8 +30,22 @@ export function scenarioFiles(staged = false) {
   return fs.readdirSync(path.join(ROOT, 'scenarios')).filter((f) => f.endsWith('.js')).map((f) => `scenarios/${f}`);
 }
 
-// Run atlas.js, places.js and the given scenario files in a sandbox; return the Atlas registry,
-// with each scenario's source file noted on it as  _file.
+// Files a map may depend on as it loads, each run only if it exists, in this order:
+// step templates (Atlas.steps.journey(...)), named routes for arrows, and the icon library.
+export const OPTIONAL_SUPPORT = ['js/templates.js', 'data/routes.js', 'data/icons.js'];
+
+// The file's text, or null if it is not there (not in the folder, or not staged).
+export function readIfExists(read, f) {
+  try {
+    return read(f);
+  } catch {
+    return null;
+  }
+}
+
+// Run atlas.js, places.js, the optional support files and the given scenario files in a sandbox;
+// return the Atlas registry, with each scenario's source file noted on it as  _file, and the
+// support files that were found as  _support.
 export function loadAtlas(files, read = reader()) {
   files = files || scenarioScripts(read);
   const ctx = { console };
@@ -40,6 +54,14 @@ export function loadAtlas(files, read = reader()) {
   for (const f of ['js/atlas.js', 'js/places.js']) {
     vm.runInContext(read(f), ctx, { filename: f });
   }
+  const support = [];
+  for (const f of OPTIONAL_SUPPORT) {
+    const src = readIfExists(read, f);
+    if (src == null) continue;
+    vm.runInContext(src, ctx, { filename: f });
+    support.push(f);
+  }
+  Object.defineProperty(ctx.Atlas, '_support', { value: support, enumerable: false });
   for (const f of files) {
     const before = ctx.Atlas.scenarios.length;
     vm.runInContext(read(f), ctx, { filename: f });

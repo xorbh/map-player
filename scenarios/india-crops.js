@@ -351,6 +351,7 @@ Atlas.addScenario({
     },
     {
       id: 'coffee',
+      relief: 'shade',
       clear: true,
       title: 'Coffee, rubber and spices',
       caption:

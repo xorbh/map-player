@@ -13,7 +13,7 @@ It also works offline: download the repo (green **Code** button → **Download Z
 | → · Space · PgDn | Next: the step's next picture in the side panel if there is one, then the next step (a presentation clicker works too) |
 | ← · PgUp | Back: the previous picture, then the previous step |
 | P | Play the steps on their own |
-| M | Choose a map |
+| M | Choose a map (then / to search the maps and their steps) |
 | T · B | Meanwhile: what other maps show at the same time (or click the clock by the year) · come back after a jump |
 | F | Full screen |
 | L | Hide or show the names (quiz mode) |
@@ -55,6 +55,7 @@ The address bar remembers the map and step (for example `index.html#coffee/seven
 | The road to freedom, 1857–1947 | The 1857 uprising, Champaran, Jallianwala Bagh, the Salt March, Quit India, Netaji, freedom and Partition |
 | Coffee: how it came to India | Ethiopia, Yemen and Baba Budan's seven beans; India's coffee goes to Java and the Americas; where it grows, why the hills, Monsooned Malabar, filter coffee. Contributed by Sam |
 | Beer: grain, yeast and a long voyage | Barley in the Fertile Crescent, Sumer and Egypt, monks and hops, lager and Pilsen, Pasteur's yeast; India's rice and millet beers, India Pale Ale, the hill breweries, barley farms and how beer is made. Contributed by Challa |
+| Make your own map: the building blocks | One page for each ready-made piece: icons and a key, shaded areas, the rocks under India, bars, a journey, a quiz and a zoom, then one page for each animation |
 
 ## Making a new scenario
 
@@ -71,9 +72,11 @@ Atlas.addScenario({
   id: 'silk-road',                  // used in the address bar and in links
   title: 'The Silk Road',
   group: 'History',               // heading in the menu
+  starter: true,                 // optional: on the short "Start here" shelf the menu opens with; "More maps" adds the rest six at a time
   color: 'gold',                    // optional: this map's colour in Meanwhile lists
   description: 'One line for the menu.',
-  contributor: { name: 'Sam', photo: 'media/coffee/contributor-sam.jpg' },  // optional: shown on the menu card
+  contributor: { name: 'Sam', photo: 'media/coffee/contributor-sam.jpg' },  // optional: shown on the menu card and quietly at the top of the map
+  cover: 'media/silk-road/cover.jpg',  // optional: a picture at the top of the menu card (16:9)
   projection: 'equalEarth',         // equalEarth (true sizes) · mercator · naturalEarth · equirectangular
   center: 80,                       // longitude at the middle of the world map (0 = Greenwich)
   steps: [
@@ -105,6 +108,9 @@ Atlas.addScenario({
 
       markers: [{ at: 'Samarkand', kind: 'city' }, { at: 'Delhi', kind: 'capital', side: 'left' },
                 { at: [75.8, 11.3], icon: '⛵', label: 'Calicut 1498', side: 'below' }],
+      // icon: an emoji, or a picture file: a .png or .svg icon ('media/rocks-and-gems/icon-fire.png', square, see-through
+      // background) or a .jpg photo, shown as a small framed picture; iconSize sets its width (in label heights);
+      // nudge: [right, down] moves a marker off its spot, with a thin line back, where two would overlap
       arrows: [{ from: "Xi'an", via: ['Samarkand', 'Baghdad'], to: 'Istanbul', label: 'silk', token: '🐫', color: 'gold' }],
       night: { date: 'Jun 21', ist: 12 },   // the Earth's shadow for a date and a time in India (or utc: 6.5, or 'now')
       labels: [{ at: 'Indian Ocean', text: 'Indian Ocean', style: 'ocean' },
@@ -128,13 +134,82 @@ Atlas.addScenario({
 
 **Places:** `at`, `from`, `to` and `via` take `[longitude, latitude]` (east and north positive), a name from `js/places.js`, or a country or state name. Add places you use often to `js/places.js`.
 
-**Arrows:** `curve` bends a two-point arrow (default 0.18, 0 is straight, negative bends the other way). `labelAt` (0–1) moves the label along it. `token` is an emoji that rides on the arrowhead. `flow: true` keeps the dashes moving once it is drawn (for winds and currents), `dash: true` draws it dashed, `head: false` leaves off the head, `delay` (ms) and `duration` (ms) time the drawing.
+**Arrows:** `curve` bends a two-point arrow (default 0.18, 0 is straight, negative bends the other way). `labelAt` (0–1) moves the label along it. `token` is an emoji that rides on the arrowhead. `flow: true` keeps the dashes moving once it is drawn (for winds and currents), `dash: true` draws it dashed, `head: false` leaves off the head, `after: 2` waits two seconds before drawing and `seconds: 4` takes four seconds to draw (or `delay` and `duration` in milliseconds).
 
 **Day and night:** `night: { date: 'Mar 20', ist: 6 }` shades the night side of the Earth and puts a ☀ where the Sun is overhead; the caption shows the date and time. Moving to the next step runs the clock forward to the new time, and `turns: 1` adds a whole day's spin (`seconds` sets how long it takes). `night: 'now'` uses the computer's clock. A marker with `clock: 5.5` (hours from UTC) shows the local time next to its name.
 
 **Names** follow Natural Earth's spelling: `United States`, `Republic of Korea`, `Democratic Republic of the Congo`, `Côte d'Ivoire`. States use full names, such as `Jammu and Kashmir` and `Andaman and Nicobar`.
 
 **Deserts** are Natural Earth's outlines of about 55 deserts (`node tools/check-names.mjs --deserts` lists them). Their edges are rough, as deserts' are: the Sahara takes in much of the Sahel, and there is no outline for the Rann of Kutch, Ladakh or Antarctica. A step under `relief: true` shows the Thar green, because green there means low land; use `relief: 'shade'` with the desert shading instead.
+
+## Building blocks
+
+Ready-made pieces for building a map quickly. The map **Make your own map: the building blocks** (`scenarios/building-blocks.js`) shows each one on its own page, with the lines that made it in the notes (press N).
+
+**Tools** for map makers, described in [`tools/README.md`](tools/README.md): `npm run preview -- map/step` takes a picture of a step without opening the browser, `npm run find-place -- Bhedaghat` finds coordinates, `npm run find-media -- taj` finds pictures to reuse, and `npm run check` lists everything it looks for (pictures and their credits, icons, routes, dated steps in order).
+
+**Icon library.** `icon: 'rock.fire'` names a picture by what it means, so every map draws the same idea the same way. There are about 165, from `crop.rice` to `history.treaty`; open `icons/index.html` to browse them and click an id to copy it. They live in `data/icons.js` (pictures in `icons/`, credits in `icons/CREDITS.md`). An icon can still be an emoji or a picture file.
+
+**Key.** `key: true` puts a key in the top corner listing the page's library icons, shaded areas and rock colours. Write it by hand with `key: [{ icon: 'rock.fire', label: 'fire rock' }, { color: 'green', label: 'forest' }]`, or `{ title: 'Crops', items: [...] }`. `key: null` takes it away.
+
+**Shaded areas.**
+
+```js
+areas: [
+  { states: ['Assam', 'Meghalaya'], color: 'green', label: 'Seven Sisters' },
+  { countries: ['Nepal', 'Bhutan'], color: 'purple' },
+  { polygon: [[69.6, 25], [69.9, 28.2], [72.3, 29.6], [74.6, 29.2]], color: 'sand', label: 'Thar', dashed: true, opacity: 0.5 },
+],
+```
+
+A label sits in the middle of its shape (`labelAt: [lon, lat]` moves it). `areas: null` clears them.
+
+**What the ground is made of.** `geology: true` shades South Asia by rock: fire rock, water rock, squeezed rock and young river mud and sand (`data/GEOLOGY.md` says where the data comes from). `geology: { mud: false, fire: 'orange' }` leaves out a kind or changes a colour. The data is fetched only when a step asks for it.
+
+**Bars on the map.** `bars: { values: { Rajasthan: 342, Maharashtra: 308 }, unit: 'k km²', color: 'gold' }` stands a bar on each state, country or place, scaled to the biggest (`height` sets the tallest bar in label heights, `max` fixes the scale). `bars: null` clears them.
+
+**Photos as pins, and pins that keep apart.** A marker's `icon` can be a `.jpg` photo, shown as a small framed picture. Picture icons that would overlap move apart by themselves, with a thin line back to their place (`declutter: true` does it for emoji too, `declutter: false` turns it off; a marker's `nudge: [right, down]` places one by hand).
+
+**Routes.** `arrows: [{ route: 'silk-road' }]` draws a named route from `data/routes.js` (Silk Road, Xuanzang, Vasco da Gama, the monsoon branches and sailing winds, the Chola fleet, the Salt March and more). The arrow's own keys win: `{ route: 'silk-road', color: 'red' }`.
+
+**Quiz.** `quiz: true` on a step hides the names of its icon markers behind a **?** until each is clicked; **0** hides them again.
+
+**Pictures from other maps.** A step's or marker's `media` can name another map's picture as `'mughal-empire/taj'`. `npm run find-media -- taj` finds them.
+
+**Kinds of page.** `js/templates.js` makes whole steps for you; put them in the `steps` list with `...`:
+
+```js
+steps: [
+  ...Atlas.steps.journey({ id: 'salt-march', title: 'The Salt March', color: 'saffron', token: '🚶',
+    stops: [{ at: 'Sabarmati Ashram', label: 'Sabarmati' }, { id: 'dandi', at: 'Dandi', label: 'Dandi', title: 'At the sea' }] }),
+  ...Atlas.steps.quiz({ id: 'rock-quiz', title: 'Which rock?', markers: [...], key: true }),
+  ...Atlas.steps.zoomIn({ id: 'zoom-world', ids: ['zoom-world', 'zoom-india', 'zoom-hampi'], at: 'Hampi', titles: [...], zooms: [6, 25] }),
+  ...Atlas.steps.thenAndNow({ id: 'bengal', then: { year: 1880, history: { colors: {...} } }, now: { states: {...} } }),
+]
+```
+
+Give every stop and step an `id`, as for steps written by hand.
+
+## Animations
+
+Everything that moves on a map, by what a child would call it, with the line that asks for it. Each one has a page at the end of **Make your own map: the building blocks**. Press ← then → to see a page's animation again, and **P** to play a whole map.
+
+| Say | What you see | Write |
+|---|---|---|
+| **Draw a route** | An arrow draws itself from one place to the next | `arrows: [{ from: 'Lisbon', to: 'Kozhikode' }]`, or a named one: `{ route: 'vasco-da-gama' }` |
+| **Something travels along it** | A boat, camel or walker rides on the arrow's tip | `token: '⛵'` on the arrow |
+| **Slower, faster, later** | Take longer to draw, or wait before starting | `seconds: 6`, `after: 2` on an arrow |
+| **Wind or water that keeps flowing** | The arrow's dashes keep moving | `flow: true` on the arrow |
+| **One after another** | Pins pop in one at a time | `after: 1`, `after: 2`… on each marker |
+| **Fly to a place** | The map glides from one view to the next | a new `view` on the next page (`{ center: 'Hampi', zoom: 25 }`), or `...Atlas.steps.zoomIn({...})` |
+| **A journey, stop by stop** | A pin at the start, then an arrow to each stop, page by page | `...Atlas.steps.journey({ stops: [...] })` |
+| **Change the shape of the map** | The whole map bends from one shape into another | `projection: 'mercator'` on one page, `projection: 'equalEarth'` on the next |
+| **Slide a country to compare** | A true-size outline glides across the globe | `ghosts: [{ country: 'Greenland', to: [80, 23] }]` (`ghosts: []` takes it away) |
+| **Day and night** | The Earth's shadow; the clock runs on to the next page's time | `night: { date: 'Mar 20', ist: 12 }` |
+| **A whole day goes by** | The Earth spins once | `night: { date: 'Mar 20', ist: 12, turns: 1, seconds: 10 }` |
+| **Borders change over time** | One year's borders fade into another's | `history: { year: 1600 }` on one page, `history: { year: 1700 }` on the next |
+| **Bars grow** | Bars rise from the ground | `bars: { values: {...} }` (always) |
+| **Play the map** | Pages turn by themselves | press **P**; `duration: 8` keeps a page up for 8 seconds |
 
 ## Meanwhile: linking maps in time
 
@@ -240,4 +315,7 @@ This project is licensed under the **GNU GPL v3** (see `LICENSE`), because it in
 - Pictures in `media/`: public domain or free licences, credited on each card and in each folder's `CREDITS.md`.
 - Libraries in `vendor/`: [D3](https://d3js.org) and [topojson-client](https://github.com/topojson/topojson-client) by Mike Bostock, ISC licence.
 - Relief: [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Mapzen), made from SRTM, GMTED2010, ETOPO1 and other open sources ([attribution](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)).
+- What the ground is made of (`data/geology.js`): contains information licensed under the [Open Government Licence – Canada](https://open.canada.ca/en/open-government-licence-canada). Geology from Chorlton, L.B., 2007, *Generalized Geology of the World*, Geological Survey of Canada Open File 5529. Simplified; see `data/GEOLOGY.md`.
+- Icons in `icons/twemoji/`: [Twemoji](https://github.com/jdecked/twemoji) © Twitter, Inc. and other contributors, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (`icons/CREDITS.md`).
+- Coordinates looked up with `npm run find-place` from [GeoNames](https://www.geonames.org), CC BY 4.0, are marked where they are used.
 - India's journey north: positions of India, Madagascar, Antarctica and Australia from the plate model of Müller et al. (2019), *Tectonics* 38, computed with the [GPlates Web Service](https://gws.gplates.org) with Africa held still.

@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Icon library</title>
+<style>
+  :root {
+    --bg: #fbf6ec;
+    --card: #fffdf8;
+    --ink: #3b3127;
+    --soft: #85776a;
+    --line: #eadfcd;
+    --accent: #c8642c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 16px/1.4 "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  }
+  header {
+    position: sticky; top: 0; z-index: 2;
+    background: rgba(251, 246, 236, 0.95);
+    border-bottom: 1px solid var(--line);
+    padding: 14px 28px 12px;
+  }
+  h1 { margin: 0 0 2px; font-size: 26px; }
+  .intro { margin: 0 0 10px; color: var(--soft); font-size: 15px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  #search {
+    font: inherit; padding: 7px 14px; width: 220px;
+    border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink);
+  }
+  #search:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  nav a {
+    display: inline-block; padding: 4px 11px; border-radius: 999px;
+    background: var(--card); border: 1px solid var(--line);
+    color: var(--ink); text-decoration: none; font-size: 14px;
+  }
+  nav a:hover { border-color: var(--accent); color: var(--accent); }
+  main { padding: 8px 28px 40px; }
+  section h2 { font-size: 20px; margin: 22px 0 10px; }
+  section h2 small { color: var(--soft); font-weight: normal; font-size: 14px; }
+  .grid {
+    display: grid; gap: 12px;
+    grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+  }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+    padding: 14px 8px 10px; text-align: center;
+    box-shadow: 0 1px 3px rgba(80, 60, 30, 0.06);
+  }
+  .card img { width: 56px; height: 56px; object-fit: contain; display: block; margin: 0 auto 8px; }
+  .label { font-size: 15px; font-weight: 600; }
+  .id {
+    display: inline-block; margin-top: 4px; padding: 2px 6px; border-radius: 6px;
+    font: 11.5px/1.3 ui-monospace, Menlo, Consolas, monospace; color: var(--soft);
+    border: none; background: transparent; cursor: pointer;
+  }
+  .id:hover { background: #f4e9d6; color: var(--ink); }
+  .id.copied { background: var(--accent); color: #fff; }
+  .empty { color: var(--soft); }
+  footer { padding: 0 28px 30px; color: var(--soft); font-size: 13px; }
+  footer a { color: var(--soft); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Icon library</h1>
+  <p class="intro">Every idea has one picture. To use one on a map, click its name (like <code>rock.volcano</code>) to copy it.</p>
+  <div class="bar">
+    <input id="search" type="search" placeholder="Find an icon…" aria-label="Find an icon">
+    <nav id="topics"></nav>
+  </div>
+</header>
+<main id="gallery"></main>
+<footer>
+  Pictures from <a href="https://github.com/jdecked/twemoji">Twemoji</a>, © Twitter, Inc. and other contributors, CC BY 4.0.
+  The three rock icons were chosen by the map maker. See <a href="CREDITS.md">CREDITS.md</a>.
+</footer>
+
+<script src="../js/atlas.js"></script>
+<script src="../data/icons.js"></script>
+<script>
+(function () {
+  const gallery = document.getElementById('gallery');
+  const topicsNav = document.getElementById('topics');
+  const search = document.getElementById('search');
+  const icons = (window.Atlas && Atlas.icons) || {};
+  const ids = Object.keys(icons);
+
+  if (!ids.length) {
+    gallery.innerHTML = '<p class="empty">No icons found. This page needs ../js/atlas.js and ../data/icons.js next to it.</p>';
+    return;
+  }
+
+  // Topics in the order they first appear in data/icons.js.
+  const topics = [];
+  const byTopic = {};
+  ids.forEach(id => {
+    const t = icons[id].topic || 'Other';
+    if (!byTopic[t]) { byTopic[t] = []; topics.push(t); }
+    byTopic[t].push(id);
+  });
+
+  const slug = t => 'topic-' + t.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+
+  topics.forEach(t => {
+    const a = document.createElement('a');
+    a.href = '#' + slug(t);
+    a.textContent = t;
+    topicsNav.appendChild(a);
+
+    const section = document.createElement('section');
+    section.id = slug(t);
+    const h2 = document.createElement('h2');
+    h2.textContent = t + ' ';
+    const count = document.createElement('small');
+    count.textContent = byTopic[t].length + ' icons';
+    h2.appendChild(count);
+    const grid = document.createElement('div');
+    grid.className = 'grid';
+
+    byTopic[t].forEach(id => {
+      const icon = icons[id];
+      const card = document.createElement('div');
+      card.className = 'card';
+      card.dataset.search = (id + ' ' + icon.label + ' ' + t).toLowerCase();
+      card.title = icon.source ? 'Picture: ' + icon.source : '';
+
+      const img = document.createElement('img');
+      img.src = '../' + icon.file;
+      img.alt = icon.label;
+
+      const label = document.createElement('div');
+      label.className = 'label';
+      label.textContent = icon.label;
+
+      const idBtn = document.createElement('button');
+      idBtn.className = 'id';
+      idBtn.type = 'button';
+      idBtn.textContent = id;
+      idBtn.title = 'Click to copy';
+      idBtn.addEventListener('click', () => copy(id, idBtn));
+
+      card.append(img, label, idBtn);
+      grid.appendChild(card);
+    });
+
+    section.append(h2, grid);
+    gallery.appendChild(section);
+  });
+
+  // Copy an id. Pages opened from a file may not get the clipboard API, so first copy from a
+  // hidden text box, and use the clipboard API only if that fails.
+  function copy(text, btn) {
+    const box = document.createElement('textarea');
+    box.value = text;
+    box.style.position = 'fixed';
+    box.style.opacity = '0';
+    document.body.appendChild(box);
+    box.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    box.remove();
+    if (!ok && navigator.clipboard) navigator.clipboard.writeText(text).catch(() => {});
+    btn.classList.add('copied');
+    btn.textContent = 'copied!';
+    setTimeout(() => { btn.classList.remove('copied'); btn.textContent = text; }, 1100);
+  }
+
+  search.addEventListener('input', () => {
+    const q = search.value.trim().toLowerCase();
+    document.querySelectorAll('section').forEach(section => {
+      let shown = 0;
+      section.querySelectorAll('.card').forEach(card => {
+        const match = !q || card.dataset.search.includes(q);
+        card.style.display = match ? '' : 'none';
+        if (match) shown++;
+      });
+      section.style.display = shown ? '' : 'none';
+    });
+  });
+})();
+</script>
+</body>
+</html>

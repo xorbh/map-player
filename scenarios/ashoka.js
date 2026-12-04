@@ -197,6 +197,7 @@ Atlas.addScenario({
     },
     {
       id: 'kalinga-war',
+      history: { year: 'bc200', colors: { 'Mauryan Empire': 'saffron' } },
       year: 'c. 261 BCE',
       title: 'The Kalinga war',
       caption:

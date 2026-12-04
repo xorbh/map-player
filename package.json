@@ -8,6 +8,9 @@
     "build-relief": "node tools/build-relief.mjs",
     "check": "node tools/check.mjs",
     "add-ids": "node tools/add-ids.mjs",
+    "preview": "python3 tools/preview.py",
+    "find-place": "node tools/find-place.mjs",
+    "find-media": "node tools/find-media.mjs",
     "prepare": "git config core.hooksPath .githooks || true"
   },
   "devDependencies": {

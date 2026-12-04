@@ -14,3 +14,10 @@ The format of maps (scenarios) is documented in README.md. A few rules that are 
 - **Meanwhile links** between steps of different maps live in `scenarios/links.js`. When a new map
   has dated steps, suggest a few links to steps of existing maps from the same time, each with a
   one-line note for the children.
+- **Building blocks** (README, "Building blocks"): use library icons (`icon: 'rock.fire'`; browse `icons/index.html`)
+  rather than emoji, `key: true`, `areas`, `geology`, `bars`, `route:` arrows and `Atlas.steps.journey/quiz/zoomIn`
+  before writing something by hand. `scenarios/building-blocks.js` shows each one. For movement, use the README's
+  "Animations" table (`after:`/`seconds:` on markers and arrows, `flow`, `token`, `ghosts`, `night`, `projection`).
+- `npm run find-place -- <name>` gives coordinates; `npm run find-media -- <words>` finds pictures other maps already
+  have (use them as `'map-id/key'`); `npm run preview -- <map>/<step>` screenshots a step to look at before saying
+  it's done. Every picture needs a `credit` with a licence and a `link`.

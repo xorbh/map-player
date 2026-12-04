@@ -4,6 +4,7 @@ Atlas.addScenario({
   id: 'world-wall-map',
   title: 'Big Wall Map: world outline to trace',
   group: 'Map skills',
+  starter: true,
   description: 'Black outlines on white for tracing. Continents first, then borders, then the key lines.',
   projection: 'equalEarth',
   style: 'trace',

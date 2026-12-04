@@ -5,6 +5,7 @@ Atlas.addScenario({
   id: 'coffee',
   title: 'Coffee: how it came to India',
   group: 'Food and farming',
+  starter: true,
   color: 'brown', // this map's colour in Meanwhile lists
   description: 'From Ethiopia\'s forests to Yemen, seven smuggled beans, the hills where it grows, and a cup of filter coffee.',
   contributor: { name: 'Sam', photo: 'media/coffee/contributor-sam.jpg' },
@@ -314,6 +315,7 @@ Atlas.addScenario({
     },
     {
       id: 'year-on-a-coffee-estate',
+      relief: true,
       title: 'A year on a coffee estate',
       caption:
         'In March or April the first rain makes every bush <b>flower at once</b>, white and scented. The cherries take ' +
