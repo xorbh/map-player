@@ -14,7 +14,8 @@
   "assets": {
     "directory": "..",
     "binding": "ASSETS",
-    // Only these go through worker.js; every other address is a file, served as it is.
+    // These always go through worker.js. Any other address is served as a file if there is one, and goes to
+    // worker.js if not: that is how a map's address, /coffee/seven-beans, gets its card (README, "Sharing a map").
     "run_worker_first": ["/api", "/api/*", "/pics/*"]
   },
   // The addresses it answers on. Cloudflare keeps their DNS records and certificates. The

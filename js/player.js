@@ -707,7 +707,7 @@
     // so a name never lands on a marker that was still tiny when the names were first placed.
     clearTimeout(relabelTimer);
     relabelTimer = setTimeout(() => placeAutoLabels(), 650);
-    history.replaceState(null, '', `#${stepKey(scenario, stepIndex)}`);
+    showAddress();
     if (A.voices) A.voices.onStep(scenario, stepIndex, s);
     schedulePlay();
   }
@@ -2405,11 +2405,29 @@
   let resizeTimer = null;
   window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(resize, 150); });
 
-  // The address bar names the map and step: #coffee/seven-beans (old links by number, #coffee/5, work too).
+  // The address bar names the map and step: /coffee/seven-beans. The site's Worker sends this page for
+  // such addresses, with the card a chat shows for the link (site/worker.js; README, "Sharing a map").
+  // Older addresses still work and are rewritten: #coffee/seven-beans, #coffee/5, and /coffee#seven-beans
+  // (where the old share pages, /share/coffee/#seven-beans, now lead). A page opened from disk keeps #.
+  const onDisk = location.protocol === 'file:';
+  function addressRef() {
+    const [hashId, hashRef] = location.hash.slice(1).split('/');
+    if (hashId && A.scenarios.some((s) => s.id === decodeURIComponent(hashId))) return [hashId, hashRef];
+    if (onDisk) return [];
+    const [id, ref] = location.pathname.split('/').filter(Boolean);
+    return [id, ref || (hashId && hashRef === undefined ? hashId : undefined)];
+  }
+  function showAddress() {
+    const key = stepKey(scenario, stepIndex);
+    history.replaceState(null, '', onDisk ? `#${key}` : `/${key}${location.search}`);
+  }
   function openFromHash() {
-    const [id, ref] = location.hash.slice(1).split('/');
+    const [id, ref] = addressRef();
     const sc = A.scenarios.find((s) => s.id === decodeURIComponent(id || ''));
-    if (!sc) return false;
+    if (!sc) {
+      if (id && id !== 'index.html') warn(`There is no map "${decodeURIComponent(id)}"; showing the list of maps.`);
+      return false;
+    }
     let i = findStep(sc, ref);
     if (i < 0) { warn(`There is no step "${decodeURIComponent(ref)}" in "${sc.id}"; showing its first step.`); i = 0; }
     if (scenario === sc && i === stepIndex) return true;

@@ -6,7 +6,7 @@
 
 Errors:
 
-- a file in `scenarios/` that is not in `index.html`; a map whose share page (`share/<id>/`) is missing or out of date; a map or step without an id, or an id used twice; a Meanwhile link to a map or step that doesn't exist
+- a file in `scenarios/` that is not in `index.html`; a map or step without an id, or an id used twice; a Meanwhile link to a map or step that doesn't exist
 - **pictures:** a step's or marker's `media` names a picture that isn't in the map's `media` list (or, written `'other-map/key'`, in that map's list); a picture, clip, cover or contributor photo whose file is missing (before a commit: not added to git); a picture with no `credit`, or no `link` to where it came from. The map maker's own pictures need no link: say so in the credit (`Drawn for this map`, `Own photo`, `With permission`, or the contributor's name)
 - **icons:** a marker icon that is a file (`media/…/icon-fire.png`) and doesn't exist; a library icon (`rock.fire`) that isn't in `data/icons.js`; an arrow `route` that isn't in `data/routes.js`
 
@@ -17,15 +17,16 @@ Warnings:
 - **a new scene that keeps a layer:** a step with `clear: true` that inherits `relief`, `history`, `deserts`, `night` or `ghosts` from an earlier step without saying so. Write it again (`relief: true`) or turn it off (`relief: false`, `history: null`) to be sure. Layers set for the whole map (next to `steps`) are not reported.
 - a picture in `media/private/` that is missing on this computer
 
-## Share pages
+## Card pictures
 
 ```
-npm run build-share                 every map: pages always, card pictures only where missing
-npm run build-share -- coffee       one map
-npm run build-share -- --pictures   make the card pictures again too
+npm run build-cards                 every map that has no picture yet
+npm run build-cards -- coffee       one map (makes its picture again)
+npm run build-cards -- --pictures   make every map's picture again
+npm run build-cards -- --site       the site's own card, cards/walkthemap.jpg
 ```
 
-It writes `share/<map-id>/index.html` (the tags a chat app reads, then a jump to the map) and `card.jpg` (1200 × 630: the map's `cover` cropped to that shape, or a screenshot of its first step, which needs Python Playwright). The check fails when a page is missing or no longer matches the map's title, contributor and description.
+It writes `cards/<map-id>.jpg` (1200 × 630, under 250 KB: the map's `cover` cropped to that shape, or a screenshot of its first step, which needs Python Playwright and the local site). The title and text of the card are written into the page by the site's Worker (README, "Sharing a map"). The check fails on a picture over 250 KB and warns about a map without one.
 
 ## Seeing a step without the browser
 

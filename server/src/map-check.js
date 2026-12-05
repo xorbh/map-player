@@ -21,6 +21,11 @@ import { orderRange } from './years.js';
 import { checkNames } from '../../tools/lib/names.mjs';
 
 export const ID_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+// A map's address is walkthemap.app/<map-id>, so no map may take the name of a file or folder at the top
+// of the site, or of an address the site's Worker answers (site/worker.js). tools/check.mjs checks that
+// every top-level name the site publishes is listed here.
+export const RESERVED_IDS = new Set(['admin', 'api', 'apple-touch-icon', 'cards', 'css', 'data', 'favicon', 'icons',
+  'index', 'js', 'make', 'makers', 'media', 'my', 'pics', 'share', 'vendor']);
 export const MAX_MAP_BYTES = 90_000;
 
 const ALLOWED_TAGS = new Set(['b', 'i', 'em', 'strong', 'br']);
@@ -106,6 +111,7 @@ export async function checkDraft(input, { mediaOf, fileOnSite, names, livePlaces
   const id = map.id;
   const name = typeof id === 'string' ? id : 'the map';
   if (typeof id !== 'string' || !ID_PATTERN.test(id)) errors.push(`The map's id ${JSON.stringify(id)} should be a few lower-case words joined by dashes, like 'silk-road'.`);
+  else if (RESERVED_IDS.has(id)) errors.push(`The map's id '${id}' is the name of a part of the site (walkthemap.app/${id}): choose another.`);
   if (typeof map.title !== 'string' || !map.title.trim()) errors.push(`${name}: the map needs a title.`);
   if (!Array.isArray(map.steps) || !map.steps.length) errors.push(`${name}: the map needs a list of steps.`);
 

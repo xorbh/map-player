@@ -74,7 +74,7 @@ export async function draftRoutes(path, method, request, env, who) {
   if (act === 'share') {
     await ownDraft(env, who, author, mapId, version);
     const { token, until } = await makeShare(env, mapId, version);
-    return json({ map: mapId, version, share: token, until, link: `./?draft=${mapId}/${version}&share=${token}#${mapId}` });
+    return json({ map: mapId, version, share: token, until, link: `/${mapId}?draft=${mapId}/${version}&share=${token}` });
   }
   if (method === 'GET') return getDraft(env, who, author, mapId, version);
   if (method === 'PUT') return updateDraft(request, env, who, author, mapId, version);
@@ -310,7 +310,7 @@ async function submitDraft(env, who, author, mapId, version) {
   await emailOwner(env, `Map sent in: ${r.map.title || mapId}`,
     `${who.name || author} sent in version ${version} of "${r.map.title || mapId}"${row.base_version ? ` (a change to the map on the site)` : ' (a new map)'}.\n`
     + (row.note ? `\nTheir note: ${row.note}\n` : '')
-    + `\nPreview: ${site}?draft=${mapId}/${version}#${mapId}\nApprove or send it back: ${site}admin#maps\n`);
+    + `\nPreview: ${site}${mapId}?draft=${mapId}/${version}\nApprove or send it back: ${site}admin#maps\n`);
   return json({ map: mapId, version, status: 'submitted', errors: [], warnings: r.warnings });
 }
 

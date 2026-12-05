@@ -24,8 +24,10 @@ The format of maps (scenarios) is documented in README.md. A few rules that are 
   run `npm run build-names` (the check fails when either is stale). Deploy it with `npm run deploy-mcp`.
 - **Hosting** is a Cloudflare Worker (`site/wrangler.jsonc`, README "Hosting"). Everything not in `.assetsignore` is published:
   add anything private there.
-- **Share pages** (`share/<map-id>/`, the card a chat shows for a link): after adding a map or changing its
-  `title`, `contributor`, `description` or `cover`, run `npm run build-share -- <map-id>`. The check fails if it is stale.
+- **Cards in chats** (README, "Sharing a map"): a map's address is `walkthemap.app/<map-id>/<step-id>`, and the site's Worker
+  writes the card a chat shows into the page from D1, so text never goes stale. After adding a map or changing its `cover`,
+  run `npm run build-cards -- <map-id>` for its picture (`cards/<map-id>.jpg`, kept under 250 KB for WhatsApp).
+  A map id can't be a top-level name of the site (`RESERVED_IDS` in `server/src/map-check.js`).
 - **Meanwhile links** between steps of different maps live in `scenarios/links.js`. When a new map
   has dated steps, suggest a few links to steps of existing maps from the same time, each with a
   one-line note for the children.

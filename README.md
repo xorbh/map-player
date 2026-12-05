@@ -26,7 +26,7 @@ It needs the internet: the maps come from the map server (see "Maps on the serve
 | Click | Show a country's or state's name |
 | Drag, scroll | Move and zoom by hand; the next step flies back |
 
-The address bar remembers the map and step (for example `index.html#coffee/seven-beans`), so you can bookmark a starting point or send someone straight to a step. Old links with a step number (`#mughal-empire/3`) still work.
+The address bar remembers the map and step (for example `walkthemap.app/coffee/seven-beans`), so you can bookmark a starting point or send someone straight to a step, and a chat shows a card for the link (see "Sharing a map"). Older links still work and are rewritten: `#coffee/seven-beans`, a step number (`#mughal-empire/3`) and the old share pages (`/share/coffee/#seven-beans`).
 
 ## The maps so far
 
@@ -62,16 +62,18 @@ The address bar remembers the map and step (for example `index.html#coffee/seven
 
 ## Sharing a map
 
-A link with `#` in it opens the right map, but a chat app such as WhatsApp shows no card for it: the app reads the page's title and picture without running the page, and never sees the part after `#`. So every map also has a small **share page**:
+Send the address from the address bar. A chat app such as WhatsApp shows a card for it:
 
 ```
-https://walkthemap.app/share/coffee/            the map
-https://walkthemap.app/share/coffee/#seven-beans   one step of it
+https://walkthemap.app/coffee               the map's title, "Map by …" if it has a contributor, and the start of its description
+https://walkthemap.app/coffee/seven-beans   the step's title with the map's, and the start of the step's caption
 ```
 
-Send that address and the chat shows a card: the map's title, then "Map by …" if it has a contributor and the start of its description, with a picture (the map's `cover`, or a screenshot of its first step). Opening the link goes straight to the map.
+The chat reads the card from the page without running it, so the site's Worker (`site/worker.js`) writes it into `index.html` for each such address, from the live map in D1 (`site/card.js`). A new or changed map gets its card by itself, including maps written on the server. (A link with `#` can't have a card: a chat never sends the part after `#` to the site.)
 
-`npm run build-share` writes the pages and pictures into `share/` from each map's `title`, `contributor`, `description` and `cover`; run it after adding a map or changing any of those (`-- coffee` for one map, `-- --pictures` to make the pictures again). `npm run check` fails when a map's share page is missing or out of date. The site's address is set in `tools/lib/share.mjs`. A chat app keeps the first card it saw for a link for some days, so a changed card may take a while to show.
+The card's picture is `cards/<map-id>.jpg` if there is one, or else the map's `cover`, or else the site's own card (`cards/walkthemap.jpg`). `npm run build-cards` makes the missing pictures from each map's `cover`, or from a screenshot of its first step (`-- coffee` makes one map's again, `-- --pictures` all of them, `-- --site` the site's own). Pictures are kept under 250 KB, since WhatsApp leaves out larger ones; `npm run check` fails on a larger one and warns about a map with none. A chat app keeps the first card it saw for a link for some days, so a changed card may take a while to show (add `?v=2` to the link to see it fresh).
+
+A map's id is its address, so a map can't be called after a part of the site (`admin`, `make`, `cards`, …): `RESERVED_IDS` in `server/src/map-check.js` lists them, and `npm run check` fails if the site publishes a top-level file or folder that isn't on that list.
 
 ## Making a new scenario
 
@@ -80,7 +82,7 @@ Send that address and the chat shows a card: the map's title, then "Map by …" 
 3. Give **every step an `id`** too: a few lower-case words joined by dashes, different from the map's other steps (`id: 'seven-beans'`). Links and the address bar use them. `npm run add-ids` writes any that are missing, made from the step titles; once a step has an id, keep it even if you change the title.
 4. `npm run maps-d1 -- push --local` and reload the page on your computer (see "Maps on the server": the local test server must be running). If a name is misspelt, a red message at the top says so and lists the names that do exist.
 5. Run `node tools/check-names.mjs scenarios/your-file.js` to check every place, country, state, river and historical region name at once, without a browser. Then run `npm run check`. It fails if a map or step has no id, a map file is missing from `scenarios/order.txt`, or a Meanwhile link points nowhere. The same check runs before every commit (`npm install` turns it on) and stops the commit until it passes.
-6. Run `npm run build-share -- your-map-id` to make its share page and card (see "Sharing a map").
+6. Run `npm run build-cards -- your-map-id` to make the picture for its card in chats (see "Sharing a map").
 7. Commit, then `npm run maps-d1 -- push --remote` to put it on the live site.
 
 Each step **inherits** everything from the step before, so you only write what changes. `title`, `caption` and `notes` belong to their own step only. Arrows, markers and labels **add up** from step to step (earlier ones fade a little); write `clear: true` in a step to start them afresh.
@@ -397,7 +399,7 @@ It reads years with `server/src/years.js`, which `npm run check` compares with t
 - **A new picture is pending until the owner approves a map that uses it.** Until then only its drafts show it: the server writes a pass into the picture's path (`pics/s/<pass>/<id>.jpg`, good for 6 to 12 hours) when a draft is read for the preview or the review, and **Maps sent in** shows the new pictures above the changes. Approving makes them open to everyone. A draft read back with passes in it is saved without them.
 - Each person can have 150 pictures that no approved map uses yet. Pictures are never in the repo; `npm run check` accepts `pics/…` in a map pulled from the server.
 
-People's own drawings and photos are uploaded on `my.html` (README, "Map makers"). **Still to do:** clearing out pictures no map uses, and share pages built by the server instead of `share/`.
+People's own drawings and photos are uploaded on `my.html` (README, "Map makers"). **Still to do:** clearing out pictures no map uses, and a card picture for maps written on the server (they get their cover or the site's card for now).
 
 ## The MCP server
 
@@ -496,9 +498,9 @@ Zoomed in so far that the overview would be enlarged more than twice, the player
 
 ## Hosting
 
-The site is served by Cloudflare: a Worker named `walkthemap` whose files are this folder (`site/wrangler.jsonc`; it is kept in `site/` so that wrangler commands run in `server/` never pick it up). Cloudflare serves the files directly. `site/worker.js` runs only for `walkthemap.app/api/…`, which it hands to the voice and map server (`server/`), so the site and its server share one address. **`.assetsignore` lists what is never uploaded**: the server, the tools, the map files and `media/private/`. Anything not listed there is public, so keep private things listed.
+The site is served by Cloudflare: a Worker named `walkthemap` whose files are this folder (`site/wrangler.jsonc`; it is kept in `site/` so that wrangler commands run in `server/` never pick it up). Cloudflare serves the files directly. `site/worker.js` runs for `walkthemap.app/api/…`, which it hands to the voice and map server (`server/`), so the site and its server share one address, and for any address that is not a file: a map's address (`/coffee/seven-beans`) gets `index.html` with the map's card in it (see "Sharing a map"). **`.assetsignore` lists what is never uploaded**: the server, the tools, the map files and `media/private/`. Anything not listed there is public, so keep private things listed.
 
-`npm run deploy-site` uploads the site; with Cloudflare's GitHub connection (below), every push to `main` does it by itself. Old addresses keep working: `index.html#coffee` goes to `/#coffee`, and `admin.html` to `/admin`, keeping anything after `?` or `#`.
+`npm run deploy-site` uploads the site; with Cloudflare's GitHub connection (below), every push to `main` does it by itself. Old addresses keep working: `index.html#coffee` goes to `/#coffee` and on to `/coffee`, `/share/coffee/` to `/coffee`, and `admin.html` to `/admin`, keeping anything after `?` or `#`.
 
 **Setting it up (once).** In `cloudflare.com` → Workers & Pages → `walkthemap` → Settings:
 

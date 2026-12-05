@@ -102,7 +102,7 @@ async function atlas(ctx) {
   return atlasCache.data;
 }
 
-const previewUrl = (map, version) => `${SITE}/?draft=${map}/${version}#${map}`;
+const previewUrl = (map, version) => `${SITE}/${map}?draft=${map}/${version}`;
 const fold = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const plain = (s) => String(s || '').replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
 const wordsOf = (s) => fold(s).split(/[^a-z0-9]+/).filter(Boolean);
@@ -337,7 +337,7 @@ const TOOLS = [
       const [maps, news] = await Promise.all([api(ctx, 'GET', '/me/maps'), api(ctx, 'GET', '/me/news')]);
       return {
         signed_in_as: ctx.email,
-        maps: maps.maps.map((m) => ({ id: m.map, title: m.title, role: m.role, stats: m.stats, authors: m.authors.map((a) => `${a.name} (${a.role})`), link: `${SITE}/#${m.map}` })),
+        maps: maps.maps.map((m) => ({ id: m.map, title: m.title, role: m.role, stats: m.stats, authors: m.authors.map((a) => `${a.name} (${a.role})`), link: `${SITE}/${m.map}` })),
         news: news.news.slice(0, 10).map((n) => ({ text: n.text, at: new Date(n.at).toISOString().slice(0, 10) })),
         page: `${SITE}/my.html`,
       };

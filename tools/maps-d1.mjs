@@ -234,7 +234,7 @@ function pull() {
     fs.writeFileSync(orderFile, lines.join('\n'));
     console.log(`Added ${name} to scenarios/order.txt, above links.js.`);
   }
-  console.log(`Wrote ${target} from version ${row.version} of "${id}". Next: npm run check, and npm run build-share -- ${id}.`);
+  console.log(`Wrote ${target} from version ${row.version} of "${id}". Next: npm run check (and npm run build-cards -- ${id} if its cover changed).`);
 }
 
 // ---------------------------------------------------------------------------

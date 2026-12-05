@@ -47,7 +47,8 @@
         });
   if (draftRequest) {
     draftRequest.catch(() => {});
-    if (!location.hash) history.replaceState(null, '', `${location.pathname}${location.search}#${draftRef[1]}`);
+    // Open at the draft's map unless the address names a map already (/coffee/seven-beans?draft=coffee/8).
+    if (!location.hash && /^\/(index\.html)?$/.test(location.pathname)) history.replaceState(null, '', `/${draftRef[1]}${location.search}`);
   }
 
   const STATUS = { draft: 'a draft', submitted: 'sent in, waiting for review', rejected: 'turned down', live: 'the version on the site', retired: 'an older version' };
@@ -66,7 +67,7 @@
     box.append(text);
     const link = (label, href) => { const a = document.createElement('a'); a.textContent = label; a.href = href; box.append(' ', a); };
     if (d) {
-      if (d.live_version) link('See the live map', `${location.pathname}#${d.map}`);
+      if (d.live_version) link('See the live map', `/${d.map}`);
       if (!d.shared && !d.author) link('My maps', 'my.html');
     } else if (err.signIn && !A.mapsLocal && A.voiceServer) link('Sign in', `${A.voiceServer.replace(/\/+$/, '')}/signin?back=${encodeURIComponent(location.href)}`);
     else if (err.signIn && A.mapsLocal) box.append(' Open admin.html with the test key first.');

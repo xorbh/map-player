@@ -11,7 +11,7 @@ It opens the site on this computer, which must be running (npm run dev-site), so
 from the local test database (put a map there with npm run maps-d1 -- push --local); with --live
 they come from the live server.
 
-It opens http://127.0.0.1:8790/#<map>/<step> in a headless Chromium, waits about 5 seconds for the arrows,
+It opens http://127.0.0.1:8790/<map>/<step> in a headless Chromium, waits about 5 seconds for the arrows,
 markers and pictures to settle, saves a PNG (in a temporary folder unless --out says where; with
 --all, --out is a folder) and prints its path, then lists the page's console errors and warnings
 (the red messages the player shows, such as a misspelt name) and pictures that failed to load.
@@ -74,7 +74,7 @@ def main():
         page.on('requestfailed', lambda r: problems.append((where['step'], f'failed to load: {r.url.replace(url, "")}')))
 
         query = '?server=live' if a.live else ''
-        page.goto(f'{url}{query}#{map_id}/{step}' if step else f'{url}{query}#{map_id}')
+        page.goto(f'{url}{map_id}/{step}{query}' if step else f'{url}{map_id}{query}')
         steps = page.evaluate(
             'async (id) => { if (Atlas.loadMaps) await Atlas.loadMaps(); const s = Atlas.scenarios.find((s) => s.id === id); return s ? s.steps.map((st, i) => st.id || String(i + 1)) : null; }',
             map_id)

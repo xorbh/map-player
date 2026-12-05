@@ -145,7 +145,7 @@
   // The step a recording is on, as a link to the map (a note on a place or picture has no step of its own).
   function mapLink(c) {
     const [kind, ...rest] = c.target.split(':');
-    return `./#${encodeURIComponent(c.map)}${kind === 'step' ? `/${encodeURIComponent(rest.join(':'))}` : ''}`;
+    return `/${encodeURIComponent(c.map)}${kind === 'step' ? `/${encodeURIComponent(rest.join(':'))}` : ''}`;
   }
 
   function clipRow(c, pending) {
@@ -561,7 +561,7 @@
         <td>${change}${behind ? ' <span class="chip red" title="The live map changed since this was written">behind the site</span>' : ''}</td>
         <td>${s.warnings.length ? `<span class="chip amber">${count(s.warnings.length, 'warning')}</span>` : '<span class="chip green">All good</span>'}${pics.length ? ` <span class="chip blue">${count(pics.length, 'new picture')}</span>` : ''}</td>
         <td class="when">${day(s.updated)}</td>
-        <td class="acts"><a href="./?draft=${encodeURIComponent(s.map)}/${s.version}#${encodeURIComponent(s.map)}" target="_blank" rel="noopener">Preview</a><button class="toggle">${open ? 'Hide' : 'Details'}</button><button class="primary approve">Approve</button><button class="danger reject">Turn down</button></td>
+        <td class="acts"><a href="/${encodeURIComponent(s.map)}?draft=${encodeURIComponent(s.map)}/${s.version}" target="_blank" rel="noopener">Preview</a><button class="toggle">${open ? 'Hide' : 'Details'}</button><button class="primary approve">Approve</button><button class="danger reject">Turn down</button></td>
       </tr>
       <tr class="detail" data-key="${keyAttr}"${open ? '' : ' hidden'}><td colspan="6">
         ${s.note ? `<div class="note">From ${esc(s.author)}: ${esc(s.note)}</div>` : ''}
@@ -619,7 +619,7 @@
   async function loadStats() {
     const { stats } = await api('/admin/stats');
     el('stats').innerHTML = stats.length
-      ? stats.map((s) => `<tr><td><a href="./#${encodeURIComponent(s.map)}" target="_blank" rel="noopener"><b>${esc(s.title)}</b></a></td><td>${s.month}</td><td>${s.opens}</td><td>${s.ends}</td><td>${s.notes}</td></tr>`).join('')
+      ? stats.map((s) => `<tr><td><a href="/${encodeURIComponent(s.map)}" target="_blank" rel="noopener"><b>${esc(s.title)}</b></a></td><td>${s.month}</td><td>${s.opens}</td><td>${s.ends}</td><td>${s.notes}</td></tr>`).join('')
       : '<tr><td colspan="5" class="muted">Nothing counted yet.</td></tr>';
   }
   function showTab(name, remember = true) {

@@ -11,7 +11,7 @@
     "preview": "python3 tools/preview.py",
     "find-place": "node tools/find-place.mjs",
     "find-media": "node tools/find-media.mjs",
-    "build-share": "node tools/build-share.mjs",
+    "build-cards": "node tools/build-cards.mjs",
     "prepare": "git config core.hooksPath .githooks || true",
     "maps-d1": "node tools/maps-d1.mjs",
     "deploy-site": "wrangler deploy -c site/wrangler.jsonc",

@@ -186,7 +186,7 @@
     const { news, unread } = await api('/me/news');
     el('news-box').hidden = !news.length;
     el('news').innerHTML = news.slice(0, 12).map((n) => `<li class="${n.read ? '' : 'unread'} ${esc(n.kind)}">
-      <span>${esc(n.text)}</span> <small class="muted">${when(n.at)}${n.map ? ` · <a href="./#${esc(n.map)}">open the map</a>` : ''}</small></li>`).join('');
+      <span>${esc(n.text)}</span> <small class="muted">${when(n.at)}${n.map ? ` · <a href="/${esc(n.map)}">open the map</a>` : ''}</small></li>`).join('');
     if (unread) setTimeout(() => api('/me/news/read', { method: 'POST' }).catch(() => {}), 2500);
   }
 
@@ -205,17 +205,17 @@
       const isMaker = m.role === 'maker' || (me && me.admin);
       const s = m.stats;
       return `<div class="map-row" data-map="${esc(m.map)}">
-        <div class="title"><a href="./#${esc(m.map)}"><b>${esc(m.title || m.map)}</b></a> <span class="chip ${m.role === 'maker' ? 'green' : 'blue'}">${m.role === 'maker' ? 'You made it' : 'Co-author'}</span>${m.hidden ? ' <span class="chip">hidden</span>' : ''}</div>
+        <div class="title"><a href="/${esc(m.map)}"><b>${esc(m.title || m.map)}</b></a> <span class="chip ${m.role === 'maker' ? 'green' : 'blue'}">${m.role === 'maker' ? 'You made it' : 'Co-author'}</span>${m.hidden ? ' <span class="chip">hidden</span>' : ''}</div>
         <div class="stats muted small">Opened <b>${s.opens}</b> time${s.opens === 1 ? '' : 's'}${s.week ? ` (${s.week} this week)` : ''} · followed to the end <b>${s.ends}</b> · voice notes played <b>${s.notes}</b></div>
         <div class="authors small">${m.authors.map((a) => `<span class="person"><img src="${esc(a.picture)}" alt="">${esc(a.name)}${a.role === 'maker' ? ' (maker)' : ''}${(isMaker && a.role !== 'maker') || (a.email === meEmail && a.role !== 'maker') ? ` <button class="x" data-remove="${esc(a.email)}" title="Take ${esc(a.name)} off this map">×</button>` : ''}</span>`).join('')}
           ${isMaker ? `<form class="add-author"><input type="email" placeholder="A co-author's email" required><button class="outline secondary small">Add co-author</button></form>` : ''}</div>
-        <div class="acts"><button class="small" data-start="${esc(m.map)}">Change the words</button> <a class="small" href="./#${esc(m.map)}">Open it</a></div>
+        <div class="acts"><button class="small" data-start="${esc(m.map)}">Change the words</button> <a class="small" href="/${esc(m.map)}">Open it</a></div>
       </div>`;
     }).join('') : '<p class="muted">None yet. <a href="make.html">How to make a map</a>.</p>';
 
     el('drafts').innerHTML = data.drafts.filter((d) => d.status !== 'live').length ? data.drafts.filter((d) => d.status !== 'live').map((d) => {
       const [label, colour] = STATUS[d.status] || [d.status, ''];
-      const preview = `./?draft=${encodeURIComponent(d.map)}/${d.version}#${encodeURIComponent(d.map)}`;
+      const preview = `/${encodeURIComponent(d.map)}?draft=${encodeURIComponent(d.map)}/${d.version}`;
       const behind = d.base_version && d.live_version && d.base_version !== d.live_version;
       return `<div class="draft-row" data-map="${esc(d.map)}" data-version="${d.version}">
         <div class="title"><b>${esc(d.title || d.map)}</b> <span class="chip ${colour}">${label}</span>
@@ -260,7 +260,7 @@
       row.querySelector('[data-start]').onclick = async () => {
         try {
           const r = await api(`/drafts/${map}/start`, { method: 'POST' });
-          location.href = `./?draft=${map}/${r.version}&edit=1#${map}`;
+          location.href = `/${map}?draft=${map}/${r.version}&edit=1`;
         } catch (err) { toast(err.message, true); }
       };
     }

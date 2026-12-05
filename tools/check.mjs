@@ -30,7 +30,9 @@ import { execFileSync } from 'node:child_process';
 import { ROOT, reader, readIfExists, scenarioScripts, scenarioFiles, loadAtlas, ID_PATTERN } from './lib/scenarios.mjs';
 import { stepYears, yearRange as toolsOrderRange } from './lib/years.mjs';
 import { yearRange as serverYearRange, orderRange as serverOrderRange } from '../server/src/years.js';
-import { sharePage, sharePath, cardPath } from './lib/share.mjs';
+import { RESERVED_IDS } from '../server/src/map-check.js';
+import { cardPath, SITE_CARD } from '../site/card.js';
+import { MAX_BYTES as CARD_BYTES } from './build-cards.mjs';
 import { NAMES_FILE, namesJson } from './build-names.mjs';
 import { GUIDE_FILE, guideJson } from './build-mcp-guide.mjs';
 
@@ -79,6 +81,7 @@ const stepName = (st, i) => `step ${i + 1}${st.title ? ` '${short(st.title)}'` :
 if (atlas) {
   for (const sc of atlas.scenarios) {
     if (!ID_PATTERN.test(sc.id)) fail(`${sc._file}: map id "${sc.id}" should be lower-case words joined by dashes.`);
+    if (RESERVED_IDS.has(sc.id)) fail(`${sc._file}: map id "${sc.id}" is the name of a part of the site (walkthemap.app/${sc.id}): choose another.`);
     if (maps.has(sc.id)) fail(`${sc._file}: map id "${sc.id}" is already used by ${maps.get(sc.id)._file}.`);
     maps.set(sc.id, sc);
     const seen = new Set();
@@ -250,15 +253,32 @@ function checkInheritedLayers(sc) {
   });
 }
 
-// Share pages (share/<map-id>/): the card a chat shows for a link. Written by  npm run build-share.
-function checkShare(sc) {
+// Card pictures (cards/<map-id>.jpg): the picture on the card a chat shows for a link to the map
+// (site/card.js; README, "Sharing a map"). Made by  npm run build-cards.
+function checkSharePicture(sc) {
   if (!sc.id) return;
-  let page = null;
-  try { page = read(sharePath(sc.id)); } catch { /* not there */ }
-  const fix = `Run  npm run build-share -- ${sc.id}${staged ? '  and git add share/' : ''}`;
-  if (page == null) return fail(`${sc.id}: no share page (${sharePath(sc.id)}). ${fix}`);
-  if (page !== sharePage(sc)) fail(`${sc.id}: its share page is out of date (title, contributor or description changed). ${fix}`);
-  if (!fileExists(cardPath(sc.id))) fail(`${sc.id}: no card picture (${cardPath(sc.id)}). ${fix}`);
+  const f = cardPath(sc.id);
+  if (!fileExists(f)) return warnFor(sc, `${sc.id}: no card picture (${f}), so a link to it in a chat shows ${sc.cover && !isPrivate(sc.cover) ? 'its cover' : "the site's own card"}. Run  npm run build-cards -- ${sc.id}`);
+  checkCardSize(f, `npm run build-cards -- ${sc.id}`);
+}
+function checkCardSize(f, fix) {
+  const bytes = fs.existsSync(path.join(ROOT, f)) ? fs.statSync(path.join(ROOT, f)).size : 0;
+  if (bytes > CARD_BYTES) fail(`${f} is ${Math.round(bytes / 1024)} KB: chats leave out pictures over about 300 KB. Run  ${fix}`);
+}
+
+// Every name at the top of the site must be kept from map ids (server/src/map-check.js, RESERVED_IDS),
+// since a map's address is walkthemap.app/<map-id>. What .assetsignore keeps off the site doesn't count.
+function checkSiteNames() {
+  const ignored = (readIfExists(read, '.assetsignore') || '').split('\n').map((l) => l.trim().replace(/\/$/, '')).filter((l) => l && !l.startsWith('#'));
+  const skip = (name) => name.startsWith('.') || ignored.some((p) => (p.startsWith('*.') ? name.endsWith(p.slice(1)) : p === name));
+  for (const name of fs.readdirSync(ROOT)) {
+    const base = name.replace(/\.[^.]+$/, '');
+    if (!skip(name) && ID_PATTERN.test(base) && !RESERVED_IDS.has(base)) {
+      fail(`The site publishes ${name}, so a map called "${base}" would hide it: add '${base}' to RESERVED_IDS in server/src/map-check.js.`);
+    }
+  }
+  if (!fileExists(SITE_CARD)) fail(`There is no ${SITE_CARD} (the site's own card). Run  npm run build-cards -- --site`);
+  else checkCardSize(SITE_CARD, 'npm run build-cards -- --site');
 }
 
 // ---------------------------------------------------------------------------
@@ -292,9 +312,10 @@ if (atlas) {
     checkIcons(sc);
     checkTimeOrder(sc);
     checkInheritedLayers(sc);
-    checkShare(sc);
+    checkSharePicture(sc);
   }
   checkServerYears(atlas);
+  checkSiteNames();
 }
 
 // The names the map server checks drafts against are built from data/ and js/places.js.
