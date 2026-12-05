@@ -179,6 +179,54 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Who can make maps: the Cloudflare Access policy, read and changed by the server (src/people.js)
+
+  let listOk = false;   // the server can read and change the policy
+  async function loadPeople() {
+    let data;
+    try { data = await api('/admin/people'); } catch (err) { el('people').innerHTML = `<p class="empty">${esc(err.message)}</p>`; return; }
+    const { people, policy } = data;
+    listOk = policy.ok;
+    if (policy.name) el('policy-name').textContent = policy.name;
+    const ago = (ms) => {
+      if (!ms) return 'never signed in yet';
+      const d = Math.floor((Date.now() - ms) / 86400000);
+      return `signed in ${d < 1 ? 'today' : d === 1 ? 'yesterday' : d < 30 ? `${d} days ago` : day(ms)}`;
+    };
+    const row = (p) => `<div class="person${p.onList ? '' : ' off'}" data-email="${esc(p.email)}">
+        <span class="avatar">${esc(p.email[0].toUpperCase())}</span>
+        <div class="who"><b>${esc(p.email)}</b>${p.owner ? ' <span class="tag">owner</span>' : ''}
+          <div class="muted">${p.onList ? ago(p.lastSeen) : 'not on the list any more'}${p.via === 'mcp' ? ' · through Claude' : ''}${p.live ? ` · ${p.live} map${p.live > 1 ? 's' : ''} live` : ''}${p.drafts ? ` · ${p.drafts} draft${p.drafts > 1 ? 's' : ''}` : ''}</div></div>
+        ${listOk && p.onList && !p.owner ? '<button class="outline secondary remove">Remove</button>' : ''}
+        ${listOk && !p.onList ? '<button class="outline secondary readd">Let in again</button>' : ''}
+      </div>`;
+    el('people').innerHTML = (policy.ok ? '' : `<p class="note">Can't read the list from Cloudflare: ${esc(policy.error)} Until then it shows only who has signed in, and letting people in is done in Cloudflare (Zero Trust → Access → Policies).</p>`)
+      + (people.length ? people.map(row).join('') : '<p class="empty">Nobody yet.</p>')
+      + (policy.others && policy.others.length ? `<p class="muted">The list also lets in: ${policy.others.map(esc).join(', ')}.</p>` : '')
+      + (policy.ok ? `<form class="add-person"><input type="email" placeholder="Email to let in" required> <button>Let in</button></form>` : '');
+    for (const r of el('people').querySelectorAll('.person')) {
+      const email = r.dataset.email;
+      const rm = r.querySelector('.remove');
+      if (rm) rm.onclick = async () => {
+        if (rm.dataset.sure !== '1') { rm.dataset.sure = '1'; rm.textContent = 'Remove: sure?'; return; }
+        try { await post('/admin/people/remove', { email }); say(`${email} can no longer sign in.`); loadPeople(); } catch (err) { say(err.message, true); }
+      };
+      const again = r.querySelector('.readd');
+      if (again) again.onclick = () => letIn(email);
+    }
+    const form = el('people').querySelector('.add-person');
+    if (form) form.onsubmit = (ev) => { ev.preventDefault(); letIn(form.querySelector('input').value.trim()); };
+  }
+
+  async function letIn(email, ask) {
+    try {
+      await post('/admin/people', { email, ask: ask && ask.id });
+      say(`${email} can now sign in and make maps.`);
+      await Promise.all([loadPeople(), loadAsks()]);
+    } catch (err) { say(err.message, true); }
+  }
+
+  // ---------------------------------------------------------------------------
   // Asking to make maps (make.html → /access-requests)
 
   async function loadAsks() {
@@ -189,7 +237,7 @@
     el('asks').innerHTML = (waiting.length ? waiting.map((a) => `<div class="ask" data-id="${esc(a.id)}">
         <div><b>${esc(a.name)}</b> · <span class="email">${esc(a.email)}</span> <button class="outline secondary copy" title="Copy the email">Copy</button> <span class="muted">· ${day(a.created_at)}</span></div>
         ${a.about ? `<div class="note">${esc(a.about)}</div>` : ''}
-        <div class="acts"><button class="added">Added</button> <a href="${esc(welcome(a))}">Write to them</a> <button class="outline danger dismiss">Turn down</button></div>
+        <div class="acts">${listOk ? '<button class="let-in">Let in</button>' : '<button class="added" title="After adding the email in Cloudflare">Added</button>'} <a href="${esc(welcome(a))}">Write to them</a> <button class="outline danger dismiss">Turn down</button></div>
       </div>`).join('') : '<p class="empty">Nobody waiting.</p>')
       + (added.length ? `<details><summary class="muted">Let in lately (${added.length})</summary>${added.map((a) => `<div class="decided"><b>${esc(a.name)}</b> <span class="muted">${esc(a.email)} · ${day(a.decided_at)}</span></div>`).join('')}</details>` : '');
     for (const row of el('asks').querySelectorAll('.ask')) {
@@ -198,7 +246,8 @@
       const decide = async (action) => {
         try { await post(`/admin/access-requests/${a.id}`, { action }); say(action === 'added' ? `Marked ${a.name} as let in.` : 'Turned down: the ask is deleted.'); loadAsks(); } catch (err) { say(err.message, true); }
       };
-      row.querySelector('.added').onclick = () => decide('added');
+      if (row.querySelector('.added')) row.querySelector('.added').onclick = () => decide('added');
+      if (row.querySelector('.let-in')) row.querySelector('.let-in').onclick = () => letIn(a.email, a);
       row.querySelector('.dismiss').onclick = () => decide('dismiss');
     }
   }
@@ -496,7 +545,7 @@
     el('signin-state').classList.toggle('on', canSignIn);
     el('signin-explain').innerHTML = canSignIn
       ? `<p>People whose email is on your Cloudflare Access list press the person button in the bar at the bottom of a map, then <b>Sign in</b>. Cloudflare emails them a code. Once in, they can record on any map and hear family-only notes.</p>
-         <p class="muted">The list is kept in Cloudflare, not here: add or remove an email in Zero Trust → Access → your application's policy. Someone you remove can't sign in again, and a browser they used stops within a week.</p>`
+         <p class="muted">Add or remove people under <b>Who can make maps</b> above (it changes the Cloudflare Access policy for you). Someone you remove can't sign in again, and a browser they used stops within a week.</p>`
       : `<p>Not switched on for this voice server, so for now people get in with an invite link (below).</p>
          <p class="muted">With sign-in, family members use their email instead of a link: Cloudflare sends them a code and lets in only the emails on your list. README.md has the steps, under "Setting up sign-in with Cloudflare Access".</p>`;
   }
@@ -528,7 +577,7 @@
       if (!TABS.includes(asked)) showTab(el('pending-count').textContent ? 'waiting' : 'playing', false);
     }).catch((err) => say(err.message, true));
     loadInvites().catch((err) => say(err.message, true));
-    loadAsks().catch((err) => { if (err.status !== 404) say(err.message, true); });
+    loadPeople().then(loadAsks).catch((err) => { if (err.status !== 404) say(err.message, true); });
     loadSubmissions().catch((err) => {
       // A server from before maps could be written there (not yet deployed): no tab, no alarm.
       if (err.status === 404) { document.querySelector('.tabs [data-tab=maps]').hidden = true; return; }

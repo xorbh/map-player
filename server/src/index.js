@@ -21,6 +21,7 @@ import { mapRoutes } from './maps.js';
 import { draftRoutes, adminMapRoutes } from './map-drafts.js';
 import { pictureRoutes } from './pictures.js';
 import { accessRequestRoutes } from './access-requests.js';
+import { peopleRoutes, noteSeen } from './people.js';
 
 const MAX_BYTES = 6 * 1024 * 1024;   // about 10 minutes of voice; a step needs one or two
 const MAX_SECONDS = 300;
@@ -89,6 +90,8 @@ async function route(request, env) {
     if (mapReview) return mapReview;
     const asks = await accessRequestRoutes(path, m, request, env, who);
     if (asks) return asks;
+    const people = await peopleRoutes(path, m, request, env, who);   // who can make maps (src/people.js)
+    if (people) return people;
   }
   throw httpError(404, 'Not found');
 }
@@ -100,12 +103,18 @@ async function identify(request, env) {
   const auth = request.headers.get('Authorization') || '';
   const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
   if (!token) return { anon: true };
-  if (token.startsWith('s.')) return person(await readSession(token, env), env);
+  if (token.startsWith('s.')) {
+    const email = await readSession(token, env);
+    await noteSeen(env, email, 'site');
+    return person(email, env);
+  }
   // The MCP server (mcp/) passes on the Access sign-in of the person using it: "a.<Access JWT>",
   // made for the MCP's own Access application (ACCESS_MCP_AUD).
   if (token.startsWith('a.')) {
     if (!env.ACCESS_MCP_AUD || !env.ACCESS_TEAM_DOMAIN) throw httpError(401, 'The MCP server is not set up here.');
-    return person(await verifyAccess(token.slice(2), env, env.ACCESS_MCP_AUD), env);
+    const email = await verifyAccess(token.slice(2), env, env.ACCESS_MCP_AUD);
+    await noteSeen(env, email, 'mcp');
+    return person(email, env);
   }
   // ADMIN_KEY is set only in server/.dev.vars, for testing on this computer.
   if (env.ADMIN_KEY && token.length >= 16 && (await sameSecret(token, env.ADMIN_KEY))) {
@@ -166,6 +175,7 @@ async function signIn(request, url, env) {
   if (!allowed.includes(back.origin)) throw httpError(400, 'Sign-in can only go back to the map site.');
 
   const email = await accessEmail(request, env);
+  await noteSeen(env, email, 'site');
   back.searchParams.set('signin', await makeSession(email, env));
   return new Response(null, { status: 302, headers: { Location: back.toString(), 'Cache-Control': 'no-store' } });
 }

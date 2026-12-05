@@ -22,6 +22,12 @@ ACCESS_AUD = "57d28c305b01d381fabe044a1e1ace48a906ec3a528446ca7502e6e9494426f7"
 # "Walk the Map MCP" (mcp.walkthemap.app, README "The MCP server")
 ACCESS_MCP_AUD = "e715a76dca4a91b53caaf90402a6aa72067ccd9e46e2a4bbe94032baf344ea9f"
 
+# Who can make maps (People in admin.html, src/people.js): the Access policy of this name is the list.
+# admin.html reads and changes it through the Cloudflare API with the secret
+#   npx wrangler secret put CF_ACCESS_API_TOKEN   (an account token: "Access: Apps and Policies", Edit)
+ACCESS_POLICY_NAME = "Walk the Map writers"
+CF_ACCOUNT_ID = "c1f88f1339c5b4c583131ae165c9a663"
+
 [[r2_buckets]]
 binding = "AUDIO"
 bucket_name = "map-voices"

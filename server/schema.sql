@@ -192,6 +192,15 @@ CREATE TABLE IF NOT EXISTS access_requests (
 CREATE INDEX IF NOT EXISTS access_requests_by_status ON access_requests (status, created_at);
 CREATE INDEX IF NOT EXISTS access_requests_by_email ON access_requests (email, status);
 
+-- Who has signed in, and when (src/people.js). The list of who MAY sign in is the Cloudflare Access
+-- policy itself; this only adds when each person was last seen, for People in admin.html.
+CREATE TABLE IF NOT EXISTS people (
+  email       TEXT PRIMARY KEY,
+  first_seen  INTEGER NOT NULL,
+  last_seen   INTEGER NOT NULL,
+  last_via    TEXT                         -- site | mcp
+);
+
 -- Small facts about the maps as a whole, such as the hash of the Meanwhile links.
 CREATE TABLE IF NOT EXISTS site_meta (
   key    TEXT PRIMARY KEY,

@@ -120,9 +120,15 @@
 
     <!-- 4. Who may record -->
     <div class="pane" data-pane="people" hidden>
-      <h3>Asking to make maps</h3>
+      <h3>Who can make maps</h3>
       <div class="explain">
-        <p>People ask on <a href="make.html" target="_blank">make.html</a>. To let someone in, add their email to the Access policy <b>Walk the Map writers</b> (Cloudflare → Zero Trust → Access → Policies), press <b>Added</b>, and write to them: they can then sign in on the site and add Walk the Map to Claude (make.html has the steps). <b>Turn down</b> deletes the ask.</p>
+        <p>The people on this list can sign in on the site, record, and make maps with Claude. It is the Cloudflare Access policy <b id="policy-name">Walk the Map writers</b>, read straight from Cloudflare, so it is always the real list.</p>
+      </div>
+      <div class="box" id="people"></div>
+
+      <h3>Asking to join</h3>
+      <div class="explain">
+        <p>People ask on <a href="make.html" target="_blank">make.html</a>. <b>Let in</b> puts them on the list above; then <b>Write to them</b> (make.html has the steps). <b>Turn down</b> deletes the ask.</p>
       </div>
       <div class="box" id="asks"></div>
 
