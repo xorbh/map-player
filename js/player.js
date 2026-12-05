@@ -2370,9 +2370,10 @@
   let started = false;
   function start() {
     started = true;
-    if (A.mapsError) warn(A.mapsError);
+    // When the map server can't be reached but the files gave maps, they play as usual (the
+    // console says so); only with no maps at all is there something to tell the room.
     if (!A.scenarios.length) {
-      if (!A.mapsError) warn('There are no maps to show.');
+      warn(A.mapsError ? `${A.mapsError} Check the internet connection and reload.` : 'There are no maps to show.');
       return;
     }
     indexYears();
