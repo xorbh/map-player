@@ -5,6 +5,7 @@
 //
 //   node tools/check-names.mjs scenarios/my-map.js [more files]
 //   node tools/check-names.mjs --history 1700     the region names in that year's borders
+//   node tools/check-names.mjs --cliopatria 1545  the names in Cliopatria's borders for any year (-323 for 323 BCE)
 //   node tools/check-names.mjs --deserts          the names of the deserts
 import fs from 'node:fs';
 import path from 'node:path';
@@ -23,7 +24,30 @@ if (fs.existsSync(path.join(ROOT, 'js/templates.js'))) run('js/templates.js'); /
 for (const f of fs.readdirSync(path.join(ROOT, 'data'))) if (f.endsWith('.js') && !['relief.js', 'geology.js'].includes(f)) run(`data/${f}`);
 const A = ctx.Atlas;
 
+// Cliopatria's borders for any year (data/cliopatria/<start>.js, one file a period), read only when asked.
+// Keep the periods in step with tools/build-data.mjs and js/player.js.
+const CLIOPATRIA_ERAS = [[-3400, -1001], [-1000, -1], [0, 499], [500, 999], [1000, 1299], [1300, 1499], [1500, 1699], [1700, 1849], [1850, 2024]];
+const yearNumber = (y) => (typeof y === 'string' && /^bc\d+$/i.test(y) ? -Number(y.slice(2)) : Number(y));
+function cliopatriaNames(year) {
+  const n = yearNumber(year);
+  const era = CLIOPATRIA_ERAS.find(([a, b]) => n >= a && n <= b);
+  if (!era) return null;
+  if (!A.data[`cliopatria-${era[0]}`]) {
+    const f = `data/cliopatria/${era[0]}.js`;
+    if (!fs.existsSync(path.join(ROOT, f))) return null;
+    run(f);
+  }
+  const rows = A.data[`cliopatria-${era[0]}`].objects.polities.geometries.map((g) => g.properties);
+  return new Set(rows.filter((r) => r.from <= n && n <= r.to).map((r) => r.name));
+}
+
 const args = process.argv.slice(2);
+if (args[0] === '--cliopatria') {
+  const names = cliopatriaNames(args[1]);
+  if (!names) { console.log(`No Cliopatria borders for ${args[1]}: they cover -3400 to 2024 (npm run build-data -- cliopatria makes them).`); process.exit(1); }
+  console.log([...names].sort().join('\n'));
+  process.exit(0);
+}
 if (args[0] === '--deserts') {
   console.log(listsFromAtlas(A).deserts.join('\n'));
   process.exit(0);
@@ -36,7 +60,7 @@ if (args[0] === '--history') {
 }
 
 for (const f of args) run(f);
-const lists = prepare(listsFromAtlas(A));   // after the maps ran, so the places they add count
+const lists = prepare({ ...listsFromAtlas(A), cliopatria: cliopatriaNames });   // after the maps ran, so the places they add count
 let problems = 0;
 for (const sc of A.scenarios) {
   const p = (msg) => { problems++; console.log(`${sc.id}, ${msg}`); };

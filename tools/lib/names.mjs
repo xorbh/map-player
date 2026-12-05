@@ -8,8 +8,13 @@
 //   lists = { places: { name: [lon, lat] }, countries, states, continents, rivers, deserts: [names],
 //             history: { 1700: [names and rulers] }, routes: { name: { from, to, via } } }
 //   checkNames(map, lists) → ['step 3 (delhi): unknown place "Dilli" (…)', …]
+//   lists.cliopatria(year) → Set of names in Cliopatria's borders that year (optional: tools/check-names.mjs
+//   gives it; without it, history.source 'cliopatria' checks only that the year is covered)
 
 const set = (v) => (v instanceof Set ? v : new Set(v || []));
+// Cliopatria's borders (data/cliopatria) cover these years; 'bc323' is -323, as in js/atlas.js.
+export const CLIOPATRIA_YEARS = [-3400, 2024];
+export const yearNumber = (y) => (typeof y === 'string' && /^bc\d+$/i.test(y) ? -Number(y.slice(2)) : Number(y));
 
 export function prepare(lists) {
   return {
@@ -21,12 +26,13 @@ export function prepare(lists) {
     deserts: set(lists.deserts),
     history: new Map(Object.entries(lists.history || {}).map(([y, names]) => [String(y), set(names)])),
     routes: lists.routes || {},
+    cliopatria: typeof lists.cliopatria === 'function' ? lists.cliopatria : null,
   };
 }
 
 export function checkNames(sc, lists) {
   const L = lists.countries instanceof Set ? lists : prepare(lists);
-  const { places, countries, states, continents, rivers, deserts, history, routes } = L;
+  const { places, countries, states, continents, rivers, deserts, history, routes, cliopatria } = L;
   const years = () => [...history.keys()].join(', ');
   const out = [];
   const p = (where, msg) => out.push(`${where}: ${msg}`);
@@ -62,7 +68,13 @@ export function checkNames(sc, lists) {
       for (const n of [].concat(s.view.countries || [])) if (!countries.has(n) && !states.has(n)) p(where, `unknown country "${n}" in view`);
       if (s.view.center) checkPlace(where, s.view.center);
     }
-    if (s.history) {
+    if (s.history && s.history.source === 'cliopatria') {
+      const n = yearNumber(s.history.year);
+      const [from, to] = CLIOPATRIA_YEARS;
+      const names = n >= from && n <= to && cliopatria ? cliopatria(s.history.year) : null;
+      if (!(n >= from && n <= to)) p(where, `no Cliopatria borders for ${s.history.year} (they cover ${from} to ${to})`);
+      else if (names) for (const k of Object.keys(s.history.colors || {})) if (!names.has(k)) p(where, `"${k}" is not in Cliopatria's ${s.history.year} borders (node tools/check-names.mjs --cliopatria ${s.history.year} lists them)`);
+    } else if (s.history) {
       const names = history.get(String(s.history.year));
       if (!names) p(where, `no historical borders for ${s.history.year}. Years: ${years()}`);
       else for (const n of Object.keys(s.history.colors || {})) if (!names.has(n)) p(where, `"${n}" is not in the ${s.history.year} borders (the names list has them)`);

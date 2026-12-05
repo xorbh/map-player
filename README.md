@@ -437,14 +437,25 @@ Set up for walkthemap.app on 5 Dec 2026.
 
 These borders come from [historical-basemaps](https://github.com/aourednik/historical-basemaps) (GPL-3.0). They are approximate, and some regions have odd names (1783 has an East India Company territory called "India"; rename it with `names`). Check them against a book before you teach from them.
 
+**Borders for any year, worldwide.** Add `source: 'cliopatria'` and `history.year` can be any year from 3400 BCE to 2024, anywhere in the world:
+
+```js
+history: { year: 1545, source: 'cliopatria', colors: { 'Sur Empire': 'red', 'Mughal Empire': 'green' } }
+history: { year: -323, source: 'cliopatria', colors: { '(Macedonian Empire)': 'gold' } }   // 323 BCE (or 'bc323')
+```
+
+`colors`, `names`, `others` and `labels` work as above. `node tools/check-names.mjs --cliopatria 1545` lists that year's names; some are in brackets, like `'(Macedonian Empire)'`, and must be written that way. The borders come in nine periods (`data/cliopatria/<first year>.js`, 0.1 to 2.4 MB each). A map fetches only the periods its steps use, when it opens, so other maps load no faster or slower than before. They work offline too.
+
+These come from [Cliopatria](https://github.com/Seshat-Global-History-Databank/cliopatria) (Seshat Global History Databank, CC BY 4.0), simplified. Like the packs above they are approximate and need checking against a book: Cliopatria puts the Mughals in Punjab in 1545, when Humayun was in exile in Persia and his brother held Kabul. For today's borders keep using the normal map, which draws India's boundary as the Survey of India does.
+
 ## Rebuilding the data
 
 The data packs in `data/` are already built. To add history years or a new region, edit `HISTORY` in `tools/build-data.mjs`, then:
 
 ```
 npm install          # once
-npm run build-data   # downloads into .cache/raw (≈70 MB, skipped if already there), writes data/*.js
-npm run build-data -- deserts   # only some packs: base, rivers, deserts, history
+npm run build-data   # downloads into .cache/raw (≈120 MB with Cliopatria, skipped if already there), writes data/*.js
+npm run build-data -- deserts   # only some packs: base, rivers, deserts, history, cliopatria
 ```
 
 Add a `<script>` line for any new pack in `index.html`. The base map uses Natural Earth's India point-of-view edition, with Jammu and Kashmir and Ladakh completed to the official boundary.
@@ -490,6 +501,7 @@ All done on 5 December 2026. The zone also has **Always Use HTTPS** on (SSL/TLS 
 This project is licensed under the **GNU GPL v3** (see `LICENSE`), because it includes data derived from a GPL-3.0 dataset. You may use, change and share it, including your own scenarios, as long as what you share stays under the same licence.
 
 - Historical borders: [aourednik/historical-basemaps](https://github.com/aourednik/historical-basemaps), GPL-3.0. Approximate.
+- Borders for any year (`data/cliopatria/`): [Cliopatria](https://github.com/Seshat-Global-History-Databank/cliopatria), Seshat Global History Databank, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Simplified and split into periods. Approximate.
 - Modern countries, states, rivers and deserts: [Natural Earth](https://www.naturalearthdata.com/), public domain (India point-of-view edition).
 - Pictures in `media/`: public domain or free licences, credited on each card and in each folder's `CREDITS.md`.
 - Libraries in `vendor/`: [D3](https://d3js.org) and [topojson-client](https://github.com/topojson/topojson-client) by Mike Bostock, ISC licence. The admin page's base style sheet is [Pico CSS](https://picocss.com), MIT licence; its own styles are in `css/admin.css`.
