@@ -17,6 +17,13 @@
     // Only these go through worker.js; every other address is a file, served as it is.
     "run_worker_first": ["/api", "/api/*"]
   },
+  // The addresses it answers on. Cloudflare keeps their DNS records and certificates. The
+  // workers.dev address stays on as a test address.
+  "workers_dev": true,
+  "routes": [
+    { "pattern": "walkthemap.app", "custom_domain": true },
+    { "pattern": "www.walkthemap.app", "custom_domain": true }
+  ],
   // The voice and map server (server/), reached as walkthemap.app/api/… without leaving the site.
   "services": [{ "binding": "API", "service": "map-voices" }]
 }

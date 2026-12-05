@@ -324,7 +324,7 @@ Put that address in `js/voices-config.js` (`Atlas.voiceServer = 'https://map-voi
 Cloudflare Access is free for up to 50 people. It guards one address of the voice server, `/signin`; the rest stays open so the public maps keep playing notes. The server checks Cloudflare's signature on every sign-in, so nobody gets in by going around Access.
 
 1. In the Cloudflare dashboard open **Zero Trust**. The first time, it asks for a team name (your login page becomes `your-team.cloudflareaccess.com`) and a plan: choose Free.
-2. **Access → Applications → Add an application → Self-hosted.** Give it a name, set the session to a month, and for the address use the voice server's domain (`map-voices.….workers.dev`) with the path `signin`. Guard only that path: if Access covers the whole server, the public maps can no longer fetch notes.
+2. **Access → Applications → Add an application → Self-hosted.** Give it a name, set the session to a month, and for the address use `walkthemap.app` with the path `api/signin` (the site hands `/api` to the voice server). Guard only that path: if Access covers the whole server, the public maps can no longer fetch notes.
 3. Add a policy: action **Allow**, include **Emails**, and list each person's email. The one-time code by email is on already; you can add Google as a login method in Zero Trust's settings.
 4. Copy the application's **Application Audience (AUD) tag** from its page. Put it and the team domain in `server/wrangler.toml` (`ACCESS_AUD`, `ACCESS_TEAM_DOMAIN = "your-team.cloudflareaccess.com"`). Neither is a secret.
 5. In `server/`:
@@ -425,7 +425,7 @@ The site is served by Cloudflare: a Worker named `walkthemap` whose files are th
 1. **Builds → Connect** the GitHub repo, branch `main`, deploy command `npx wrangler deploy -c site/wrangler.jsonc` (no build command). Pushes to `main` then publish the site.
 2. In the `walkthemap.app` zone's **DNS → Records**, delete the records for `walkthemap.app` and `www` that point at GitHub Pages (A, AAAA or CNAME). Then at once, back in the Worker: **Domains & Routes → Add → Custom domain**: `walkthemap.app`, then `www.walkthemap.app`. Cloudflare makes the new records and the certificate; the site is away for a minute or so in between.
 
-GitHub Pages can stay switched on with its `CNAME` file: old `xorworks.com/map-player/` links still go through GitHub, which sends them on to walkthemap.app.
+Done on 5 December 2026, except the GitHub connection: until it is set up, run `npm run deploy-site` after pushing. GitHub Pages stays switched on with its `CNAME` file only so that old `xorworks.com/map-player/` links still go through GitHub, which sends them on to walkthemap.app.
 
 ## How it is built
 
