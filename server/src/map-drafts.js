@@ -7,7 +7,7 @@
 //   rejected   turned down, with a note; the author can change it and send it again
 //   live       approved: on the site      retired  was live once
 //
-// Routes for someone signed in (or the admin key):
+// Routes for someone signed in (or the test key on this computer):
 //   GET    /drafts                       my maps: drafts, sent in, turned down and approved
 //   POST   /drafts                       { map, places, note } → a new draft, checked
 //   GET    /drafts/:map/:version         one of mine (the owner may read any)

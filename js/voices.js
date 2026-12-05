@@ -31,7 +31,7 @@
 
   const A = window.Atlas;
   const KEY_TOKEN = 'map-voices:token';    // an invite's secret or a sign-in pass, kept on this browser
-  const KEY_ADMIN = 'map-voices:admin';    // the admin key, if you saved it on admin.html
+  const KEY_ADMIN = 'map-voices:admin';    // the test key saved on admin.html, on this computer only
   const KEY_SERVER = 'map-voices:server';  // for testing against a local server
   const KEY_CONSENT = 'map-voices:consent';
   const KEY_AUTO = 'map-voices:autoplay';  // 'off' when someone switched playing-by-itself off
@@ -39,6 +39,7 @@
   const MAX_SECONDS = 300;
 
   const server = (localStorage.getItem(KEY_SERVER) || A.voiceServer || '').replace(/\/+$/, '');
+  if (!A.mapsLocal) localStorage.removeItem(KEY_ADMIN);   // the live server takes no key
 
   // An invite link, or coming back from signing in, puts a secret in the address once;
   // keep it and take it out of the address.

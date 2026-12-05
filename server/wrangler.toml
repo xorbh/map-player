@@ -1,8 +1,8 @@
 # The voice server: a Cloudflare Worker that takes recordings from invited people,
 # keeps them in R2 until you approve them, and tells the map player which ones to play.
-# Setup steps are in README.md ("Voices"). The admin key is a secret: set it with
-#   npx wrangler secret put ADMIN_KEY
-# and never write it in this file.
+# Setup steps are in README.md ("Voices"). You open admin.html by signing in (Cloudflare Access,
+# with your email in the ADMIN_EMAILS secret). Don't set an ADMIN_KEY secret here: a key would
+# open the server without Access. It belongs only in server/.dev.vars, for testing locally.
 name = "map-voices"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
@@ -16,8 +16,8 @@ ALLOWED_ORIGINS = "https://walkthemap.app,https://www.walkthemap.app,https://xor
 # is the long tag on the Access application's page. Neither is a secret. The secrets are set with
 #   npx wrangler secret put SESSION_SECRET     (a long random text; changing it signs everyone out)
 #   npx wrangler secret put ADMIN_EMAILS       (your email; more than one with commas)
-ACCESS_TEAM_DOMAIN = ""
-ACCESS_AUD = ""
+ACCESS_TEAM_DOMAIN = "xorworks.cloudflareaccess.com"
+ACCESS_AUD = "57d28c305b01d381fabe044a1e1ace48a906ec3a528446ca7502e6e9494426f7"
 
 [[r2_buckets]]
 binding = "AUDIO"

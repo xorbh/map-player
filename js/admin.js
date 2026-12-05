@@ -1,10 +1,14 @@
 // The admin page for voice notes (admin.html): approve recordings and make invite links.
 // It talks to the voice server as you: signed in through Cloudflare Access with an email the
-// server lists as an admin, or with the admin key. Either stays in this browser's storage.
+// server lists as an admin (ADMIN_EMAILS). The sign-in pass stays in this browser's storage.
+// On this computer (npm run dev-site), where Access can't sign anyone in, a test key opens it
+// instead: the ADMIN_KEY in server/.dev.vars. The live server has no key.
 (() => {
   'use strict';
 
-  const KEY_ADMIN = 'map-voices:admin';
+  const KEY_ADMIN = 'map-voices:admin';   // the test key, on this computer only
+  const localTest = !!Atlas.mapsLocal;
+  if (!localTest) localStorage.removeItem(KEY_ADMIN);   // a key saved before keys were switched off
   const KEY_TOKEN = 'map-voices:token';   // the sign-in pass, shared with the maps page (js/voices.js)
 
   // Coming back from signing in puts the pass in the address once; keep it and take it out.
@@ -447,7 +451,7 @@
     el('signin-explain').innerHTML = canSignIn
       ? `<p>People whose email is on your Cloudflare Access list press <b>Sign in</b> at the top of the <b>?</b> page on a map. Cloudflare emails them a code. Once in, they can record on any map and hear family-only notes.</p>
          <p class="muted">The list is kept in Cloudflare, not here: add or remove an email in Zero Trust → Access → your application's policy. Someone you remove can't sign in again, and a browser they used stops within a week.</p>`
-      : `<p>Not switched on for this voice server, so for now people get in with an invite link (below) or the admin key.</p>
+      : `<p>Not switched on for this voice server, so for now people get in with an invite link (below).</p>
          <p class="muted">With sign-in, family members use their email instead of a link: Cloudflare sends them a code and lets in only the emails on your list. README.md has the steps, under "Setting up sign-in with Cloudflare Access".</p>`;
   }
 
@@ -464,7 +468,7 @@
       // A sign-in that has run out is no use: forget it so "Sign in" shows again.
       if (err.status === 401 && !localStorage.getItem(KEY_ADMIN) && pass()) localStorage.removeItem(KEY_TOKEN);
       showSignedIn();
-      say(err.status === 401 && localStorage.getItem(KEY_ADMIN) ? 'That admin key is not right.' : err.message, true);
+      say(err.status === 401 && localStorage.getItem(KEY_ADMIN) ? 'That test key is not right.' : err.message, true);
       return;
     }
     el('key').value = '';
@@ -486,7 +490,7 @@
   }
 
   el('key-save').onclick = () => {
-    if (!el('key').value.trim()) return;
+    if (!localTest || !el('key').value.trim()) return;
     localStorage.setItem(KEY_ADMIN, el('key').value.trim());
     open();
   };
@@ -506,15 +510,18 @@
     const open = !el('app').hidden;
     el('sign-in').hidden = open;
     el('who-line').hidden = !open;
-    el('who-line').textContent = withKey ? 'Open with the admin key' : 'Signed in';
+    el('who-line').textContent = withKey ? 'Open with the test key' : 'Signed in';
     el('key-forget').hidden = !key();
-    el('key-forget').textContent = withKey ? 'Forget the key on this browser' : 'Sign out on this browser';
-    el('signin').hidden = !canSignIn || !!key() || !/^https?:$/.test(location.protocol);
+    el('key-forget').textContent = withKey ? 'Forget the test key' : 'Sign out on this browser';
+    el('signin').hidden = localTest || !canSignIn || !!key() || !/^https?:$/.test(location.protocol);
+    el('key-local').hidden = el('key-local-help').hidden = !localTest;
+    el('key-help').hidden = localTest;
   }
   el('signin').onclick = () => { location.href = `${server}/signin?back=${encodeURIComponent(location.href)}`; };
   el('approved-map').onchange = () => loadApproved().catch((err) => say(err.message, true));
 
   if (!server) { el('no-server').hidden = false; el('key-save').disabled = true; return; }
+  showSignedIn();
   fetch(`${server}/`).then((r) => r.json()).then((info) => { canSignIn = !!info.signin; showSignedIn(); explainSignIn(); }).catch(() => {});
   loadMaps().then(() => { if (key()) open(); });
 })();

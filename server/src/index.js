@@ -8,8 +8,9 @@
 //    A "family" invite may also hear recordings you approved as family-only.
 //  - Someone signed in through Cloudflare Access (see "Signing in" below): record on any map
 //    and hear family-only recordings. Their recordings wait for approval too.
-//  - You, signed in with an email listed in ADMIN_EMAILS, or with the admin key: everything,
-//    including approving and making invites.
+//  - You, signed in with an email listed in ADMIN_EMAILS: everything, including approving and
+//    making invites. ADMIN_KEY is for testing on this computer only (server/.dev.vars): the live
+//    server has no such secret, so no key opens it.
 //
 // Recordings are kept in R2; what they are about is kept in D1 (see schema.sql).
 //
@@ -68,7 +69,7 @@ async function route(request, env) {
   if (path.startsWith('/admin/')) {
     if (!who.admin) {
       if (who.person) throw httpError(403, 'You are signed in, but only the owner of these maps can do this.');
-      throw httpError(401, 'Sign in first, or check the admin key.');
+      throw httpError(401, 'Sign in first.');
     }
     if (path === '/admin/clips' && m === 'GET') return adminClips(url, env);
     if ((p = path.match(/^\/admin\/clips\/([a-z0-9-]+)$/i)) && m === 'POST') return review(p[1], request, env);
@@ -90,6 +91,7 @@ async function identify(request, env) {
   const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
   if (!token) return { anon: true };
   if (token.startsWith('s.')) return person(await readSession(token, env), env);
+  // ADMIN_KEY is set only in server/.dev.vars, for testing on this computer.
   if (env.ADMIN_KEY && token.length >= 16 && (await sameSecret(token, env.ADMIN_KEY))) {
     return { admin: true, name: 'Admin', maps: ['*'], record: true, family: true };
   }

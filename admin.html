@@ -13,7 +13,7 @@
     <h1>Voice notes</h1>
     <div class="who">
       <span id="who-line" hidden></span>
-      <button id="key-forget" class="quiet" hidden>Forget the key on this browser</button>
+      <button id="key-forget" class="quiet" hidden>Sign out on this browser</button>
       <a href="./">Back to the maps</a>
     </div>
   </header>
@@ -23,10 +23,13 @@
   <section id="sign-in" class="box">
     <div class="row">
       <button id="signin" hidden>Sign in</button>
-      <label>Admin key <input type="password" id="key" size="36" autocomplete="off"></label>
-      <button id="key-save">Open</button>
+      <span class="row" id="key-local" hidden>
+        <label>Test key <input type="password" id="key" size="36" autocomplete="off"></label>
+        <button id="key-save">Open</button>
+      </span>
     </div>
-    <p class="muted" id="key-help"><b>Sign in</b> (when it shows) asks Cloudflare Access who you are. The admin key is the other way in: the secret you set on the voice server (see README.md). Either is kept on this browser only. Sign out or forget the key when you're done on a shared computer.</p>
+    <p class="muted" id="key-help"><b>Sign in</b> asks Cloudflare Access who you are: Cloudflare emails you a code, and only the emails set as admins on the map server open this page. It lasts a week on this browser; sign out when you're done on a shared computer.</p>
+    <p class="muted" id="key-local-help" hidden>On this computer (<code>npm run dev-site</code>) Cloudflare can't sign you in: open the page with the <code>ADMIN_KEY</code> in <code>server/.dev.vars</code>, which only the local test server knows.</p>
     <p class="muted" id="no-server" hidden>No voice server is set in <code>js/voices-config.js</code> yet.</p>
   </section>
 

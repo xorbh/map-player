@@ -288,7 +288,7 @@ People you invite can record short spoken notes on the site itself: about a step
 
 **Who can record.** On `admin.html` you make an **invite link** for one person: the name to credit, the maps they may record on (or all maps), and how many days it works. They open the link once; a 🎙 button then appears in the bar on those maps. They choose what the note is about, record, listen, and send. Nothing they send plays until you approve it. You can switch a link off at any time, and the server only keeps a fingerprint of each link, so a lost link can't be shown again (make a new one).
 
-**Signing in.** People you know by email don't need a link. Once Cloudflare Access is set up (below), **Sign in** shows at the top of the **?** page and on `admin.html`. Cloudflare sends a code to their email and lets in only the emails on your list. Someone signed in can record on any map and hear family-only notes; their notes still wait for your approval, credited with the first part of their email (change the credit when you approve). Emails you list as admins open `admin.html` without the admin key. A sign-in lasts a week on a browser, and Cloudflare remembers the person for as long as you set, so renewing is one click. A child with no email uses a browser a grown-up signed in on.
+**Signing in.** People you know by email don't need a link. Once Cloudflare Access is set up (below), **Sign in** shows at the top of the **?** page and on `admin.html`. Cloudflare sends a code to their email and lets in only the emails on your list. Someone signed in can record on any map and hear family-only notes; their notes still wait for your approval, credited with the first part of their email (change the credit when you approve). Only emails you list as admins (`ADMIN_EMAILS`) open `admin.html`: signing in is the only way in, as the live server has no admin key. A sign-in lasts a week on a browser, and Cloudflare remembers the person for as long as you set, so renewing is one click. A child with no email uses a browser a grown-up signed in on.
 
 **Faces on the list of maps.** The list of maps opens with a row of round faces, one for each person or source with voice notes: a source shows its icon, a person the first letter of their name. A face has a red ring while it has a note this browser has not played. Press a face and that person's newest notes play one after another; each says which map and step it is about, and *See it on the map* opens the map there. A map's card also shows who talks on it. This needs the voice server's `/feed` address: after pulling this change, run `npm run deploy` in `server/` once (nothing in the database changes).
 
@@ -313,18 +313,17 @@ npx wrangler login                        # opens the browser to sign in to Clou
 npx wrangler r2 bucket create map-voices  # R2 may ask you to switch it on in the dashboard first
 npx wrangler d1 create map-voices         # copy the database_id it prints into wrangler.toml
 npm run init-remote                       # makes the tables
-npx wrangler secret put ADMIN_KEY         # type a long random key and keep it in your password manager
 npm run deploy                            # prints the server's address, https://map-voices.….workers.dev
 ```
 
-Put that address in `js/voices-config.js` (`Atlas.voiceServer = 'https://map-voices.….workers.dev';`), commit and push. Then open `admin.html` on the live site, paste the admin key, and make the first invite link. If the site moves to another address, add it to `ALLOWED_ORIGINS` in `wrangler.toml` and deploy again. Cloudflare's free allowance (10 GB of storage; a minute of voice is about 0.5 MB) is far more than this needs.
+Put that address in `js/voices-config.js` (`Atlas.voiceServer = 'https://map-voices.….workers.dev';`), commit and push. Then set up sign-in (below), which is how you open `admin.html`, and make the first invite link. If the site moves to another address, add it to `ALLOWED_ORIGINS` in `wrangler.toml` and deploy again. Cloudflare's free allowance (10 GB of storage; a minute of voice is about 0.5 MB) is far more than this needs.
 
-### Setting up sign-in with Cloudflare Access (once, optional)
+### Setting up sign-in with Cloudflare Access (once)
 
 Cloudflare Access is free for up to 50 people. It guards one address of the voice server, `/signin`; the rest stays open so the public maps keep playing notes. The server checks Cloudflare's signature on every sign-in, so nobody gets in by going around Access.
 
 1. In the Cloudflare dashboard open **Zero Trust**. The first time, it asks for a team name (your login page becomes `your-team.cloudflareaccess.com`) and a plan: choose Free.
-2. **Access → Applications → Add an application → Self-hosted.** Give it a name, set the session to a month, and for the address use `walkthemap.app` with the path `api/signin` (the site hands `/api` to the voice server). Guard only that path: if Access covers the whole server, the public maps can no longer fetch notes.
+2. **Access → Applications → Add an application → Self-hosted.** Give it a name, keep the session at a day (the server's own pass lasts a week), and for the address use `walkthemap.app` with the path `api/signin` (the site hands `/api` to the voice server). Guard only that path: if Access covers the whole server, the public maps can no longer fetch notes.
 3. Add a policy: action **Allow**, include **Emails**, and list each person's email. The one-time code by email is on already; you can add Google as a login method in Zero Trust's settings.
 4. Copy the application's **Application Audience (AUD) tag** from its page. Put it and the team domain in `server/wrangler.toml` (`ACCESS_AUD`, `ACCESS_TEAM_DOMAIN = "your-team.cloudflareaccess.com"`). Neither is a secret.
 5. In `server/`:
@@ -337,7 +336,9 @@ npm run deploy
 
 To take someone off, remove their email from the Access policy: they can't sign in again, and a browser they already signed in on stops within a week. To sign everyone out at once, set a new `SESSION_SECRET`. Emails stay out of this repo: they are in Cloudflare and in the secret. Sign-in works on the live site and on localhost, not from a copy opened from disk.
 
-**Trying it on your computer:** put `ADMIN_KEY=some-local-test-key` in `server/.dev.vars` (git ignores it), run `npm run init-local` and `npm run dev` in `server/`, serve the site on port 8000 (`python3 -m http.server`), and in the browser console run `localStorage.setItem('map-voices:server', 'http://127.0.0.1:8795')`. Maps on port 8000 need `?server=live` (only `npm run dev-site` has the local maps).
+Done for walkthemap.app on 5 Dec 2026: Zero Trust team `xorworks` (Free plan), application **Walk the Map sign-in** on `walkthemap.app/api/signin`, policy **Walk the Map writers** (add people's emails there). Don't set an `ADMIN_KEY` secret on the live server: a key would open it without Access.
+
+**Trying it on your computer:** Access can't sign anyone in there, so `admin.html` on this computer shows a **Test key** field instead: put `ADMIN_KEY=some-local-test-key` in `server/.dev.vars` (git ignores it) and use `npm run dev-site`. For the older setup, run `npm run init-local` and `npm run dev` in `server/`, serve the site on port 8000 (`python3 -m http.server`), and in the browser console run `localStorage.setItem('map-voices:server', 'http://127.0.0.1:8795')`. Maps on port 8000 need `?server=live` (only `npm run dev-site` has the local maps).
 
 **Recording needs** a browser with a microphone (Chrome, Edge, Safari or Firefox) and the live https site or localhost; it can't record from a copy opened from disk.
 
