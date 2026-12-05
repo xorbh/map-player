@@ -34,7 +34,7 @@
         box.innerHTML = makers.length ? makers.map((m) => `<section class="card maker"${m.id ? ` id="${esc(m.id)}"` : ''}>
           <div class="me"><img class="big-avatar" src="${esc(m.picture)}" alt="">
             <div><h2>${esc(m.name)}</h2>${m.about ? `<p class="muted">${esc(m.about)}</p>` : ''}
-              <ul class="maker-maps">${m.maps.map((x) => `<li><a href="./#${esc(x.id)}">${esc(x.title || x.id)}</a>${x.role === 'coauthor' ? ' <small class="muted">(co-author)</small>' : ''}</li>`).join('')}</ul></div></div>
+              <ul class="maker-maps">${m.maps.map((x) => `<li><a href="/${esc(x.id)}">${esc(x.title || x.id)}</a>${x.role === 'coauthor' ? ' <small class="muted">(co-author)</small>' : ''}</li>`).join('')}</ul></div></div>
         </section>`).join('') : '<p class="muted">No maps by makers yet. <a href="make.html">Make the first one</a>.</p>';
         if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
       } catch (err) { box.textContent = err.message; }
