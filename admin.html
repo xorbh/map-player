@@ -39,7 +39,7 @@
       <button role="tab" data-tab="playing">On the maps <span class="count plain" id="approved-count"></span></button>
       <button role="tab" data-tab="files">Add from a file</button>
       <button role="tab" data-tab="maps">Maps sent in <span class="count" id="maps-count"></span></button>
-      <button role="tab" data-tab="people">Who can record</button>
+      <button role="tab" data-tab="people">People <span class="count" id="asks-count"></span></button>
       <button role="tab" data-tab="how">How it works</button>
     </nav>
 
@@ -120,6 +120,13 @@
 
     <!-- 4. Who may record -->
     <div class="pane" data-pane="people" hidden>
+      <h3>Asking to make maps</h3>
+      <div class="explain">
+        <p>People ask on <a href="make.html" target="_blank">make.html</a>. To let someone in, add their email to the Access policy <b>Walk the Map writers</b> (Cloudflare → Zero Trust → Access → Policies), press <b>Added</b>, and write to them: they can then sign in on the site and add Walk the Map to Claude (make.html has the steps). <b>Turn down</b> deletes the ask.</p>
+      </div>
+      <div class="box" id="asks"></div>
+
+      <h3>Who can record</h3>
       <div class="explain">
         <p><b>Anyone can listen. Only people you let in can record,</b> and whatever they record waits for your approval. There are two ways to let someone in:</p>
       </div>

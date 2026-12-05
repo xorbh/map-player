@@ -179,6 +179,31 @@
   }
 
   // ---------------------------------------------------------------------------
+  // Asking to make maps (make.html → /access-requests)
+
+  async function loadAsks() {
+    const { waiting, added } = await api('/admin/access-requests');
+    el('asks-count').textContent = waiting.length || '';
+    const welcome = (a) => `mailto:${encodeURIComponent(a.email)}?subject=${encodeURIComponent('You can make maps on Walk the Map')}&body=${encodeURIComponent(
+      `Hi ${a.name},\n\nYou're in: you can now make maps for Walk the Map with Claude. The steps are at ${location.origin}/make.html (from step 2 on). Sign in there with this email.\n\n`)}`;
+    el('asks').innerHTML = (waiting.length ? waiting.map((a) => `<div class="ask" data-id="${esc(a.id)}">
+        <div><b>${esc(a.name)}</b> · <span class="email">${esc(a.email)}</span> <button class="outline secondary copy" title="Copy the email">Copy</button> <span class="muted">· ${day(a.created_at)}</span></div>
+        ${a.about ? `<div class="note">${esc(a.about)}</div>` : ''}
+        <div class="acts"><button class="added">Added</button> <a href="${esc(welcome(a))}">Write to them</a> <button class="outline danger dismiss">Turn down</button></div>
+      </div>`).join('') : '<p class="empty">Nobody waiting.</p>')
+      + (added.length ? `<details><summary class="muted">Let in lately (${added.length})</summary>${added.map((a) => `<div class="decided"><b>${esc(a.name)}</b> <span class="muted">${esc(a.email)} · ${day(a.decided_at)}</span></div>`).join('')}</details>` : '');
+    for (const row of el('asks').querySelectorAll('.ask')) {
+      const a = waiting.find((x) => x.id === row.dataset.id);
+      row.querySelector('.copy').onclick = () => navigator.clipboard.writeText(a.email).then(() => say('Copied.'), () => {});
+      const decide = async (action) => {
+        try { await post(`/admin/access-requests/${a.id}`, { action }); say(action === 'added' ? `Marked ${a.name} as let in.` : 'Turned down: the ask is deleted.'); loadAsks(); } catch (err) { say(err.message, true); }
+      };
+      row.querySelector('.added').onclick = () => decide('added');
+      row.querySelector('.dismiss').onclick = () => decide('dismiss');
+    }
+  }
+
+  // ---------------------------------------------------------------------------
   // Invite links
 
   async function loadInvites() {
@@ -470,7 +495,7 @@
     el('signin-state').textContent = canSignIn ? 'set up' : 'not set up yet';
     el('signin-state').classList.toggle('on', canSignIn);
     el('signin-explain').innerHTML = canSignIn
-      ? `<p>People whose email is on your Cloudflare Access list press <b>Sign in</b> at the top of the <b>?</b> page on a map. Cloudflare emails them a code. Once in, they can record on any map and hear family-only notes.</p>
+      ? `<p>People whose email is on your Cloudflare Access list press the person button in the bar at the bottom of a map, then <b>Sign in</b>. Cloudflare emails them a code. Once in, they can record on any map and hear family-only notes.</p>
          <p class="muted">The list is kept in Cloudflare, not here: add or remove an email in Zero Trust → Access → your application's policy. Someone you remove can't sign in again, and a browser they used stops within a week.</p>`
       : `<p>Not switched on for this voice server, so for now people get in with an invite link (below).</p>
          <p class="muted">With sign-in, family members use their email instead of a link: Cloudflare sends them a code and lets in only the emails on your list. README.md has the steps, under "Setting up sign-in with Cloudflare Access".</p>`;
@@ -503,6 +528,7 @@
       if (!TABS.includes(asked)) showTab(el('pending-count').textContent ? 'waiting' : 'playing', false);
     }).catch((err) => say(err.message, true));
     loadInvites().catch((err) => say(err.message, true));
+    loadAsks().catch((err) => { if (err.status !== 404) say(err.message, true); });
     loadSubmissions().catch((err) => {
       // A server from before maps could be written there (not yet deployed): no tab, no alarm.
       if (err.status === 404) { document.querySelector('.tabs [data-tab=maps]').hidden = true; return; }

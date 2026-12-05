@@ -20,6 +20,7 @@
 import { mapRoutes } from './maps.js';
 import { draftRoutes, adminMapRoutes } from './map-drafts.js';
 import { pictureRoutes } from './pictures.js';
+import { accessRequestRoutes } from './access-requests.js';
 
 const MAX_BYTES = 6 * 1024 * 1024;   // about 10 minutes of voice; a step needs one or two
 const MAX_SECONDS = 300;
@@ -63,6 +64,10 @@ async function route(request, env) {
   if (drafts) return drafts;
   const pics = await pictureRoutes(path, m, request, env, who);  // pictures added by web address (src/pictures.js)
   if (pics) return pics;
+  if (path === '/access-requests') {   // asking to make maps (src/access-requests.js); the owner's side is under /admin
+    const asked = await accessRequestRoutes(path, m, request, env, who);
+    if (asked) return asked;
+  }
 
   let p;
   if ((p = path.match(/^\/audio\/([a-z0-9-]+)$/i)) && m === 'GET') return audio(p[1], request, env, who);
@@ -82,6 +87,8 @@ async function route(request, env) {
     if ((p = path.match(/^\/admin\/invites\/([a-z0-9-]+)$/i)) && m === 'POST') return updateInvite(p[1], request, env);
     const mapReview = await adminMapRoutes(path, m, request, env, who);
     if (mapReview) return mapReview;
+    const asks = await accessRequestRoutes(path, m, request, env, who);
+    if (asks) return asks;
   }
   throw httpError(404, 'Not found');
 }

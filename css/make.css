@@ -1,0 +1,48 @@
+/* make.html: how to make a map with Claude. Pico gives the base look; this adds the site's colours. */
+:root { --pico-font-size: 106%; }
+[data-theme=light], :root:not([data-theme=dark]) {   /* the map player's red, as on admin.html */
+  --pico-background-color: #f6f2ea;
+  --pico-color: #1b2833;
+  --pico-muted-color: #5d6a73;
+  --pico-form-element-background-color: #fff;
+  --pico-form-element-border-color: #c9c1b2;
+  --pico-primary: #c8412f;
+  --pico-primary-background: #c8412f;
+  --pico-primary-border: #c8412f;
+  --pico-primary-underline: rgba(200, 65, 47, 0.45);
+  --pico-primary-hover: #a23223;
+  --pico-primary-hover-background: #a23223;
+  --pico-primary-hover-border: #a23223;
+  --pico-primary-hover-underline: #a23223;
+  --pico-primary-focus: rgba(200, 65, 47, 0.3);
+  --pico-primary-inverse: #fff;
+  --pico-secondary: #44515b;
+  --pico-secondary-border: #c9c1b2;
+  --pico-secondary-hover: #1b2833;
+  --pico-secondary-hover-border: #9a9181;
+}
+.container { max-width: 46rem; }
+header.top { display: flex; justify-content: space-between; align-items: center; padding-top: 1.2rem; font-size: 0.92rem; }
+header.top a.home { text-decoration: none; font-weight: 600; }
+#account button.link, button.link { border: 0; background: none; color: var(--pico-primary); padding: 0; margin: 0; width: auto; font: inherit; text-decoration: underline; cursor: pointer; }
+h1 { font-family: Georgia, 'Iowan Old Style', serif; margin: 1.6rem 0 0.6rem; }
+.lead { font-size: 1.08rem; }
+ol.steps { list-style: none; counter-reset: step; padding: 0; margin: 2rem 0; }
+ol.steps > li { counter-increment: step; position: relative; padding: 1.2rem 1.4rem 0.4rem 4rem; margin-bottom: 1.2rem; background: #fffdf8; border-radius: 10px; box-shadow: 0 1px 3px rgba(80, 50, 20, 0.12); list-style: none; }
+ol.steps > li::before {
+  content: counter(step); position: absolute; left: 1.2rem; top: 1.15rem; width: 2rem; height: 2rem; border-radius: 50%;
+  background: var(--pico-primary); color: #fff; font-weight: 700; display: grid; place-items: center;
+}
+ol.steps h2 { font-size: 1.3rem; margin: 0.1rem 0 0.6rem; }
+.copy { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+.copy code { font-size: 0.88rem; word-break: break-all; }
+.copy button, [data-copy-from] { width: auto; padding: 0.25rem 0.8rem; font-size: 0.85rem; margin: 0; }
+blockquote { margin: 0.6rem 0; font-size: 0.95rem; }
+.note { background: #fbe3d9; padding: 0.6rem 0.9rem; border-radius: 6px; }
+.trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+form button[type=submit] { width: auto; }
+#ask-said { margin: 0.6rem 0 0; min-height: 1.5em; }
+#ask-said.good { color: #2e7d32; }
+#ask-said.bad { color: #b3261e; }
+ul.rules li { margin-bottom: 0.4rem; }
+footer { padding: 1rem 0 2.5rem; font-size: 0.92rem; }

@@ -136,6 +136,12 @@ p.lead { color: var(--pico-muted-color); margin: 4px 0 0; }
 .sub .note { font-size: 0.88rem; background: #f3ede0; padding: 4px 9px; border-radius: 6px; margin-top: 6px; display: inline-block; }
 .sub .behind { font-size: 0.88rem; background: #fbe3d9; padding: 4px 9px; border-radius: 6px; margin-top: 6px; }
 .sub .warnings { font-size: 0.85rem; color: #7a4a12; margin: 6px 0 0; padding-left: 1.2em; }
+.ask { padding: 0.7rem 0; border-top: 1px solid var(--pico-muted-border-color); }
+.ask:first-child { border-top: 0; }
+.ask .note { margin: 0.3rem 0; font-size: 0.9rem; }
+.ask .acts { display: flex; gap: 0.8rem; align-items: center; margin-top: 0.4rem; }
+.ask button { width: auto; margin: 0; padding: 0.3rem 0.9rem; }
+.ask button.copy { padding: 0.05rem 0.5rem; font-size: 0.75rem; }
 .new-pics { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 0.6rem 0; font-size: 0.85rem; }
 .new-pics > .muted { flex-basis: 100%; }
 .new-pics figure { margin: 0; width: 11rem; }

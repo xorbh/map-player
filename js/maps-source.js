@@ -47,9 +47,11 @@
   }
 
   const STATUS = { draft: 'a draft', submitted: 'sent in, waiting for review', rejected: 'turned down', live: 'the version on the site', retired: 'an older version' };
-  function draftBanner(d, err) {
-    const box = document.createElement('div');
+  // The banner over a draft: what it is, and Send it in while it is a draft without errors.
+  function draftBanner(d, err, said) {
+    const box = document.getElementById('draft-banner') || document.body.appendChild(document.createElement('div'));
     box.id = 'draft-banner';
+    box.textContent = '';
     const b = document.createElement('b');
     b.textContent = d ? 'Draft' : 'Draft not shown';
     box.append(b, ' ');
@@ -61,7 +63,46 @@
     if (d) link('See the live map', `${location.pathname}#${d.map}`);
     else if (err.signIn && !A.mapsLocal && A.voiceServer) link('Sign in', `${A.voiceServer.replace(/\/+$/, '')}/signin?back=${encodeURIComponent(location.href)}`);
     else if (err.signIn && A.mapsLocal) box.append(' Open admin.html with the test key first.');
-    document.body.appendChild(box);
+    if (d && d.status === 'draft') {
+      const row = document.createElement('div');
+      row.className = 'send';
+      if (d.errors && d.errors.length) {
+        row.textContent = `${d.errors.length} problem${d.errors.length > 1 ? 's' : ''} to fix before it can be sent in: ask Claude to check it.`;
+      } else {
+        const go = document.createElement('button');
+        go.textContent = 'Send it in';
+        go.title = 'Send it to the owner of the maps, who puts it on the site or sends it back with a note';
+        go.onclick = () => sendIn(d, go);
+        row.append(go, ' to the owner for review.');
+      }
+      box.append(row);
+    } else if (d && d.status === 'submitted' && d.author) {   // d.author: only the owner is told who wrote it
+      link('Approve or turn it down', 'admin.html#maps');
+    }
+    if (said) {
+      const p = document.createElement('div');
+      p.className = 'said';
+      p.textContent = said;
+      box.append(p);
+    }
+  }
+
+  async function sendIn(d, button) {
+    button.disabled = true;
+    button.textContent = 'Sending…';
+    try {
+      const r = await fetch(`${A.mapServer}/drafts/${d.map}/${d.version}/submit`, { method: 'POST', headers: { Authorization: `Bearer ${pass}` } });
+      const body = await r.json().catch(() => ({}));
+      if (r.ok) {
+        d.status = 'submitted';
+        draftBanner(d, null, 'Sent in. You\'ll see the owner\'s answer in Claude ("show my Walk the Map drafts").');
+      } else {
+        if (body.errors) d.errors = body.errors;
+        draftBanner(d, null, body.error || `The map server answered ${r.status}.`);
+      }
+    } catch (e) {
+      draftBanner(d, null, `Couldn't send it: ${e.message}`);
+    }
   }
 
   // The player, the voice notes and admin.html wait for this before using Atlas.scenarios.

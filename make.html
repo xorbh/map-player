@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Make a map with Claude · Walk the Map</title>
+  <meta name="description" content="Write a Walk the Map map by talking to Claude: ask to join, add Walk the Map to Claude, and ask for the map you want.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="stylesheet" href="vendor/pico.v2.1.1.min.css"> <!-- the base look: Pico (MIT), as on admin.html -->
+  <link rel="stylesheet" href="css/make.css">
+</head>
+<body>
+  <!-- How people make maps through the MCP server (README, "The MCP server"). js/make.js sends the
+       form to the map server (/api/access-requests) and shows who is signed in. -->
+  <header class="top container">
+    <a href="./" class="home">← Walk the Map</a>
+    <span id="account"></span>
+  </header>
+
+  <main class="container">
+    <h1>Make a map with Claude</h1>
+    <p class="lead">Every map here is a story told in steps: the map moves, places light up, arrows show journeys, and pictures tell the rest.
+      You can write one by chatting with <a href="https://claude.ai" target="_blank" rel="noopener">Claude</a>. Claude writes the map, checks it and shows it to you on the site.
+      When you're happy, it sends the map to us, and we look at it before anyone else can see it.</p>
+
+    <ol class="steps">
+      <li>
+        <h2 id="ask">Ask to join</h2>
+        <p>Making maps is open to people we know. Tell us who you are, and we'll write to you when you're in.</p>
+        <p id="denied" class="note" hidden>That email isn't on our list yet. Ask below, and we'll let you know when it is.</p>
+        <form id="ask-form">
+          <div class="grid">
+            <label>Your name <input name="name" required maxlength="80" autocomplete="name"></label>
+            <label>Email <input name="email" type="email" required maxlength="200" autocomplete="email"></label>
+          </div>
+          <label>How do you know us, and what would you like to make? <small>(optional)</small>
+            <textarea name="about" rows="2" maxlength="600"></textarea></label>
+          <!-- Hidden from people: forms filled in by programs fill it in -->
+          <label class="trap" aria-hidden="true">Website <input name="website" tabindex="-1" autocomplete="off"></label>
+          <button type="submit">Ask to join</button>
+          <p id="ask-said" role="status"></p>
+        </form>
+      </li>
+
+      <li>
+        <h2>Add Walk the Map to Claude</h2>
+        <p><b>On claude.ai, the Claude app or your phone:</b> open <b>Settings → Connectors</b>, choose <b>Add custom connector</b>, call it <i>Walk the Map</i>, and give it this address:</p>
+        <p class="copy"><code>https://mcp.walkthemap.app/mcp</code> <button class="outline secondary" data-copy="https://mcp.walkthemap.app/mcp">Copy</button></p>
+        <p>Press <b>Connect</b>. A sign-in page asks for your email and sends you a code. Then turn on Walk the Map in a chat's tools menu.
+          <small>(On a Claude Team or Enterprise plan, an owner of your organisation adds the connector first.)</small></p>
+        <p><b>In Claude Code:</b></p>
+        <p class="copy"><code>claude mcp add --transport http walkthemap https://mcp.walkthemap.app/mcp</code> <button class="outline secondary" data-copy="claude mcp add --transport http walkthemap https://mcp.walkthemap.app/mcp">Copy</button></p>
+        <p>then type <code>/mcp</code> and sign in.</p>
+      </li>
+
+      <li>
+        <h2>Ask for a map</h2>
+        <p>Say what the map is about, who it's for, and roughly how many steps. Claude reads how maps are made, looks at the maps already here, finds pictures and places, and writes it. For example:</p>
+        <blockquote id="example-1">Using the Walk the Map tools, make a map called "The Journey of Tea" for children aged 8 to 12, in about 6 steps from the tea hills of Yunnan to the gardens of Assam. Find pictures on Wikimedia Commons, check it, save a draft and give me the preview link.</blockquote>
+        <p><button class="outline secondary" data-copy-from="example-1">Copy this example</button></p>
+        <p>Other ideas: the life of a river from its source to the sea, how a family's grandparents travelled, the story of one spice, a walk round your town. You can also ask Claude to change a map that's already here.</p>
+      </li>
+
+      <li>
+        <h2>Look at it, then send it in</h2>
+        <p>Claude gives you a <b>preview link</b> that shows your draft on the site. It opens for you once you've signed in here, with the same email (<span id="signin-hint">the Sign in at the top of this page</span>). Look at every step, and ask Claude for changes as you go.</p>
+        <p>When it's ready, tell Claude <b>"send it in"</b>. We'll look at it, and either put it on the site or send it back with a note saying what to change ("show my Walk the Map drafts" lets Claude read the note).</p>
+      </li>
+    </ol>
+
+    <h2>Good to know</h2>
+    <ul class="rules">
+      <li><b>Maps are for children</b>, about 8 to 12: short sentences, and things to look at on the map.</li>
+      <li><b>Pictures must be free to share.</b> Claude finds them on Wikimedia Commons, which fills in who made them and their licence. No photos of children or of private people.</li>
+      <li><b>Quizzes ask, then show the answer calmly:</b> no scores, points or prizes.</li>
+      <li><b>Put your name on it:</b> ask Claude to credit you as the map's maker, and your name shows on the map.</li>
+      <li><b>Voice notes:</b> once your map is on the site, signed-in people can record notes on it (the 🎙 button on the map).</li>
+    </ul>
+  </main>
+
+  <footer class="container"><a href="./">Back to the maps</a></footer>
+
+  <script src="js/make.js"></script>
+</body>
+</html>

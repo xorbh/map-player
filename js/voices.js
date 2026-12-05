@@ -623,14 +623,76 @@
     if (localStorage.getItem(KEY_ADMIN)) checkLink();   // back to the admin key, if this browser has one
   }
 
-  // "Sign in" on the ? page: only on the live site (a copy opened from disk can't come back
-  // from signing in), when the server has Cloudflare Access set up, and nobody is signed in.
+  // "Sign in" on the ? page and in the list of maps: only on the live site (a copy opened from disk
+  // can't come back from signing in), when the server has Cloudflare Access set up, and nobody is signed in.
+  let canSignIn = false;
   async function offerSignIn() {
     const row = el('signin-row');
     row.hidden = true;
+    renderAccount();
     if (!server || token() || !/^https?:$/.test(location.protocol)) return;
-    try { row.hidden = !(await api('/')).signin || !!token(); } catch { /* no network: no sign-in */ }
+    try { canSignIn = !!(await api('/')).signin; } catch { /* no network: no sign-in */ }
+    row.hidden = !canSignIn || !!token();
+    renderAccount();
   }
+
+  // The person in the bar: the first letter of who is signed in, or Sign in. It opens a small box
+  // with who you are, Sign out, and the way to make a map.
+  function renderAccount() {
+    const btn = el('acct-btn');
+    const pop = el('acct-pop');
+    if (!btn) return;
+    const mine = !!(who && token());
+    btn.hidden = !mine && !canSignIn;
+    btn.classList.toggle('signed-in', mine);
+    btn.querySelector('.avatar').textContent = mine ? (who.name || '?').slice(0, 1).toUpperCase() : '';
+    btn.title = mine ? `${who.name}${signedIn() ? ' (signed in)' : ''}` : 'Sign in';
+    const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+    const item = (href, act, d, label) => (href
+      ? `<a class="item" href="${href}">${icon(d)}${label}</a>`
+      : `<button class="item" data-act="${act}">${icon(d)}${label}</button>`);
+    const make = item('make.html', '', ICONS.make, 'Make a map');
+    const head = (name, note) => `<div class="who"><span class="avatar">${esc(name.slice(0, 1).toUpperCase())}</span><span><b>${esc(name)}</b>${note ? `<small>${note}</small>` : ''}</span></div>`;
+    if (mine && signedIn()) {
+      pop.innerHTML = head(who.name, who.admin ? 'owner' : '')
+        + (who.admin ? item('admin.html', '', ICONS.admin, 'Admin') : '')
+        + make + item('', 'out', ICONS.out, 'Sign out');
+    } else if (mine && !localStorage.getItem(KEY_TOKEN)) {   // the test key saved on admin.html, on this computer
+      pop.innerHTML = head('Test key', 'this computer only') + make;
+    } else if (mine) {
+      pop.innerHTML = head(who.name, 'invite link') + make + item('', 'out', ICONS.forget, 'Forget link');
+    } else {
+      pop.innerHTML = item('', 'in', ICONS.in, 'Sign in') + make + item('make.html#ask', '', ICONS.ask, 'Ask to join');
+    }
+    const act = (name, fn) => { const b = pop.querySelector(`[data-act="${name}"]`); if (b) b.onclick = fn; };
+    act('out', () => { showAccount(false); forgetLink(); });
+    act('in', signIn);
+  }
+
+  // Line icons for the box (24×24, drawn with the stroke colour).
+  const ICONS = {
+    in: '<path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/>',
+    out: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/>',
+    make: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+    ask: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+    admin: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13l3.5 7v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/>',
+    forget: '<path d="M18 6 6 18M6 6l12 12"/>',
+  };
+
+  function showAccount(open) {
+    const btn = el('acct-btn');
+    const pop = el('acct-pop');
+    pop.hidden = !open;
+    btn.setAttribute('aria-expanded', String(open));
+    btn.classList.toggle('on', open);
+    if (!open) return;
+    const r = btn.getBoundingClientRect();
+    const w = pop.offsetWidth;
+    pop.style.left = `${Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2))}px`;
+  }
+  el('acct-btn').onclick = (ev) => { ev.stopPropagation(); showAccount(el('acct-pop').hidden); };
+  document.addEventListener('click', (ev) => { if (!el('acct-pop').hidden && !el('acct-pop').contains(ev.target)) showAccount(false); });
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && !el('acct-pop').hidden) showAccount(false); });
 
   // Cloudflare Access asks who you are on the server's /signin, which sends the browser back here.
   function signIn() {
@@ -663,6 +725,7 @@
     el('rec-btn').hidden = !who.record;
     if (who.family) { reloadMap(); loadFeed(); }   // a family link hears more than the public list
     renderRecorder();
+    renderAccount();
   }
 
   const mayRecordHere = () => who && who.record && scenario && (who.maps.includes('*') || who.maps.includes(scenario.id));
