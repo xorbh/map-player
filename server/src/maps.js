@@ -6,6 +6,8 @@
 //   GET /atlas       every live map, the places they add and the Meanwhile links, in one answer
 //   GET /maps        the list of maps (no steps)
 //   GET /maps/:id    one live map, with the places it adds
+//   GET /cards/:id.jpg  the card picture made for a map when it was approved (from its cover, in
+//                    admin.html; PUT /admin/maps/:id/card), shown when a link to it is shared in a chat
 
 // A column holds a field when the value is of the column's kind: 'text' a string, 'value' a string
 // or a number, 'json' anything but null. Otherwise the field stays in the row's JSON with the rest,
@@ -142,7 +144,36 @@ export async function mapRoutes(path, method, request, env) {
   if (path === '/maps') return listMaps(env);
   const p = path.match(/^\/maps\/([a-z0-9-]+)$/);
   if (p) return oneMap(p[1], env);
+  const c = path.match(/^\/cards\/([a-z0-9-]+)\.jpg$/);
+  if (c) return cardPicture(c[1], env);
   return null;
+}
+
+// Card pictures made on the server, kept in R2 as cards/<map>.jpg. Their address carries when the
+// picture was made, so a chat app that keeps pictures by address fetches a new one.
+export const cardKey = (id) => `cards/${id}.jpg`;
+const cardAddress = (id, uploaded) => `api/cards/${id}.jpg?v=${uploaded.getTime()}`;
+async function serverCards(env) {
+  const out = new Map();
+  let cursor;
+  do {
+    const page = await env.AUDIO.list({ prefix: 'cards/', cursor });
+    for (const o of page.objects) {
+      const id = o.key.slice('cards/'.length, -'.jpg'.length);
+      out.set(id, cardAddress(id, o.uploaded));
+    }
+    cursor = page.truncated ? page.cursor : null;
+  } while (cursor);
+  return out;
+}
+export async function serverCard(env, id) {
+  const head = await env.AUDIO.head(cardKey(id));
+  return head ? cardAddress(id, head.uploaded) : null;
+}
+async function cardPicture(id, env) {
+  const obj = await env.AUDIO.get(cardKey(id));
+  if (!obj) return jsonOk({ error: `No card picture for "${id}"` }, 404);
+  return new Response(obj.body, { headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=86400' } });
 }
 
 const LIVE = "SELECT id FROM maps WHERE status = 'live'";
@@ -191,13 +222,16 @@ async function atlas(request, env) {
 async function listMaps(env) {
   const { results } = await env.DB.prepare(
     `SELECT m.id, m.title, m.group_name, m.description, m.cover, m.contributor, m.version, m.updated_at,
-            (SELECT COUNT(*) FROM map_steps s WHERE s.map_id = m.id) AS steps
+            (SELECT COUNT(*) FROM map_steps s WHERE s.map_id = m.id) AS steps,
+            EXISTS (SELECT 1 FROM map_authors a WHERE a.map_id = m.id) AS made_here
      FROM maps m WHERE m.status = 'live' ORDER BY m.position`).all();
   const { credit } = await credits(env);
+  const cards = await serverCards(env);
   return jsonOk({
     maps: results.map((m) => ({
       id: m.id, title: m.title, group: m.group_name, description: m.description, cover: m.cover,
       contributor: credit({ id: m.id, contributor: m.contributor ? JSON.parse(m.contributor) : null }).contributor,
+      card: cards.get(m.id) || null, madeHere: !!m.made_here,   // written on the site, not from the files
       steps: m.steps, version: m.version, updated: m.updated_at,
     })),
   });
@@ -214,6 +248,7 @@ async function oneMap(id, env) {
   const { credit } = await credits(env);
   return jsonOk({
     map: credit(assembleMap(maps[0], steps, media)),
+    card: await serverCard(env, id),
     places: Object.fromEntries(places.map((p) => [p.name, [p.lon, p.lat]])),
     version: maps[0].version,
     updated: maps[0].updated_at,

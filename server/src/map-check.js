@@ -184,6 +184,11 @@ export async function checkDraft(input, { mediaOf, fileOnSite, names, livePlaces
     if (!asked.get(path)) errors.push(`${name}, ${where}: the site has no file ${path}. Add a picture from the web first (POST /pictures, or add_picture), or use one another map has, as 'map-id/key'.`);
   }
 
+  // The cover: the top of the map's card in the list of maps, and (made into a card picture when the
+  // owner approves the map) the picture a chat shows for a link to it. Files maps get theirs from
+  // npm run build-cards, so only the server asks for one.
+  if (map.cover == null) warnings.push(`${name}: no cover. Ask the person which of the map's pictures should go at the top of its card in the list of maps and in a chat when someone shares a link (a clear, striking picture, not a map), and give its image as cover: 'pics/…'.`);
+
   // Places
   const places = {};
   if (input.places != null && !isObject(input.places)) errors.push(`${name}: places should be { 'Name': [longitude, latitude] }.`);

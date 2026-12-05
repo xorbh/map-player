@@ -52,7 +52,7 @@ async function mapPage(request, env, ctx, url, id, ref) {
   if (!map) return new Response(page.body, { status, headers });
 
   const site = /^(127\.0\.0\.1|localhost)$/.test(url.hostname) ? url.origin : `https://${url.host}`;
-  const card = cardFor(map, ref, { site, hasCard: map.hasCard });
+  const card = cardFor(map, ref, { site, hasCard: map.hasCard, card: map.card });
   const set = (content) => ({ element: (el) => el.setAttribute('content', content) });
   const rewritten = new HTMLRewriter()
     .on('title', { element: (el) => el.setInnerContent(card.title) })
@@ -81,12 +81,13 @@ async function liveMap(env, ctx, url, id) {
   const res = await env.API.fetch(new Request(`${url.origin}/maps/${id}`));
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`The map server answered ${res.status} for ${id}.`);
-  const { map } = await res.json();
+  const { map, card } = await res.json();
   const picture = await env.ASSETS.fetch(new Request(`${url.origin}/cards/${id}.jpg`, { method: 'HEAD' }));
   const facts = {
     id: map.id, title: map.title, description: map.description, contributor: map.contributor, cover: map.cover,
     steps: (map.steps || []).map((s) => ({ id: s.id, title: s.title, caption: s.caption })),
     hasCard: picture.ok,
+    card: card || null,   // made from the cover when it was approved (server/src/maps.js)
   };
   ctx.waitUntil(cache.put(key, new Response(JSON.stringify(facts), {
     headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${CACHE_SECONDS}` },

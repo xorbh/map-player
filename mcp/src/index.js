@@ -131,6 +131,7 @@ Steps:
 3. check_map({ map, places }) tells you what is wrong without saving. Fix every error.
 4. save_draft({ map, places, note }) saves it and gives a version number and a preview link. Change it with save_draft({ map, places, version }).
 5. Open the preview link in a browser that is signed in to walkthemap.app (it offers Sign in), and look at every step: the caption covers the lower left of the map when a step has no pictures, so keep what matters away from there.
+   Then choose the card picture with the person: suggest two or three of the map's own pictures that would look good at the top of its card in the list of maps and when someone shares a link in WhatsApp or another chat (a clear, striking picture that reads small and wide, such as a portrait, a building or an animal; not a picture of a map, and not one with small text). Say which and why in a line each, let the person pick, and give its image as the map's cover: "cover": "pics/…" (the picture's image exactly as it is in the map's media). When the owner approves the map, the card for chats is made from it. A map that has one already keeps it unless the person wants another.
 6. submit_draft(map, version) sends it in. The owner approves it or turns it down with a note (my_drafts shows it, and the person's My maps page on the site, walkthemap.app/my.html).
    share_preview(map, version) gives a link anyone can open for 7 days, for showing a draft to family or friends before it is sent in.
 

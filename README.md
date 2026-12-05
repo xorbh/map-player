@@ -71,7 +71,7 @@ https://walkthemap.app/coffee/seven-beans   the step's title with the map's, and
 
 The chat reads the card from the page without running it, so the site's Worker (`site/worker.js`) writes it into `index.html` for each such address, from the live map in D1 (`site/card.js`). A new or changed map gets its card by itself, including maps written on the server. (A link with `#` can't have a card: a chat never sends the part after `#` to the site.)
 
-The card's picture is `cards/<map-id>.jpg` if there is one, or else the map's `cover`, or else the site's own card (`cards/walkthemap.jpg`). `npm run build-cards` makes the missing pictures from each map's `cover`, or from a screenshot of its first step (`-- coffee` makes one map's again, `-- --pictures` all of them, `-- --site` the site's own). Pictures are kept under 250 KB, since WhatsApp leaves out larger ones; `npm run check` fails on a larger one and warns about a map with none. A chat app keeps the first card it saw for a link for some days, so a changed card may take a while to show (add `?v=2` to the link to see it fresh).
+The card's picture is `cards/<map-id>.jpg` if there is one, or else the card made from the map's `cover` when it was approved on the site (below), or else the map's `cover`, or else the site's own card (`cards/walkthemap.jpg`). `npm run build-cards` makes the missing pictures from each map's `cover`, or from a screenshot of its first step (`-- coffee` makes one map's again, `-- --pictures` all of them, `-- --site` the site's own). Pictures are kept under 250 KB, since WhatsApp leaves out larger ones; `npm run check` fails on a larger one and warns about a map with none. A chat app keeps the first card it saw for a link for some days, so a changed card may take a while to show (add `?v=2` to the link to see it fresh).
 
 A map's id is its address, so a map can't be called after a part of the site (`admin`, `make`, `cards`, …): `RESERVED_IDS` in `server/src/map-check.js` lists them, and `npm run check` fails if the site publishes a top-level file or folder that isn't on that list.
 
@@ -96,7 +96,7 @@ Atlas.addScenario({
   color: 'gold',                    // optional: this map's colour in Meanwhile lists
   description: 'One line for the menu.',
   contributor: { name: 'Sam', photo: 'media/coffee/contributor-sam.jpg' },  // optional: shown on the menu card and quietly at the top of the map
-  cover: 'media/silk-road/cover.jpg',  // optional: a picture at the top of the menu card (16:9)
+  cover: 'media/silk-road/cover.jpg',  // optional: a picture at the top of the menu card (16:9); on a map made on the site, also its card in chats
   projection: 'equalEarth',         // equalEarth (true sizes) · mercator · naturalEarth · equirectangular
   center: 80,                       // longitude at the middle of the world map (0 = Greenwich)
   steps: [
@@ -399,7 +399,9 @@ It reads years with `server/src/years.js`, which `npm run check` compares with t
 - **A new picture is pending until the owner approves a map that uses it.** Until then only its drafts show it: the server writes a pass into the picture's path (`pics/s/<pass>/<id>.jpg`, good for 6 to 12 hours) when a draft is read for the preview or the review, and **Maps sent in** shows the new pictures above the changes. Approving makes them open to everyone. A draft read back with passes in it is saved without them.
 - Each person can have 150 pictures that no approved map uses yet. Pictures are never in the repo; `npm run check` accepts `pics/…` in a map pulled from the server.
 
-People's own drawings and photos are uploaded on `my.html` (README, "Map makers"). **Still to do:** clearing out pictures no map uses, and a card picture for maps written on the server (they get their cover or the site's card for now).
+People's own drawings and photos are uploaded on `my.html` (README, "Map makers"). **Still to do:** clearing out pictures no map uses.
+
+**Card pictures for maps made on the site.** Claude (through the MCP server) helps the maker pick one of the map's pictures as its `cover`, and the server's check warns about a draft without one. When the owner presses **Approve** in `admin.html`, the browser crops the cover to 1200×630 (a tall picture goes whole on a blurred copy of itself), keeps it under 250 KB and sends it to `PUT /admin/maps/<id>/card`; the server keeps it in R2 as `cards/<id>.jpg` and serves it at `/api/cards/<id>.jpg?v=<when it was made>`, and `/maps` and `/maps/<id>` give its address as `card`, which the site's Worker puts on the chat card. It is made in the browser because the server can't shrink pictures on the free Workers plan. **Card pictures for chats** under *Maps sent in* lists the maps made on the site with their cover and card, and **Make card** makes one again. `npm run build-cards -- <map-id>` also makes a card for a map made on the site, from a screenshot of its first step on the live site; it goes in `cards/` with the files and wins over the one made at approval.
 
 ## The MCP server
 

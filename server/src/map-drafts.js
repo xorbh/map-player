@@ -24,10 +24,11 @@
 // Routes for the owner:
 //   GET    /admin/maps/review            what was sent in, with the live map each would replace
 //   POST   /admin/maps/:map/:version     { action: 'approve' | 'reject', note }
+//   PUT    /admin/maps/:map/card         a JPEG (1200×630, under 250 KB) made from the map's cover in admin.html
 
 import { checkDraft, ID_PATTERN, MAX_MAP_BYTES, pictureIds } from './map-check.js';
 import { signPictures, PIC_FILE } from './pictures.js';
-import { splitMap, splitPlaces } from './maps.js';
+import { splitMap, splitPlaces, cardKey, serverCard } from './maps.js';
 import { yearRange } from './years.js';
 import {
   mayWrite, isAuthor, claimMap, releaseMap, authorsOf, contributorFor, notify, emailOwner, makeShare, shareOk, LICENCE_OF_MAPS,
@@ -87,7 +88,23 @@ export async function adminMapRoutes(path, method, request, env, who) {
   if (path === '/admin/maps/review' && method === 'GET') return reviewList(env);
   const p = path.match(/^\/admin\/maps\/([a-z0-9-]+)\/(\d+)$/);
   if (p && method === 'POST') return decide(request, env, who.person || 'admin', p[1], Number(p[2]));
+  const c = path.match(/^\/admin\/maps\/([a-z0-9-]+)\/card$/);
+  if (c && method === 'PUT') return saveCard(request, env, c[1]);
   return null;
+}
+
+// The card picture for a live map (README "Sharing a map"). The server can't shrink pictures on the free
+// Workers plan, so admin.html makes it from the map's cover, in the browser, when the map is approved.
+const MAX_CARD_BYTES = 250 * 1024;   // WhatsApp leaves out larger pictures (tools/build-cards.mjs)
+async function saveCard(request, env, mapId) {
+  if (!(await env.DB.prepare("SELECT 1 AS x FROM maps WHERE id = ? AND status = 'live'").bind(mapId).first())) {
+    throw httpError(404, `No live map "${mapId}".`);
+  }
+  const bytes = new Uint8Array(await request.arrayBuffer());
+  if (bytes.length > MAX_CARD_BYTES) throw httpError(413, 'The card picture should be under 250 KB.');
+  if (!(bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff)) throw httpError(415, 'The card picture should be a JPEG.');
+  await env.AUDIO.put(cardKey(mapId), bytes, { httpMetadata: { contentType: 'image/jpeg' } });
+  return json({ card: await serverCard(env, mapId) });
 }
 
 // ---------------------------------------------------------------------------

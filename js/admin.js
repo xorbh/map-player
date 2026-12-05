@@ -575,6 +575,65 @@
       </td></tr>`;
   }
 
+  // ---------------------------------------------------------------------------
+  // Card pictures (README "Sharing a map"): what a chat shows for a link to a map made on the site.
+  // The map's cover, cropped to 1200×630 and kept under 250 KB, made here in the browser because the
+  // server can't shrink pictures on the free Workers plan (PUT /admin/maps/:map/card).
+
+  const CARD_W = 1200, CARD_H = 630, CARD_MAX = 250 * 1024;
+  async function makeCard(mapId, cover) {
+    const img = new Image();
+    img.src = `/${String(cover).replace(/^\/+/, '')}`;
+    await img.decode().catch(() => { throw new Error(`the cover ${cover} didn't load`); });
+    const c = document.createElement('canvas');
+    c.width = CARD_W; c.height = CARD_H;
+    const g = c.getContext('2d');
+    g.imageSmoothingQuality = 'high';
+    const iw = img.naturalWidth, ih = img.naturalHeight;
+    const fill = Math.max(CARD_W / iw, CARD_H / ih);
+    if (iw / ih >= 1.45) {
+      // Wide enough: fill the card, keeping the middle.
+      g.drawImage(img, (CARD_W - iw * fill) / 2, (CARD_H - ih * fill) / 2, iw * fill, ih * fill);
+    } else {
+      // A tall or square picture (a portrait, a painting): all of it, on a blurred, darkened copy of itself.
+      if ('filter' in g) g.filter = 'blur(28px) brightness(0.7)';
+      g.drawImage(img, (CARD_W - iw * fill) / 2, (CARD_H - ih * fill) / 2, iw * fill, ih * fill);
+      g.filter = 'none';
+      g.fillStyle = 'rgba(0, 0, 0, 0.25)';
+      g.fillRect(0, 0, CARD_W, CARD_H);
+      const fit = Math.min(CARD_W / iw, CARD_H / ih);
+      g.drawImage(img, (CARD_W - iw * fit) / 2, (CARD_H - ih * fit) / 2, iw * fit, ih * fit);
+    }
+    let blob = null;
+    for (let q = 0.86; q >= 0.4; q -= 0.08) {
+      blob = await new Promise((done) => c.toBlob(done, 'image/jpeg', q));
+      if (blob && blob.size <= CARD_MAX) break;
+    }
+    if (!blob || blob.size > CARD_MAX) throw new Error('it could not be made small enough');
+    return api(`/admin/maps/${encodeURIComponent(mapId)}/card`, { method: 'PUT', body: blob });
+  }
+
+  // The live maps made on the site (written there, not from the files), with their cover and card picture.
+  async function loadCards() {
+    const { maps } = await api('/maps', { cache: 'no-store' });
+    const list = maps.filter((m) => m.madeHere || m.card);
+    const box = el('cards');
+    box.innerHTML = list.length ? list.map((m) => `<tr data-map="${esc(m.id)}">
+        <td><a href="/${encodeURIComponent(m.id)}" target="_blank" rel="noopener"><b>${esc(m.title || m.id)}</b></a><div class="sub-line">${esc(m.id)}</div></td>
+        <td>${m.cover ? `<img class="card-pic" src="/${esc(m.cover)}" alt="" loading="lazy" title="Cover">` : '<span class="muted">No cover: ask its maker to pick one</span>'}</td>
+        <td>${m.card ? `<a href="/${esc(m.card)}" target="_blank" rel="noopener"><img class="card-pic" src="/${esc(m.card)}" alt="" loading="lazy" title="Card picture"></a>` : '<span class="muted">None: chats show the site\'s own picture</span>'}</td>
+        <td class="acts">${m.cover ? `<button class="make-card">${m.card ? 'Make again' : 'Make card'}</button>` : ''}</td>
+      </tr>`).join('') : empty(4, 'No maps made on the site yet.');
+    for (const b of box.querySelectorAll('.make-card')) {
+      b.onclick = async () => {
+        const m = list.find((x) => x.id === b.closest('tr').dataset.map);
+        b.disabled = true;
+        try { await makeCard(m.id, m.cover); say(`The card picture for ${m.title || m.id} is made. A chat app keeps an old one for a link for some days: add ?v=2 to the link to see it.`); await loadCards(); }
+        catch (err) { say(`The card picture couldn't be made: ${err.message}`, true); b.disabled = false; }
+      };
+    }
+  }
+
   async function loadSubmissions() {
     const { submissions, recent } = await api('/admin/maps/review');
     seen.subs = submissions; seen.recent = recent;
@@ -592,10 +651,17 @@
         for (const b of row.querySelectorAll('button')) b.disabled = true;
         try {
           const r = await post(`/admin/maps/${row.dataset.key}`, { action, note });
+          // The card a chat shows for a link to the map, from its cover (no cover: the site's own card).
+          const sub = submissions.find((x) => `${x.map}/${x.version}` === row.dataset.key);
+          let card = '';
+          if (action === 'approve' && sub && sub.content.cover) {
+            card = await makeCard(sub.map, sub.content.cover).then(() => ' Its card picture for chats is made.', (err) => ` Its card picture couldn't be made (${err.message}): try Make card below.`);
+          } else if (action === 'approve') card = ' It has no cover, so a link to it in a chat shows the site\'s own picture.';
           say(action === 'approve'
-            ? `Approved: it is on the site now${r.warnings && r.warnings.length ? ` (with ${count(r.warnings.length, 'warning')})` : ''}.`
+            ? `Approved: it is on the site now${r.warnings && r.warnings.length ? ` (with ${count(r.warnings.length, 'warning')})` : ''}.${card}`
             : 'Turned down: it went back with your note.');
           await loadSubmissions();
+          loadCards().catch(() => {});
         } catch (err) {
           say(err.message, true);
           for (const b of row.querySelectorAll('button')) b.disabled = false;
@@ -682,7 +748,7 @@
     loadInvites().catch((err) => say(err.message, true));
     loadStats().catch((err) => { if (err.status === 404) document.querySelector('nav.side [data-tab=stats]').hidden = true; else say(err.message, true); });
     loadPeople().then(loadAsks).catch((err) => { if (err.status !== 404) say(err.message, true); });
-    loadSubmissions().catch((err) => {
+    loadSubmissions().then(loadCards).catch((err) => {
       // A server from before maps could be written there: no section, no alarm.
       if (err.status === 404) { document.querySelector('nav.side [data-tab=maps]').hidden = true; return; }
       say(err.message, true);
