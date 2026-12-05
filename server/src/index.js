@@ -12,6 +12,11 @@
 //    including approving and making invites.
 //
 // Recordings are kept in R2; what they are about is kept in D1 (see schema.sql).
+//
+// The same Worker also serves the maps themselves, kept in D1 too (src/maps.js; README, "Maps on
+// the server"): anyone may read the live ones.
+
+import { mapRoutes } from './maps.js';
 
 const MAX_BYTES = 6 * 1024 * 1024;   // about 10 minutes of voice; a step needs one or two
 const MAX_SECONDS = 300;
@@ -49,6 +54,8 @@ async function route(request, env) {
   if (path === '/mine' && m === 'GET') return mine(url, env, who);
   if (path === '/sources' && m === 'GET') return listSources(env, who);
   if (path === '/feed' && m === 'GET') return feed(env, who);
+  const maps = await mapRoutes(path, m, request, env);  // the maps themselves (src/maps.js)
+  if (maps) return maps;
 
   let p;
   if ((p = path.match(/^\/audio\/([a-z0-9-]+)$/i)) && m === 'GET') return audio(p[1], request, env, who);

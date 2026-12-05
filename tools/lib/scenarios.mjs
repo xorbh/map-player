@@ -62,11 +62,23 @@ export function loadAtlas(files, read = reader()) {
     support.push(f);
   }
   Object.defineProperty(ctx.Atlas, '_support', { value: support, enumerable: false });
+  // The places each map file adds (Atlas.addPlaces), { file: { name: [lon, lat] } }, for
+  // tools/maps-d1.mjs, which keeps them with the map in D1.
+  const placesByFile = {};
+  Object.defineProperty(ctx.Atlas, '_placesByFile', { value: placesByFile, enumerable: false });
+  const addPlaces = ctx.Atlas.addPlaces;
+  let current = null;
+  ctx.Atlas.addPlaces = function (places) {
+    if (current) Object.assign((placesByFile[current] ||= {}), places);
+    return addPlaces.call(this, places);
+  };
   for (const f of files) {
     const before = ctx.Atlas.scenarios.length;
+    current = f;
     vm.runInContext(read(f), ctx, { filename: f });
     for (const s of ctx.Atlas.scenarios.slice(before)) s._file = f;
   }
+  current = null;
   return ctx.Atlas;
 }
 

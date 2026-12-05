@@ -11,6 +11,8 @@ The format of maps (scenarios) is documented in README.md. A few rules that are 
 - `npm run check` must pass before committing. A pre-commit hook (`.githooks/pre-commit`, turned on
   by `npm install`) runs it on the staged files and stops the commit if it fails.
 - A new map file needs its `<script>` line in `index.html`, above `scenarios/links.js`, which stays last.
+- **Maps are moving to D1** (README, "Maps on the server"). Until the switch, the files are where maps are written;
+  after committing a map change, copy it with `npm run maps-d1 -- push --remote` and check with `npm run maps-d1 -- verify`.
 - **Share pages** (`share/<map-id>/`, the card a chat shows for a link): after adding a map or changing its
   `title`, `contributor`, `description` or `cover`, run `npm run build-share -- <map-id>`. The check fails if it is stale.
 - **Meanwhile links** between steps of different maps live in `scenarios/links.js`. When a new map

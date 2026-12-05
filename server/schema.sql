@@ -54,3 +54,103 @@ CREATE TABLE IF NOT EXISTS sources (
   created_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS clips_by_source ON clips (source, map);
+
+-- ---------------------------------------------------------------------------
+-- Maps (README, "Maps on the server"). The maps themselves, kept here instead of as files in
+-- scenarios/. A map is split into rows: the map, its steps, its pictures and the places it adds.
+-- A field gets its own column when it is of the column's kind (a title that is text); anything
+-- else stays in the row's JSON (settings, body, extra), so a map comes back exactly as it went in.
+-- server/src/maps.js does the splitting and the putting back together; tools/maps-d1.mjs loads
+-- the maps in from the files. Every change is also kept whole in map_versions.
+
+CREATE TABLE IF NOT EXISTS maps (
+  id           TEXT PRIMARY KEY,           -- the map's id, as in the address: #coffee/seven-beans
+  position     INTEGER NOT NULL,           -- order in the list of maps
+  status       TEXT NOT NULL DEFAULT 'live',  -- live | hidden (kept, but not on the list or the site)
+  title        TEXT,
+  group_name   TEXT,                       -- the map's  group  in the list of maps
+  description  TEXT,
+  color        TEXT,
+  projection   TEXT,
+  cover        TEXT,
+  contributor  TEXT,                       -- JSON: { name, photo }
+  settings     TEXT NOT NULL DEFAULT '{}', -- JSON: every other field of the map (center, view, starter, …)
+  version      INTEGER NOT NULL,           -- the map_versions row that is live
+  content_hash TEXT NOT NULL,              -- SHA-256 of that version's content and places, to see what changed
+  updated_at   INTEGER NOT NULL,           -- ms since 1970
+  updated_by   TEXT
+);
+CREATE INDEX IF NOT EXISTS maps_in_order ON maps (status, position);
+
+CREATE TABLE IF NOT EXISTS map_steps (
+  map_id     TEXT NOT NULL,
+  position   INTEGER NOT NULL,             -- 0 for the first step
+  id         TEXT NOT NULL,                -- the step's id: #coffee/seven-beans
+  title      TEXT,
+  caption    TEXT,
+  notes      TEXT,
+  year,                                    -- the step's own  year , a number or text (no type: SQLite keeps either)
+  year_text  TEXT,                         -- the year the step shows, carried over from the steps before (for searching)
+  year_from  INTEGER,                      -- the years it is about, as the player matches them for Meanwhile;
+  year_to    INTEGER,                      --   negative is BCE, NULL = not dated
+  body       TEXT NOT NULL DEFAULT '{}',   -- JSON: every other field of the step (view, markers, arrows, …)
+  PRIMARY KEY (map_id, position),
+  UNIQUE (map_id, id)
+);
+CREATE INDEX IF NOT EXISTS map_steps_by_year ON map_steps (year_from, year_to);
+
+-- The pictures in a map's  media  list.
+CREATE TABLE IF NOT EXISTS map_media (
+  map_id    TEXT NOT NULL,
+  key       TEXT NOT NULL,                 -- the name steps and markers use: media: ['coffee-plant']
+  position  INTEGER NOT NULL,
+  image     TEXT,
+  title     TEXT,
+  caption   TEXT,
+  credit    TEXT,
+  link      TEXT,
+  extra     TEXT NOT NULL DEFAULT '{}',    -- JSON: any other field
+  PRIMARY KEY (map_id, key)
+);
+
+-- Places a map adds (Atlas.addPlaces), on top of the built-in ones in js/places.js. When two maps
+-- add the same name, the later map in the list wins, as it did with the files.
+CREATE TABLE IF NOT EXISTS map_places (
+  map_id    TEXT NOT NULL,
+  name      TEXT NOT NULL,
+  position  INTEGER NOT NULL,
+  lon       REAL NOT NULL,
+  lat       REAL NOT NULL,
+  PRIMARY KEY (map_id, name)
+);
+
+-- "Meanwhile" links between steps of different maps (they were scenarios/links.js).
+CREATE TABLE IF NOT EXISTS map_links (
+  position  INTEGER PRIMARY KEY,
+  a         TEXT NOT NULL,                 -- 'map-id/step-id'
+  b         TEXT NOT NULL,
+  note      TEXT,
+  extra     TEXT NOT NULL DEFAULT '{}'     -- JSON: noteB and anything else
+);
+
+-- Every version of every map, whole, as it was saved: history, undo, and (later) drafts that
+-- wait for approval before they go live.
+CREATE TABLE IF NOT EXISTS map_versions (
+  map_id      TEXT NOT NULL,
+  version     INTEGER NOT NULL,            -- 1, 2, 3 … for each map
+  status      TEXT NOT NULL,               -- live | retired (was live) | draft | submitted | rejected
+  content     TEXT NOT NULL,               -- JSON: the whole map, as Atlas.addScenario takes it
+  places      TEXT NOT NULL DEFAULT '{}',  -- JSON: the places it adds, { name: [lon, lat] }
+  author      TEXT,
+  note        TEXT,                        -- where it came from or what changed
+  created_at  INTEGER NOT NULL,
+  reviewed_at INTEGER,
+  PRIMARY KEY (map_id, version)
+);
+CREATE INDEX IF NOT EXISTS map_versions_by_status ON map_versions (status, map_id);
+
+-- Small facts about the maps as a whole, such as the hash of the Meanwhile links.
+CREATE TABLE IF NOT EXISTS site_meta (
+  key    TEXT PRIMARY KEY,
+  value  TEXT
+);

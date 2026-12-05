@@ -44,9 +44,11 @@
   }
   const post = (path, data) => api(path, { method: 'POST', body: JSON.stringify(data) });
 
-  // The maps come from the same scenario files the player loads, listed in index.html.
+  // The maps come from where the player gets them (js/maps-source.js): the map server, or the same
+  // scenario files the player loads, listed in index.html.
   async function loadMaps() {
-    try {
+    if (Atlas.mapsFrom === 'server') await Atlas.loadMaps();
+    else try {
       const html = await (await fetch('index.html')).text();
       for (const src of html.match(/scenarios\/[\w.-]+\.js/g) || []) {
         await new Promise((ok) => {

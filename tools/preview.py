@@ -2,6 +2,7 @@
 """Screenshot a step of a map, the way the projector shows it, without opening a browser by hand.
 
     npm run preview -- rocks-and-gems/rocks-people-build-with
+    npm run preview -- coffee --maps server                the maps from the map server, not the files
     python3 tools/preview.py rocks-and-gems/rocks-people-build-with [--size 1600x900] [--out shot.png]
     python3 tools/preview.py rocks-and-gems --all          every step of the map, one picture each
     python3 tools/preview.py coffee                        the map's first step
@@ -36,6 +37,7 @@ def parse_args():
     p.add_argument('--size', default='1600x900', help='window size, WIDTHxHEIGHT (default 1600x900)')
     p.add_argument('--out', help='PNG to write (with --all: a folder)')
     p.add_argument('--all', action='store_true', help='screenshot every step of the map')
+    p.add_argument('--maps', choices=['files', 'server'], help='where the maps come from (js/maps-source.js); default: as the site is set')
     p.add_argument('--wait', type=float, default=SETTLE, help=f'seconds to wait on each step (default {SETTLE:g})')
     a = p.parse_args()
     try:
@@ -60,9 +62,10 @@ def main():
         page.on('pageerror', lambda e: problems.append((where['step'], f'page error: {e}')))
         page.on('requestfailed', lambda r: problems.append((where['step'], f'failed to load: {r.url.replace(ROOT.as_uri() + "/", "")}')))
 
-        page.goto(f'{url}#{map_id}/{step}' if step else f'{url}#{map_id}')
+        query = f'?maps={a.maps}' if a.maps else ''
+        page.goto(f'{url}{query}#{map_id}/{step}' if step else f'{url}{query}#{map_id}')
         steps = page.evaluate(
-            '(id) => { const s = Atlas.scenarios.find((s) => s.id === id); return s ? s.steps.map((st, i) => st.id || String(i + 1)) : null; }',
+            'async (id) => { if (Atlas.loadMaps) await Atlas.loadMaps(); const s = Atlas.scenarios.find((s) => s.id === id); return s ? s.steps.map((st, i) => st.id || String(i + 1)) : null; }',
             map_id)
         if steps is None:
             ids = page.evaluate('Atlas.scenarios.map((s) => s.id)')

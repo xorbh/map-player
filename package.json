@@ -12,7 +12,8 @@
     "find-place": "node tools/find-place.mjs",
     "find-media": "node tools/find-media.mjs",
     "build-share": "node tools/build-share.mjs",
-    "prepare": "git config core.hooksPath .githooks || true"
+    "prepare": "git config core.hooksPath .githooks || true",
+    "maps-d1": "node tools/maps-d1.mjs"
   },
   "devDependencies": {
     "jpeg-js": "0.4.4",

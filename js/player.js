@@ -2361,26 +2361,38 @@
     load(sc.id, i);
     return true;
   }
-  window.addEventListener('hashchange', openFromHash);
+  window.addEventListener('hashchange', () => { if (started) openFromHash(); });
 
   // ---------------------------------------------------------------------------
-  // Start
+  // Start, once the maps are here: at once from the files, or after the map server answers
+  // (js/maps-source.js).
 
-  indexYears();
-  checkIds();
-  indexLinks();
-  buildMenu();
-  resize();
-  if (!openFromHash()) {
-    load(A.scenarios[0] && A.scenarios[0].id, 0);
-    el('menu').hidden = false;
+  let started = false;
+  function start() {
+    started = true;
+    if (A.mapsError) warn(A.mapsError);
+    if (!A.scenarios.length) {
+      if (!A.mapsError) warn('There are no maps to show.');
+      return;
+    }
+    indexYears();
+    checkIds();
+    indexLinks();
+    buildMenu();
+    resize();
+    if (!openFromHash()) {
+      load(A.scenarios[0] && A.scenarios[0].id, 0);
+      el('menu').hidden = false;
+    }
   }
+  if (A.mapsFrom === 'server' && A.loadMaps) A.loadMaps().then(start);
+  else start();
 
   // For debugging in the console.
   window.MapPlayer = { go, load, meanwhileFor: (id, ref) => { const sc = A.scenarios.find((s) => s.id === id); return meanwhileFor(sc, findStep(sc, ref)); }, get state() { return current; }, get scenario() { return scenario; }, get step() { return stepIndex; },
     get card() { return panel.hidden ? null : panel.cards[panel.index] || null; },
     refreshMarkers() { if (scenario) { renderMarkers(current); placeOverlay(); } },
-    refreshMenu() { buildMenu(); },
+    refreshMenu() { if (started) buildMenu(); },
     openMap(id, at) { closePanels(); mw.back = []; load(id, at); },
     projection, toScreen, debug: { redrawGeo, fitProjection, placeOverlay, proj, geo, drawGhosts, relief: () => ({ base: reliefBase, detail: reliefDetail, T, vp, anims: anims.size }) } };
 })();

@@ -353,6 +353,7 @@
     const asked = ++feedAsked;
     let r = null;
     try { r = await api('/feed'); } catch { /* no faces */ }
+    if (A.loadMaps) await A.loadMaps();  // the maps may still be coming from the map server
     if (asked !== feedAsked) return;
     const known = (x) => A.scenarios.some((s) => s.id === x.map);
     feedClips = ((r && r.clips) || []).filter(known);
