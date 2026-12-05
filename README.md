@@ -192,7 +192,7 @@ A label sits in the middle of its shape (`labelAt: [lon, lat]` moves it). `areas
 
 **Routes.** `arrows: [{ route: 'silk-road' }]` draws a named route from `data/routes.js` (Silk Road, Xuanzang, Vasco da Gama, the monsoon branches and sailing winds, the Chola fleet, the Salt March and more). The arrow's own keys win: `{ route: 'silk-road', color: 'red' }`.
 
-**Quiz.** `quiz: true` on a step hides the names of its icon markers behind a **?** until each is clicked; **0** hides them again.
+**Quiz.** `quiz: true` on a step hides the names of its icon markers behind a **?** until each is clicked; When the icon itself is the answer, give the marker `ask: 'Hampi'`: it shows that name with a ❓, and its own icon and `label` only when clicked (`{ at: 'Hampi', ask: 'Hampi', icon: 'rock.fire', label: 'Hampi: granite' }`, with `key: true` to list the choices). **0** hides them again.
 
 **Find it.** `find: { at: 'Hampi' }` on a step asks where a place is, like a small geography guessing game. The children click where they think it is (each click is a new guess in its own colour; click a guess again to take it back). **→** then shows the place, draws a line from every guess and says how far it was ("about 350 km"); **←** hides it again. There are no scores: the answer is the point. Optional: `label`, `icon`, `reveal: 'one more line for the caption'`, `media` (pictures for the answer pin). Leave anything that would give the answer away off these pages (a marker or label on the place, `countryLabels` or `stateLabels` that name it), and keep the step's `media` clue from naming it.
 

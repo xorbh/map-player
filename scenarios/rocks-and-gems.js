@@ -853,26 +853,29 @@ Atlas.addScenario({
       meanwhile: false,
       title: 'Be a rock detective',
       caption:
-        'Point to each place and say: <b>fire</b>, <b>water</b> or <b>squeezed</b>? Then pick one treasure and ' +
-        'tell its story: how was its rock made, and how did people find it?',
+        'Point to each place and say: <b>fire</b>, <b>water</b> or <b>squeezed</b>? Then <b>click the ❓</b> to check. ' +
+        'Pick one treasure and tell its story: how was its rock made, and how did people find it?',
       view: { bbox: [60, 6, 96, 32] },
       clear: true,
+      quiz: true,
+      key: true,
       markers: [
-        { at: 'Gilbert Hill', icon: '❓', label: 'Gilbert Hill', side: 'right' },
-        { at: 'Hampi', icon: '❓', label: 'Hampi', side: 'right' },
-        { at: 'Makrana', icon: '❓', label: 'Makrana', side: 'right' },
-        { at: 'Jaisalmer', icon: '❓', label: 'Jaisalmer', side: 'left' },
-        { at: 'Lalbagh Rock', icon: '❓', label: 'Lalbagh rock', side: 'right' },
-        { at: 'Jharia', icon: '❓', label: 'Jharia', side: 'right' },
-        { at: 'Barren Island', icon: '❓', label: 'Barren Island', side: 'right' },
-        { at: 'Chunar', icon: '❓', label: 'Chunar', side: 'right' },
+        { at: 'Gilbert Hill', ask: 'Gilbert Hill', icon: 'rock.fire', label: 'Gilbert Hill: basalt', side: 'right' },
+        { at: 'Hampi', ask: 'Hampi', icon: 'rock.fire', label: 'Hampi: granite', side: 'right' },
+        { at: 'Makrana', ask: 'Makrana', icon: 'rock.squeezed', label: 'Makrana: marble', side: 'right' },
+        { at: 'Jaisalmer', ask: 'Jaisalmer', icon: 'rock.water', label: 'Jaisalmer: limestone', side: 'left' },
+        { at: 'Lalbagh Rock', ask: 'Lalbagh rock', icon: 'rock.squeezed', label: 'Lalbagh rock: gneiss', side: 'right' },
+        { at: 'Jharia', ask: 'Jharia', icon: 'rock.water', label: 'Jharia: coal', side: 'right' },
+        { at: 'Barren Island', ask: 'Barren Island', icon: 'rock.fire', label: 'Barren Island: new lava', side: 'right' },
+        { at: 'Chunar', ask: 'Chunar', icon: 'rock.water', label: 'Chunar: sandstone', side: 'right' },
       ],
       notes:
         'Answers: Gilbert Hill, basalt (fire). Hampi, granite (fire). Makrana, marble (squeezed). Jaisalmer, ' +
         'limestone (water). Lalbagh, gneiss (squeezed). Jharia, coal (water, made from plants). Barren Island, ' +
         'new lava (fire). Chunar, sandstone (water). Trick question for older ones: laterite? (None of the three: ' +
         'rock rotted by rain.) Treasures to retell: iron (rusted oceans), gold (hot water in cracks), diamonds (deep ' +
-        'pipes, then rivers), agate (bubbles in lava), sapphire (squeezed mountains, then rivers).',
+        'pipes, then rivers), agate (bubbles in lava), sapphire (squeezed mountains, then rivers). Press 0 to hide ' +
+        'the answers again.',
     },
   ],
 });

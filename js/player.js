@@ -931,9 +931,11 @@
     const utcText = `${String(Math.floor(k.utc)).padStart(2, '0')}:${String(Math.round((k.utc % 1) * 60) % 60).padStart(2, '0')} UTC`;
     return `☀ ${dateText(day)} · ${timeText(local)} ${where} · ${utcText}`;
   }
+  // quiz: true hides the names of markers with an icon until each is clicked. A marker with  ask: 'Hampi'
+  // shows that name and a ❓ instead, and its own icon and label only when clicked.
+  const quizHidden = (d) => !!(current.quiz && d.icon && !revealed.has(`marker:${d._key}`));
   function markerText(d) {
-    // quiz: true hides the names of markers with an icon until each is clicked.
-    if (current.quiz && d.icon && !revealed.has(`marker:${d._key}`)) return '?';
+    if (quizHidden(d)) return d.ask ?? '?';
     const name = d.label ?? (typeof d.at === 'string' ? d.at : '');
     return d.clock != null && sky ? `${name} ${timeText(sky.utc + d.clock)}` : name;
   }
@@ -1251,7 +1253,10 @@
   const iconHalf = (d) => (d.iconSize || (isPhotoIcon(d.icon) ? 3.6 : 2.1)) / 2;
 
   function renderMarkers(s) {
-    const markers = s.markers.map((m) => ({ ...m, icon: iconFile(m.icon), _iconId: m.icon, _at: place(m.at, `marker "${m.label || ''}"`) }))
+    const markers = s.markers.map((m) => {
+      const icon = m.ask != null && quizHidden(m) ? 'idea.question' : m.icon;
+      return { ...m, icon: iconFile(icon), _iconId: icon, _at: place(m.at, `marker "${m.label || ''}"`) };
+    })
       .filter((m) => m._at);
     const sel = Lo.markers.selectAll('g.marker').data(markers, (d) => d._key).join((enter) => {
       const g = enter.append('g').attr('class', 'marker');
@@ -1284,7 +1289,8 @@
         if (current.quiz && d.icon && !revealed.has(`marker:${d._key}`)) {
           ev.stopPropagation();
           revealed.add(`marker:${d._key}`);
-          d3.select(ev.currentTarget).select('.marker-label').text(markerText(d));
+          if (d.ask != null) renderMarkers(withAnswer(current));
+          else d3.select(ev.currentTarget).select('.marker-label').text(markerText(d));
           placeOverlay();
           return;
         }
@@ -2330,7 +2336,7 @@
       render(false);
     } else if (k === '0') {
       revealed.clear(); flyTo(current.view); buildLabelCandidates();
-      Lo.markers.selectAll('g.marker').select('.marker-label').text(markerText);
+      renderMarkers(withAnswer(current)); placeOverlay();
       if (current.find) { finding.guesses = []; showFind(false); }
     }
   });
