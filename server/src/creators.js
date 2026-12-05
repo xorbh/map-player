@@ -150,10 +150,33 @@ async function savePhoto(request, env, email) {
 }
 
 // The credit put on a map when it is approved, if it has none: the maker's name and picture, and
-// the licence maps made by others are shared under.
+// the licence maps made by others are shared under. fromProfile: true makes it follow the maker's
+// profile from then on (makerCredits, below): a new name or picture shows on their maps at once.
 export async function contributorFor(env, email) {
   const card = await personCard(env, email);
-  return { name: card.name, photo: card.picture, licence: LICENCE_OF_MAPS };
+  return { name: card.name, photo: card.picture, licence: LICENCE_OF_MAPS, fromProfile: true };
+}
+
+// The maker of each map made on the site, as their profile has them now: Map(mapId → { name, photo }),
+// and when a maker's profile last changed (for the cache tag of /atlas).
+export async function makerCredits(env) {
+  const { results } = await env.DB.prepare(
+    `SELECT a.map_id, a.email, p.name, p.avatar, p.photo, p.updated_at FROM map_authors a
+     LEFT JOIN profiles p ON p.email = a.email WHERE a.role = 'maker'`).all();
+  const credits = new Map();
+  let changed = 0;
+  for (const r of results) {
+    credits.set(r.map_id, { name: r.name || nameFromEmail(r.email), photo: r.photo || avatarPath(r.avatar) });
+    changed = Math.max(changed, r.updated_at || 0);
+  }
+  return { credits, changed };
+}
+
+// A map's credit with its maker's name and picture as they are now, when it follows the profile.
+export function withMakerCredit(map, credits) {
+  const c = map && map.contributor, now = map && credits.get(map.id);
+  if (!c || typeof c !== 'object' || !c.fromProfile || !now) return map;
+  return { ...map, contributor: { ...c, name: now.name, photo: now.photo } };
 }
 
 // ---------------------------------------------------------------------------

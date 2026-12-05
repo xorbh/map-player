@@ -147,6 +147,15 @@ export async function mapRoutes(path, method, request, env) {
 
 const LIVE = "SELECT id FROM maps WHERE status = 'live'";
 
+// "Map by …" on a map made on the site follows its maker's profile (contributor.fromProfile, set when
+// it is approved): creators.js has the profiles. Imported here, not at the top, because Node imports
+// this file too (tools/maps-d1.mjs) and needs only the first half.
+async function credits(env) {
+  const { makerCredits, withMakerCredit } = await import('./creators.js');
+  const { credits: byMap, changed } = await makerCredits(env);
+  return { credit: (map) => withMakerCredit(map, byMap), changed };
+}
+
 async function atlas(request, env) {
   const [maps, steps, media, places, links, meta] = (await env.DB.batch([
     env.DB.prepare("SELECT * FROM maps WHERE status = 'live' ORDER BY position"),
@@ -156,9 +165,11 @@ async function atlas(request, env) {
     env.DB.prepare('SELECT * FROM map_links ORDER BY position'),
     env.DB.prepare("SELECT value FROM site_meta WHERE key = 'links_hash'"),
   ])).map((r) => r.results);
+  const { credit, changed } = await credits(env);
 
-  // A tag that changes whenever any map or the links change, so a browser can ask "anything new?"
-  const tag = `"${maps.reduce((t, m) => Math.max(t, m.updated_at), 0)}-${maps.length}-${String((meta[0] || {}).value || '').slice(0, 12)}"`;
+  // A tag that changes whenever any map, the links or a maker's name or picture change, so a browser
+  // can ask "anything new?"
+  const tag = `"${Math.max(changed, maps.reduce((t, m) => Math.max(t, m.updated_at), 0))}-${maps.length}-${String((meta[0] || {}).value || '').slice(0, 12)}"`;
   // Cloudflare marks the tag weak (W/"…") when it compresses the answer; it is still the same tag.
   if ((request.headers.get('If-None-Match') || '').replace(/^W\//, '') === tag) {
     return new Response(null, { status: 304, headers: { ETag: tag, 'Cache-Control': 'public, max-age=60' } });
@@ -168,7 +179,7 @@ async function atlas(request, env) {
   const stepsOf = byMap(steps), mediaOf = byMap(media);
   const body = {
     version: tag.replace(/"/g, ''),
-    scenarios: maps.map((m) => assembleMap(m, stepsOf[m.id] || [], mediaOf[m.id] || [])),
+    scenarios: maps.map((m) => credit(assembleMap(m, stepsOf[m.id] || [], mediaOf[m.id] || []))),
     places: Object.fromEntries(places.map((p) => [p.name, [p.lon, p.lat]])),
     links: links.map(assembleLink),
   };
@@ -182,10 +193,12 @@ async function listMaps(env) {
     `SELECT m.id, m.title, m.group_name, m.description, m.cover, m.contributor, m.version, m.updated_at,
             (SELECT COUNT(*) FROM map_steps s WHERE s.map_id = m.id) AS steps
      FROM maps m WHERE m.status = 'live' ORDER BY m.position`).all();
+  const { credit } = await credits(env);
   return jsonOk({
     maps: results.map((m) => ({
       id: m.id, title: m.title, group: m.group_name, description: m.description, cover: m.cover,
-      contributor: m.contributor ? JSON.parse(m.contributor) : null, steps: m.steps, version: m.version, updated: m.updated_at,
+      contributor: credit({ id: m.id, contributor: m.contributor ? JSON.parse(m.contributor) : null }).contributor,
+      steps: m.steps, version: m.version, updated: m.updated_at,
     })),
   });
 }
@@ -198,8 +211,9 @@ async function oneMap(id, env) {
     env.DB.prepare('SELECT * FROM map_places WHERE map_id = ? ORDER BY position').bind(id),
   ])).map((r) => r.results);
   if (!maps.length) return jsonOk({ error: `No map "${id}"` }, 404);
+  const { credit } = await credits(env);
   return jsonOk({
-    map: assembleMap(maps[0], steps, media),
+    map: credit(assembleMap(maps[0], steps, media)),
     places: Object.fromEntries(places.map((p) => [p.name, [p.lon, p.lat]])),
     version: maps[0].version,
     updated: maps[0].updated_at,

@@ -598,7 +598,23 @@ body.style-trace .areas { display: none; }
 @keyframes bar-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
 
 .marker.quiz { cursor: pointer; }
-.marker.quiz .icon, .marker.quiz .icon-img, .marker.quiz .icon-frame { pointer-events: all; }
+/* A quiz pin waiting to be answered: the icon, the ring around it and its name all take the click,
+   it glows like a pin with pictures, and on hover it grows and its ring and name light up. */
+.marker.quiz .icon, .marker.quiz .icon-img, .marker.quiz .icon-frame,
+.marker.quiz .ring, .marker.quiz .marker-label { pointer-events: all; }
+.marker.quiz .ring { animation: glow 2.2s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+.marker.quiz .icon, .marker.quiz .icon-img { transition: transform 0.15s; transform-box: fill-box; transform-origin: center; }
+.marker.quiz:hover .icon, .marker.quiz:hover .icon-img { transform: scale(1.2); }
+.marker.quiz:hover .ring { animation: none; opacity: 1; stroke-width: 4px; }
+.marker.quiz:hover .marker-label { fill: var(--accent); }
+/* A pin quiz: clicks on the map do nothing, so a near miss can't show a state's name instead. */
+body.pin-quiz .countries path, body.pin-quiz .states path { pointer-events: none; }
+/* A names quiz: the state or country under the mouse is tinted. */
+body.name-quiz .countries path, body.name-quiz .states path { cursor: pointer; }
+body.name-quiz .countries path:hover, body.name-quiz .states path:hover {
+  fill: rgba(200, 65, 47, 0.22); filter: brightness(1.12);
+  stroke: var(--accent); stroke-width: 2.5px; vector-effect: non-scaling-stroke;
+}
 
 /* ---------- Find it: guesses, the line to the real place, the distance ---------- */
 body.finding #map { cursor: crosshair; }

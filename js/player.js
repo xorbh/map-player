@@ -307,8 +307,15 @@
   const desertNames = new Set(geo.deserts.map((f) => f.properties.name));
   let desertDirty = true;
 
+  // Two kinds of quiz page. quiz: true (a pin quiz): the pins with icons are the questions, each clicked to
+  // check, and clicks on the map do nothing. quiz: 'names': click a state or country to see its name; the
+  // one under the mouse is tinted so it reads as clickable.
+  const pinQuiz = () => !!current.quiz && current.quiz !== 'names';
+  const nameQuiz = () => current.quiz === 'names';
+
   function toggleReveal(name) {
     if (current.find && !finding.shown) return; // a Find it page: a click is a guess, not a name
+    if (pinQuiz()) return;
     if (revealed.has(name)) revealed.delete(name);
     else revealed.add(name);
     buildLabelCandidates();
@@ -933,7 +940,7 @@
   }
   // quiz: true hides the names of markers with an icon until each is clicked. A marker with  ask: 'Hampi'
   // shows that name and a ❓ instead, and its own icon and label only when clicked.
-  const quizHidden = (d) => !!(current.quiz && d.icon && !revealed.has(`marker:${d._key}`));
+  const quizHidden = (d) => !!(pinQuiz() && d.icon && !revealed.has(`marker:${d._key}`));
   function markerText(d) {
     if (quizHidden(d)) return d.ask ?? '?';
     const name = d.label ?? (typeof d.at === 'string' ? d.at : '');
@@ -1284,13 +1291,12 @@
     sel.classed('past', (d) => d._past)
       .classed('has-media', (d) => !!d.media)
       .classed('has-voice', voice)
-      .classed('quiz', (d) => !!(current.quiz && d.icon))
+      .classed('quiz', (d) => quizHidden(d))
       .on('click', (ev, d) => {
-        if (current.quiz && d.icon && !revealed.has(`marker:${d._key}`)) {
+        if (quizHidden(d)) {
           ev.stopPropagation();
           revealed.add(`marker:${d._key}`);
-          if (d.ask != null) renderMarkers(withAnswer(current));
-          else d3.select(ev.currentTarget).select('.marker-label').text(markerText(d));
+          renderMarkers(withAnswer(current));
           placeOverlay();
           return;
         }
@@ -1304,8 +1310,9 @@
     });
     sel.select('.voice-badge circle').attr('r', U * 0.78);
     sel.select('.voice-badge .voice-icon').attr('transform', `translate(${-U * 0.52},${-U * 0.5}) scale(${(U * 1.0) / 24})`);
+    // The ring: a marker with pictures glows to say "click me", and so does a quiz pin until it is answered.
     sel.select('circle.ring').attr('r', (d) => {
-      if (!d.media || isPhotoIcon(d.icon)) return 0;
+      if (!(d.media || quizHidden(d)) || isPhotoIcon(d.icon)) return 0;
       return U * (isImageIcon(d.icon) ? iconHalf(d) + 0.25 : d.icon ? 1.15 : 0.85);
     });
     sel.select('.body > circle:not(.ring)')
@@ -1328,7 +1335,7 @@
       .attr('width', (d) => U * 2 * (iconHalf(d) + frame)).attr('height', (d) => U * 2 * (iconHalf(d) + frame))
       .attr('rx', U * 0.35);
     sel.select('.marker-label').text(markerText)
-      .style('cursor', (d) => (current.quiz && d.icon ? 'pointer' : null))
+      .style('cursor', (d) => (quizHidden(d) ? 'pointer' : null))
       .attr('text-anchor', (d) => (d.side === 'left' ? 'end' : d.side === 'above' || d.side === 'below' ? 'middle' : 'start'))
       .attr('x', (d) => {
         const off = isImageIcon(d.icon) ? U * (iconHalf(d) + (isPhotoIcon(d.icon) ? frame + 0.3 : 0.15)) : d.icon ? U * 1.0 : U * 0.65;
@@ -1599,6 +1606,8 @@
     gs.select('.find-dist').text((d) => (answer ? aboutKm(d.at, answer) : ''));
     finding.answer = answer;
     document.body.classList.toggle('finding', !!(s.find && !finding.shown));
+    document.body.classList.toggle('pin-quiz', pinQuiz());
+    document.body.classList.toggle('name-quiz', nameQuiz());
     placeFind();
   }
 

@@ -135,7 +135,7 @@ Steps:
    share_preview(map, version) gives a link anyone can open for 7 days, for showing a draft to family or friends before it is sent in.
 
 Who a map belongs to: its maker (whoever saved its first draft) and the co-authors they add on My maps. Only they can save versions of it; anyone else gets an error and should write their own map under a new id. The owner's own maps can't be changed through these tools.
-The map's credit ("Map by …", with the maker's name and picture from My maps, and the licence CC BY 4.0) is added when the owner approves it: leave contributor out unless the person asks for a different credit. Maps made here are shared under CC BY 4.0.
+The map's credit ("Map by …", with the maker's name and picture from My maps, and the licence CC BY 4.0) is added when the owner approves it, and follows their My maps profile from then on: leave contributor out unless the person asks for a different credit, and keep it as it is (with fromProfile) when changing a map. Maps made here are shared under CC BY 4.0.
 
 House rules:
 - Write for children (about 8 to 12): short sentences, concrete things to look at on the map. notes are for the grown-up.

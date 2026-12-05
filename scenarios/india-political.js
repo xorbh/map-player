@@ -33,6 +33,7 @@ Atlas.addScenario({
       title: 'Which state is this?',
       caption: 'Point at a state and say its name. <b>Click it</b> to check.',
       stateLabels: false,
+      quiz: 'names',
       notes:
         'Quiz mode. One child points, another names it, then swap. ' +
         'Press 0 to clear all the names you clicked. Press L anytime to hide or show labels.',
