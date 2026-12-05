@@ -39,6 +39,11 @@
     if (pass.startsWith('s.')) {
       try {
         const me = await api('/me', { headers: { Authorization: `Bearer ${pass}` } });
+        // Signing in works only for people on the map makers list, so they needn't ask to join.
+        if (me.write) {
+          el('ask-step').hidden = true;
+          el('you-are-in').hidden = false;
+        }
         box.innerHTML = `Signed in as <b>${esc(me.name)}</b> · <a href="my.html">My maps</a>${me.unread ? ` <span class="dot">${me.unread}</span>` : ''} · <button class="link">Sign out</button>`;
         box.querySelector('button').onclick = () => { localStorage.removeItem(KEY_TOKEN); account(); };
         el('signin-hint').textContent = 'you are';
@@ -54,6 +59,8 @@
     } catch { return; }
     box.innerHTML = '<button class="link">Sign in</button>';
     box.querySelector('button').onclick = signIn;
+    el('already').hidden = false;
+    el('already-sign-in').onclick = signIn;
   }
 
   // Asking to join.

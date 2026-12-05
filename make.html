@@ -24,10 +24,13 @@
       You can write one by chatting with <a href="https://claude.ai" target="_blank" rel="noopener">Claude</a>. Claude writes the map, checks it and shows it to you on the site.
       When you're happy, it sends the map to us, and we look at it before anyone else can see it.</p>
 
+    <p id="you-are-in" class="note good" hidden>You're a map maker: you can start at <b>Add Walk the Map to Claude</b>. Your maps and drafts are on <a href="my.html">My maps</a>.</p>
+
     <ol class="steps">
-      <li>
+      <li id="ask-step">
         <h2 id="ask">Ask to join</h2>
         <p>Making maps is open to people we know. Tell us who you are, and we'll write to you when you're in.</p>
+        <p id="already" hidden>Already a map maker? <button class="link" id="already-sign-in">Sign in</button> and this step goes away.</p>
         <p id="denied" class="note" hidden>That email isn't on our list yet. Ask below, and we'll let you know when it is.</p>
         <form id="ask-form">
           <div class="grid">
