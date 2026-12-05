@@ -3,14 +3,14 @@
 // scenarios/ are where maps are written, and this copies them there.
 //
 //   npm run maps-d1 -- push --local           every map in scenarios/order.txt, the places they add
-//                                             and the Meanwhile links, into the local test database
-//                                             (npm run dev in server/), to try them on this computer
+//                                             and the Meanwhile links, into the local test database,
+//                                             to try them on this computer (npm run dev-site)
 //   npm run maps-d1 -- push --remote          … onto the live site; only maps that changed get a new version
 //   npm run maps-d1 -- push --remote coffee   only these maps (ids or files); the order of the list
 //                                             and the links are brought up to date as well
 //   npm run maps-d1 -- push --remote --dry-run   write the SQL and say what would change, but don't run it
 //   npm run maps-d1 -- verify                 compare the live server's /atlas with the files
-//   npm run maps-d1 -- verify --local         … or the local test server
+//   npm run maps-d1 -- verify --local         … or the site on this computer (npm run dev-site)
 //   npm run maps-d1 -- sync                   copy the live maps into the local test database, so it
 //                                             starts from what the site has
 //
@@ -227,7 +227,7 @@ function firstDifference(a, b, at = '') {
 }
 
 async function verify() {
-  let url = option('--url') || (flag('--local') ? 'http://127.0.0.1:8795' : null);
+  let url = option('--url') || (flag('--local') ? 'http://127.0.0.1:8790/api' : null);
   if (!url) {
     const cfg = fs.readFileSync(path.join(ROOT, 'js/voices-config.js'), 'utf8');
     url = (cfg.match(/Atlas\.voiceServer\s*=\s*'([^']*)'/) || [])[1];

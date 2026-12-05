@@ -1,0 +1,21 @@
+// The site itself, served by Cloudflare (README, "Hosting"): a Worker whose files are this folder.
+// Cloudflare serves the files directly; site/worker.js runs only for the addresses below that need
+// it. .assetsignore lists what is never uploaded (the server, tools, private pictures, …).
+//   npm run deploy-site        upload the site (pushes to main do this by themselves once
+//                              Cloudflare's GitHub connection is set up)
+//   npm run dev-site           the site and the map server on this computer, http://127.0.0.1:8790,
+//                              with the local test database (npm run maps-d1 -- push --local)
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "walkthemap",
+  "main": "site/worker.js",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS",
+    // Only these go through site/worker.js; every other address is a file, served as it is.
+    "run_worker_first": ["/api", "/api/*"]
+  },
+  // The voice and map server (server/), reached as walkthemap.app/api/… without leaving the site.
+  "services": [{ "binding": "API", "service": "map-voices" }]
+}

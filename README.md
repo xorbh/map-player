@@ -337,7 +337,7 @@ npm run deploy
 
 To take someone off, remove their email from the Access policy: they can't sign in again, and a browser they already signed in on stops within a week. To sign everyone out at once, set a new `SESSION_SECRET`. Emails stay out of this repo: they are in Cloudflare and in the secret. Sign-in works on the live site and on localhost, not from a copy opened from disk.
 
-**Trying it on your computer:** put `ADMIN_KEY=some-local-test-key` in `server/.dev.vars` (git ignores it), run `npm run init-local` and `npm run dev` in `server/`, serve the site on port 8000, and in the browser console run `localStorage.setItem('map-voices:server', 'http://127.0.0.1:8795')`.
+**Trying it on your computer:** put `ADMIN_KEY=some-local-test-key` in `server/.dev.vars` (git ignores it), run `npm run init-local` and `npm run dev` in `server/`, serve the site on port 8000 (`python3 -m http.server`), and in the browser console run `localStorage.setItem('map-voices:server', 'http://127.0.0.1:8795')`. Maps on port 8000 need `?server=live` (only `npm run dev-site` has the local maps).
 
 **Recording needs** a browser with a microphone (Chrome, Edge, Safari or Firefox) and the live https site or localhost; it can't record from a copy opened from disk.
 
@@ -347,10 +347,11 @@ To take someone off, remove their email from the Access policy: they can't sign 
 
 **For now the files in `scenarios/` are still where maps are written**, and `npm run maps-d1` copies them to the server. `scenarios/order.txt` lists the files in the order of the list of maps. Once maps can also be changed on the server itself, the files go: a map will then be pulled from the server to edit and pushed back.
 
-**Trying a map on your computer.** A copy of the site on your computer (`localhost`, or `index.html` opened from disk) asks a **local test server** for its maps, not the live one. So a change is seen locally first:
+**Trying a map on your computer.** `npm run dev-site` runs the whole site on your computer at **http://127.0.0.1:8790**, with its own `/api` over a **local test database**, not the live one. So a change is seen locally first:
 
 ```
-cd server && npm install && npm run dev      # once per session: the local test server, http://127.0.0.1:8795
+npm install && (cd server && npm install)   # once
+npm run dev-site                             # once per session (keep it running): http://127.0.0.1:8790
 npm run maps-d1 -- sync                      # once in a while: copy the live maps into the local database
 # … edit scenarios/your-map.js …
 npm run maps-d1 -- push --local              # reload the page, or: npm run preview -- your-map/a-step
@@ -358,7 +359,7 @@ npm run maps-d1 -- push --remote             # happy with it: now it is on the l
 npm run maps-d1 -- verify                    # the live server serves exactly what the files say
 ```
 
-`push` only gives a map a new version when it changed, so it is safe to run any time; name maps to push only those (`push --remote coffee beer`), and `--dry-run` writes the SQL without running it. Add `?server=live` to a local address (or `--live` to `npm run preview`) to see the live maps instead. If the local test server isn't running, the page says so.
+`push` only gives a map a new version when it changed, so it is safe to run any time; name maps to push only those (`push --remote coffee beer`), and `--dry-run` writes the SQL without running it. Add `?server=live` to a local address (or `--live` to `npm run preview`) to see the live maps instead. `index.html` opened from disk has no map server, and says so.
 
 **How a map is kept.** `server/schema.sql` ("Maps") splits each map into rows: the map (`maps`), its steps (`map_steps`, with the years each step is about as numbers, so steps from the same time can be found across maps), its pictures (`map_media`), the places it adds (`map_places`) and the Meanwhile links (`map_links`). A field that has a column (a title, a caption, a picture's credit) goes there; everything else stays in the row's JSON, so a map comes back exactly as it went in. Every change also keeps the whole map in `map_versions` (live and retired now, and later drafts waiting for approval). `server/src/maps.js` does the splitting and the putting back together.
 
@@ -412,6 +413,19 @@ It covers 60°E–100°E and 5°N–40°N. To cover more, change `BBOX` in `tool
 **Why the relief is light on the computer:** it is not a 3D model. The build turns the heights into small grey pictures (heights and hillshade). When a map with `relief` opens, the player bends the overview into the map's projection once (about half a second) and from then on zooms it like any picture. Maps without `relief` never load any of it.
 
 Zoomed in so far that the overview would be enlarged more than twice, the player waits until the view stops moving, then loads only the squares on screen, at the coarsest level that is sharp enough (the closest level only when 6 squares or fewer cover the view, the closer one up to 12), and bends just the part on screen, once. The sharper picture appears within a second or two; the page is busy for only a fraction of a second of that, and nothing runs while the map moves. The last dozen squares stay in memory, so stepping back and forth does not load them again.
+
+## Hosting
+
+The site is served by Cloudflare: a Worker named `walkthemap` whose files are this folder (`wrangler.jsonc`). Cloudflare serves the files directly. `site/worker.js` runs only for `walkthemap.app/api/…`, which it hands to the voice and map server (`server/`), so the site and its server share one address. **`.assetsignore` lists what is never uploaded**: the server, the tools, the map files and `media/private/`. Anything not listed there is public, so keep private things listed.
+
+`npm run deploy-site` uploads the site; with Cloudflare's GitHub connection (below), every push to `main` does it by itself. Old addresses keep working: `index.html#coffee` goes to `/#coffee`, and `admin.html` to `/admin`, keeping anything after `?` or `#`.
+
+**Setting it up (once).** In `cloudflare.com` → Workers & Pages → `walkthemap` → Settings:
+
+1. **Builds → Connect** the GitHub repo, branch `main`, deploy command `npx wrangler deploy` (no build command). Pushes to `main` then publish the site.
+2. **Domains & Routes → Add → Custom domain**: `walkthemap.app`, then `www.walkthemap.app`. Cloudflare asks to replace the old DNS records that pointed at GitHub Pages: let it.
+
+GitHub Pages can stay switched on with its `CNAME` file: old `xorworks.com/map-player/` links still go through GitHub, which sends them on to walkthemap.app.
 
 ## How it is built
 

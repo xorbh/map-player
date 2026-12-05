@@ -7,10 +7,11 @@
     python3 tools/preview.py rocks-and-gems --all          every step of the map, one picture each
     python3 tools/preview.py coffee                        the map's first step
 
-The maps come from the local test server (npm run dev in server/; put a map there with
-npm run maps-d1 -- push --local), or with --live from the live one.
+It opens the site on this computer, which must be running (npm run dev-site), so the maps come
+from the local test database (put a map there with npm run maps-d1 -- push --local); with --live
+they come from the live server.
 
-It opens index.html#<map>/<step> in a headless Chromium, waits about 5 seconds for the arrows,
+It opens http://127.0.0.1:8790/#<map>/<step> in a headless Chromium, waits about 5 seconds for the arrows,
 markers and pictures to settle, saves a PNG (in a temporary folder unless --out says where; with
 --all, --out is a folder) and prints its path, then lists the page's console errors and warnings
 (the red messages the player shows, such as a misspelt name) and pictures that failed to load.
@@ -23,6 +24,7 @@ import os
 import sys
 import tempfile
 import time
+import urllib.request
 from pathlib import Path
 
 try:
@@ -31,6 +33,7 @@ except ImportError:
     sys.exit('Needs Playwright: pip install playwright && playwright install chromium')
 
 ROOT = Path(__file__).resolve().parent.parent
+SITE = 'http://127.0.0.1:8790'
 SETTLE = 5.0  # seconds for animations; headless Chrome's --virtual-time-budget was unreliable here
 
 
@@ -40,7 +43,8 @@ def parse_args():
     p.add_argument('--size', default='1600x900', help='window size, WIDTHxHEIGHT (default 1600x900)')
     p.add_argument('--out', help='PNG to write (with --all: a folder)')
     p.add_argument('--all', action='store_true', help='screenshot every step of the map')
-    p.add_argument('--live', action='store_true', help='the maps from the live server (default: the local test server, npm run dev in server/)')
+    p.add_argument('--live', action='store_true', help='the maps from the live server (default: the local test database)')
+    p.add_argument('--site', default=SITE, help=f'the site to open (default {SITE}, npm run dev-site)')
     p.add_argument('--wait', type=float, default=SETTLE, help=f'seconds to wait on each step (default {SETTLE:g})')
     a = p.parse_args()
     try:
@@ -54,16 +58,20 @@ def parse_args():
 def main():
     a = parse_args()
     map_id, _, step = a.target.partition('/')
-    url = (ROOT / 'index.html').as_uri()
+    url = a.site.rstrip('/') + '/'
+    try:
+        urllib.request.urlopen(url, timeout=3)
+    except Exception:
+        sys.exit(f'The site is not running at {url}: start it with  npm run dev-site  (and keep it running).')
     problems = []  # (step, text) in the order they happened
     where = {'step': step or '(first)'}
 
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(args=['--allow-file-access-from-files'])
+        browser = pw.chromium.launch()
         page = browser.new_page(viewport={'width': a.width, 'height': a.height})
         page.on('console', lambda m: m.type in ('error', 'warning') and problems.append((where['step'], f'console {m.type}: {m.text}')))
         page.on('pageerror', lambda e: problems.append((where['step'], f'page error: {e}')))
-        page.on('requestfailed', lambda r: problems.append((where['step'], f'failed to load: {r.url.replace(ROOT.as_uri() + "/", "")}')))
+        page.on('requestfailed', lambda r: problems.append((where['step'], f'failed to load: {r.url.replace(url, "")}')))
 
         query = '?server=live' if a.live else ''
         page.goto(f'{url}{query}#{map_id}/{step}' if step else f'{url}{query}#{map_id}')

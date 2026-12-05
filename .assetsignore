@@ -1,0 +1,28 @@
+# What the site's Worker never uploads (wrangler.jsonc). Same syntax as .gitignore.
+# Anything not listed here is published on walkthemap.app, so keep private things listed.
+
+# Pictures you may not share: they stay on your computer
+media/private/
+
+# Not part of the site: the server, the author tools, the map files (the site gets maps from D1)
+server/
+site/
+tools/
+scenarios/
+node_modules/
+
+# Repo and build files
+.git/
+.github/
+.githooks/
+.claude/
+.wrangler/
+.cache/
+.DS_Store
+.gitignore
+.assetsignore
+wrangler.jsonc
+package.json
+package-lock.json
+CNAME
+*.md
