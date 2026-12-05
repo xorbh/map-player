@@ -632,6 +632,17 @@
   }
   for (const b of document.querySelectorAll('nav.side [data-tab]')) b.onclick = () => showTab(b.dataset.tab);
 
+  el('email-test').onclick = async () => {
+    const said = el('email-test-said');
+    said.textContent = 'Sending…';
+    try {
+      const r = await api('/admin/email-test', { method: 'POST' });
+      said.textContent = r.sent ? 'Sent: look in your inbox.'
+        : r.set_up ? 'Cloudflare didn\'t send it: is the address verified under Email Routing → Destination addresses?'
+          : 'Not set up on the server (README, "Map makers").';
+    } catch (err) { said.textContent = err.message; }
+  };
+
   // What "Signing in" says under How it works, from what the server has set up.
   function explainSignIn() {
     el('signin-state').textContent = canSignIn ? 'set up' : 'not set up yet';

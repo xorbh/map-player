@@ -266,14 +266,14 @@ async function news(env, email) {
 }
 
 // An email to the owner (a map sent in, someone asking to join), through Cloudflare Email Routing:
-// the OWNER_MAIL binding in wrangler.toml sends only to the owner's verified address. Without the
-// binding nothing is sent, and the admin page still shows everything.
+// the OWNER_MAIL binding and MAIL_FROM in wrangler.toml, and the secret OWNER_MAIL_TO (a verified
+// destination address). Without them nothing is sent, and the admin page still shows everything.
 export async function emailOwner(env, subject, body) {
-  if (!env.OWNER_MAIL || !env.MAIL_FROM) return false;
+  if (!env.OWNER_MAIL || !env.MAIL_FROM || !env.OWNER_MAIL_TO) return false;
   try {
     const from = env.MAIL_FROM;
     const raw = [
-      `From: Walk the Map <${from}>`, `To: ${env.OWNER_MAIL_TO || 'owner'}`, `Subject: ${subject.replace(/[\r\n]+/g, ' ')}`,
+      `From: Walk the Map <${from}>`, `To: ${env.OWNER_MAIL_TO}`, `Subject: ${subject.replace(/[\r\n]+/g, ' ')}`,
       `Message-ID: <${randomId(12)}@${from.split('@')[1]}>`, `Date: ${new Date().toUTCString()}`,
       'MIME-Version: 1.0', 'Content-Type: text/plain; charset=utf-8', 'Content-Transfer-Encoding: 8bit', '', body,
     ].join('\r\n');

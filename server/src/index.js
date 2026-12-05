@@ -22,7 +22,7 @@ import { draftRoutes, adminMapRoutes } from './map-drafts.js';
 import { pictureRoutes } from './pictures.js';
 import { accessRequestRoutes } from './access-requests.js';
 import { peopleRoutes, noteSeen } from './people.js';
-import { creatorRoutes, personCard, unreadCount, allStats } from './creators.js';
+import { creatorRoutes, personCard, unreadCount, allStats, emailOwner } from './creators.js';
 
 const MAX_BYTES = 6 * 1024 * 1024;   // about 10 minutes of voice; a step needs one or two
 const MAX_SECONDS = 300;
@@ -90,6 +90,10 @@ async function route(request, env) {
     if (path === '/admin/invites' && m === 'POST') return createInvite(request, env);
     if ((p = path.match(/^\/admin\/invites\/([a-z0-9-]+)$/i)) && m === 'POST') return updateInvite(p[1], request, env);
     if (path === '/admin/stats' && m === 'GET') return allStats(env);
+    if (path === '/admin/email-test' && m === 'POST') {   // How it works: is email to the owner working?
+      const sent = await emailOwner(env, 'A test email from Walk the Map', 'Emails to you from walkthemap.app work: you will get one when a map is sent in or someone asks to join.\n');
+      return json({ sent, set_up: !!(env.OWNER_MAIL && env.MAIL_FROM && env.OWNER_MAIL_TO) });
+    }
     const mapReview = await adminMapRoutes(path, m, request, env, who);
     if (mapReview) return mapReview;
     const asks = await accessRequestRoutes(path, m, request, env, who);
