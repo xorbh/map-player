@@ -6,8 +6,10 @@
 // signed in (table people), which the list shows beside the policy's emails.
 //
 //   GET  /admin/people            { people, policy, asks }
-//   POST /admin/people            { email, ask? }   let someone in (and mark their ask done)
+//   POST /admin/people            { email, ask? }   let someone in (and mark their ask done), and email them a welcome
 //   POST /admin/people/remove     { email }         take someone off the policy
+
+import { sendEmail, welcomeEmail } from './creators.js';
 
 const API = 'https://api.cloudflare.com/client/v4';   // CF_API_BASE in server/.dev.vars replaces it, for testing on this computer
 const EMAIL = /^[^\s@<>"',;]{1,64}@[^\s@<>"',;]+\.[a-z]{2,}$/i;
@@ -68,11 +70,16 @@ async function letIn(request, env, who) {
     await savePolicy(env, f, [...f.policy.include, { email: { email } }]);
     changed = true;
   }
+  let name = null;
   if (body.ask) {
+    const ask = await env.DB.prepare('SELECT name FROM access_requests WHERE id = ?').bind(String(body.ask)).first();
+    name = ask && ask.name;
     await env.DB.prepare("UPDATE access_requests SET status = 'added', decided_at = ?, decided_by = ? WHERE id = ? AND status = 'waiting'")
       .bind(Date.now(), who.person || 'admin', String(body.ask)).run();
   }
-  return json({ email, onList: true, changed });
+  // A welcome email with the way in, for someone new on the list.
+  const mail = changed ? await sendEmail(env, { to: email, ...welcomeEmail(env, name) }) : null;
+  return json({ email, onList: true, changed, emailed: !!(mail && mail.sent), email_error: mail && !mail.sent ? mail.error : null });
 }
 
 async function remove(request, env) {

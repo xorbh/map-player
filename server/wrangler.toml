@@ -38,9 +38,10 @@ binding = "DB"
 database_name = "map-voices"
 database_id = "4534dee9-3809-4e22-ab54-ed9e36bfc215"
 
-# Emails to the owner when a map is sent in or someone asks to join (README, "Map makers"), through
-# Cloudflare Email Routing on walkthemap.app, from MAIL_FROM. Email Routing sends only to addresses
-# verified on its Destination addresses page. The owner's address is the secret OWNER_MAIL_TO (kept
-# out of this public repo):  npx wrangler secret put OWNER_MAIL_TO
+# Email (README, "Map makers"), through Cloudflare Email Service on walkthemap.app, from MAIL_FROM:
+# to the owner when a map is sent in or someone asks to join, and a welcome to each person let in.
+# On the free Workers plan Cloudflare sends only to verified destination addresses; the paid plan
+# sends to anyone. The owner's address is the secret OWNER_MAIL_TO (kept out of this public repo):
+#   npx wrangler secret put OWNER_MAIL_TO
 [[send_email]]
-name = "OWNER_MAIL"
+name = "MAIL"

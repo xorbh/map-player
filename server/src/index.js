@@ -92,7 +92,7 @@ async function route(request, env) {
     if (path === '/admin/stats' && m === 'GET') return allStats(env);
     if (path === '/admin/email-test' && m === 'POST') {   // How it works: is email to the owner working?
       const sent = await emailOwner(env, 'A test email from Walk the Map', 'Emails to you from walkthemap.app work: you will get one when a map is sent in or someone asks to join.\n');
-      return json({ sent, set_up: !!(env.OWNER_MAIL && env.MAIL_FROM && env.OWNER_MAIL_TO) });
+      return json({ sent, set_up: !!(env.MAIL && env.MAIL_FROM && env.OWNER_MAIL_TO) });
     }
     const mapReview = await adminMapRoutes(path, m, request, env, who);
     if (mapReview) return mapReview;

@@ -19,7 +19,6 @@
 // and let go again when every draft of it is thrown away before it was ever approved. The owner's
 // own maps have no authors, so only the owner changes them.
 
-import { EmailMessage } from 'cloudflare:email';
 import { imageKind, stripDetails, passPath } from './pictures.js';
 
 // The animals a maker can be shown as (Twemoji, in icons/twemoji/ on the site).
@@ -265,24 +264,40 @@ async function news(env, email) {
   });
 }
 
-// An email to the owner (a map sent in, someone asking to join), through Cloudflare Email Routing:
-// the OWNER_MAIL binding and MAIL_FROM in wrangler.toml, and the secret OWNER_MAIL_TO (a verified
-// destination address). Without them nothing is sent, and the admin page still shows everything.
-export async function emailOwner(env, subject, body) {
-  if (!env.OWNER_MAIL || !env.MAIL_FROM || !env.OWNER_MAIL_TO) return false;
+// Email, through Cloudflare Email Service (README, "Map makers"): the MAIL binding in wrangler.toml,
+// from MAIL_FROM on walkthemap.app. On the free Workers plan Cloudflare sends only to addresses
+// verified under Email Routing (the owner's); the paid plan sends to anyone.
+// → { sent: true } or { sent: false, code, error }. It never throws: an email is never worth failing a request for.
+export async function sendEmail(env, { to, subject, text }) {
+  if (!env.MAIL || !env.MAIL_FROM) return { sent: false, code: 'NOT_SET_UP', error: 'Email isn\'t set up on the server.' };
   try {
-    const from = env.MAIL_FROM;
-    const raw = [
-      `From: Walk the Map <${from}>`, `To: ${env.OWNER_MAIL_TO}`, `Subject: ${subject.replace(/[\r\n]+/g, ' ')}`,
-      `Message-ID: <${randomId(12)}@${from.split('@')[1]}>`, `Date: ${new Date().toUTCString()}`,
-      'MIME-Version: 1.0', 'Content-Type: text/plain; charset=utf-8', 'Content-Transfer-Encoding: 8bit', '', body,
-    ].join('\r\n');
-    await env.OWNER_MAIL.send(new EmailMessage(from, env.OWNER_MAIL_TO, raw));
-    return true;
+    await env.MAIL.send({ to, from: { email: env.MAIL_FROM, name: 'Walk the Map' }, subject: subject.replace(/[\r\n]+/g, ' '), text });
+    return { sent: true };
   } catch (err) {
-    console.error('email to the owner failed:', err && err.message);
-    return false;
+    console.error('email failed:', err && err.code, err && err.message);
+    const code = (err && err.code) || null;
+    return {
+      sent: false, code,
+      error: code === 'E_RECIPIENT_PLAN_RESTRICTED' ? 'on the free Workers plan Cloudflare only emails verified addresses' : (err && err.message) || 'Cloudflare didn\'t send it',
+    };
   }
+}
+
+// To the owner (a map sent in, someone asking to join): the secret OWNER_MAIL_TO, a verified address.
+export async function emailOwner(env, subject, body) {
+  if (!env.OWNER_MAIL_TO) return false;
+  return (await sendEmail(env, { to: env.OWNER_MAIL_TO, subject, text: body })).sent;
+}
+
+// The welcome for someone just let in to make maps (Map makers in admin.html).
+export function welcomeEmail(env, name) {
+  const site = (env.SITE_URL || 'https://walkthemap.app/').replace(/\/?$/, '/');
+  return {
+    subject: 'You can make maps on Walk the Map',
+    text: `Hi${name ? ` ${name}` : ''},\n\nYou're in: you can now make maps for Walk the Map with Claude.\n\n`
+      + `How to start: ${site}make\nSign in there with this email address, add Walk the Map to Claude, and ask for the map you'd like to make.\n\n`
+      + `Your maps, your drafts and the news about them will be on ${site}my\n\nHappy mapping!\nWalk the Map\n`,
+  };
 }
 
 // ---------------------------------------------------------------------------

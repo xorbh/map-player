@@ -285,8 +285,10 @@
 
   async function letIn(email, ask) {
     try {
-      await post('/admin/people', { email, ask: ask && ask.id });
-      say(`${email} can now sign in and make maps.`);
+      const r = await post('/admin/people', { email, ask: ask && ask.id });
+      say(r.emailed ? `${email} can now sign in and make maps. They've been emailed the way in.`
+        : r.email_error ? `${email} can now sign in and make maps. Couldn't email them (${r.email_error}): write to them yourself.`
+          : `${email} can now sign in and make maps.`, !!r.email_error);
       await Promise.all([loadPeople(), loadAsks()]);
     } catch (err) { say(err.message, true); }
   }
@@ -297,7 +299,7 @@
     seen.asks = waiting; seen.added = added;
     el('asks-count').textContent = waiting.length || '';
     const welcome = (a) => `mailto:${encodeURIComponent(a.email)}?subject=${encodeURIComponent('You can make maps on Walk the Map')}&body=${encodeURIComponent(
-      `Hi ${a.name},\n\nYou're in: you can now make maps for Walk the Map with Claude. The steps are at ${location.origin}/make.html (from step 2 on). Sign in there with this email.\n\n`)}`;
+      `Hi ${a.name},\n\nYou're in: you can now make maps for Walk the Map with Claude.\n\nHow to start: ${location.origin}/make\nSign in there with this email address, add Walk the Map to Claude, and ask for the map you'd like to make.\n\nYour maps, your drafts and the news about them will be on ${location.origin}/my\n\nHappy mapping!\n`)}`;
     const lately = added.length ? `<details><summary class="muted">Let in lately (${added.length})</summary>${added.map((a) => `<div>${esc(a.name)} <span class="muted">${esc(a.email)} · ${day(a.decided_at)}</span></div>`).join('')}</details>` : '';
     el('asks').innerHTML = waiting.length ? `<div class="asks"><div class="title">Asking to join (${waiting.length})</div>
       ${waiting.map((a) => `<div class="ask" data-id="${esc(a.id)}">
