@@ -10,5 +10,5 @@ media/private/
 tools/cache/
 
 # Voice server: local test database and storage, and local secrets
-server/.wrangler/
+.wrangler/
 server/.dev.vars

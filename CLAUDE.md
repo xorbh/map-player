@@ -15,7 +15,10 @@ The format of maps (scenarios) is documented in README.md. A few rules that are 
   where maps are written: `npm run maps-d1 -- push --local` puts them in the local test database, which `npm run dev-site`
   serves at http://127.0.0.1:8790 (start it in the background; `npm run preview` needs it); `push --remote` puts them on
   the live site, then `npm run maps-d1 -- verify`.
-  Push to the live site only what the user wants live.
+  Push to the live site only what the user wants live. If push says a map was approved on the server since, run
+  `npm run maps-d1 -- pull <id>` before editing its file, and never `--force` over it without asking.
+- **Maps written on the server** (drafts, approval in admin.html) go through `server/src/map-check.js`. Keep it in step with
+  `tools/check.mjs`; `server/src/years.js` must read years exactly as `js/atlas.js` and `tools/lib/years.mjs` (the check compares them).
 - **Hosting** is a Cloudflare Worker (`site/wrangler.jsonc`, README "Hosting"). Everything not in `.assetsignore` is published:
   add anything private there.
 - **Share pages** (`share/<map-id>/`, the card a chat shows for a link): after adding a map or changing its

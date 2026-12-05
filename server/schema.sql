@@ -145,9 +145,17 @@ CREATE TABLE IF NOT EXISTS map_versions (
   note        TEXT,                        -- where it came from or what changed
   created_at  INTEGER NOT NULL,
   reviewed_at INTEGER,
+  -- Writing maps on the server (src/map-drafts.js). Added 5 Dec 2026: migrations/0001-map-review.sql
+  -- adds them to a database made before then.
+  updated_at   INTEGER,                    -- last change to a draft
+  base_version INTEGER,                    -- the live version when the draft was started, to see if it fell behind
+  problems     TEXT,                       -- JSON: { errors: [ … ], warnings: [ … ] } from the last check
+  review_note  TEXT,                       -- why it was turned down, or a word on approving it
+  reviewed_by  TEXT,
   PRIMARY KEY (map_id, version)
 );
 CREATE INDEX IF NOT EXISTS map_versions_by_status ON map_versions (status, map_id);
+CREATE INDEX IF NOT EXISTS map_versions_by_author ON map_versions (author, status);
 
 -- Small facts about the maps as a whole, such as the hash of the Meanwhile links.
 CREATE TABLE IF NOT EXISTS site_meta (

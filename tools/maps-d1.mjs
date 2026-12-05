@@ -13,6 +13,12 @@
 //   npm run maps-d1 -- verify --local         … or the site on this computer (npm run dev-site)
 //   npm run maps-d1 -- sync                   copy the live maps into the local test database, so it
 //                                             starts from what the site has
+//   npm run maps-d1 -- pull coffee            write a live map (one approved in admin.html) into its file
+//                                             in scenarios/; --local from the test database; --force
+//                                             to replace a file that is there
+//
+// push leaves alone a map whose live version was written on the server and approved since, so it
+// isn't lost: pull it into the files first (or push --force to replace it with the files' version).
 //
 // push runs server/schema.sql first (it only makes tables that are missing), so the first push
 // makes the map tables too. It uses wrangler from server/ (cd server && npm install, once).
@@ -114,7 +120,7 @@ function push() {
   if (!flag('--dry-run')) wrangler(['d1', 'execute', DB, at, '--file', path.join(SERVER_DIR, 'schema.sql')], { quiet: true });
   let inDb = [], dbLinksHash = null;
   try {
-    inDb = query(at, 'SELECT id, content_hash, position, status FROM maps');
+    inDb = query(at, 'SELECT id, content_hash, position, status, updated_by FROM maps');
     dbLinksHash = (query(at, "SELECT value FROM site_meta WHERE key = 'links_hash'")[0] || {}).value || null;
   } catch (err) {
     if (!flag('--dry-run')) throw err;  // a dry run against a database without the tables yet: everything is new
@@ -123,13 +129,19 @@ function push() {
 
   const now = Date.now();
   const sql = ['-- Written by tools/maps-d1.mjs'];
-  const changed = [];
+  const changed = [], fromServer = [], caughtUp = [];
   maps.forEach((m, position) => {
     const id = m.map.id;
     const old = dbById.get(id);
     if (old && old.position !== position) sql.push(`UPDATE maps SET position = ${position} WHERE id = ${q(id)};`);
     if (wanted && !wanted.has(id)) return;
-    if (old && old.content_hash === m.hash && old.status === 'live' && !flag('--force')) return;
+    if (old && old.content_hash === m.hash && old.status === 'live' && !flag('--force')) {
+      // The files have caught up with a version approved on the server (pull): they hold it from now on.
+      if (old.updated_by !== 'files') { sql.push(`UPDATE maps SET updated_by = 'files' WHERE id = ${q(id)};`); caughtUp.push(id); }
+      return;
+    }
+    // Approved on the server (admin.html): the files are older. pull brings that version here.
+    if (old && old.updated_by && old.updated_by !== 'files' && !flag('--force')) return fromServer.push(id);
     changed.push({ id, isNew: !old });
 
     const r = rows.get(id);
@@ -163,7 +175,7 @@ function push() {
   const onlyInDb = inDb.filter((r) => r.status === 'live' && !maps.some((m) => m.map.id === r.id)).map((r) => r.id);
   const where_ = at === '--remote' ? 'the live server' : 'the local test database';
   if (!changed.length && !linksChanged && sql.length === 1) {
-    console.log(`Nothing to do: ${where_} already has every map as the files have it.`);
+    console.log(fromServer.length ? `Nothing put into ${where_}.` : `Nothing to do: ${where_} already has every map as the files have it.`);
   } else {
     const file = path.join(os.tmpdir(), `maps-d1-${now}.sql`);
     fs.writeFileSync(file, sql.join('\n') + '\n');
@@ -174,9 +186,55 @@ function push() {
       wrangler(['d1', 'execute', DB, at, '--file', file, '--yes'], { quiet: true });
       fs.unlinkSync(file);
       console.log(`Put into ${where_}: ${say || 'no maps'}${linksChanged ? `; ${links.length} Meanwhile links` : ''}.`);
+      if (caughtUp.length) console.log(`The files now have the version approved on the server of: ${caughtUp.join(', ')}; push updates them from here on.`);
     }
   }
   if (onlyInDb.length) console.log(`On the server but not in the files (left as they are): ${onlyInDb.join(', ')}`);
+  if (fromServer.length) {
+    console.log(`Left as they are, because a version written on the server was approved since: ${fromServer.join(', ')}.\n` +
+      `Bring it into the files with  npm run maps-d1 -- pull <id> ${at}  first, or replace it with the files' version with --force.`);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// pull: a live map → its file in scenarios/
+
+function pull() {
+  const at = flag('--local') ? '--local' : '--remote';
+  const id = positional[0];
+  if (!id || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(id)) throw new Error('Say which map: npm run maps-d1 -- pull <map-id> [--local] [--force]');
+  const row = query(at, `SELECT version, content, places, created_at FROM map_versions WHERE map_id = ${q(id)} AND status = 'live'`)[0];
+  if (!row) throw new Error(`"${id}" has no live version on ${at === '--remote' ? 'the live server' : 'the local test database'}.`);
+  const map = JSON.parse(row.content);
+  const places = JSON.parse(row.places || '{}');
+
+  const orderFile = path.join(ROOT, 'scenarios', 'order.txt');
+  let file = null;
+  try { file = fromFiles().maps.find((m) => m.map.id === id)?.file || null; } catch { /* a broken file: write a new one */ }
+  const target = file || `scenarios/${id}.js`;
+  const abs = path.join(ROOT, target);
+  if (fs.existsSync(abs) && !flag('--force')) {
+    throw new Error(`${target} is already there. pull writes the map as plain data: its comments and any Atlas.steps.journey/quiz\n` +
+      `calls become the steps they make. Run again with --force to replace it (git diff shows what changed).`);
+  }
+  const date = new Date(row.created_at).toISOString().slice(0, 10);
+  const text = [
+    `// ${map.title || id}. Written by  npm run maps-d1 -- pull  from version ${row.version} on the server (${date}).`,
+    ...(Object.keys(places).length ? [`Atlas.addPlaces(${JSON.stringify(places, null, 2)});`, ''] : []),
+    `Atlas.addScenario(${JSON.stringify(map, null, 2)});`,
+    '',
+  ].join('\n');
+  fs.writeFileSync(abs, text);
+
+  const name = path.basename(target);
+  const lines = fs.readFileSync(orderFile, 'utf8').split('\n');
+  if (!lines.some((l) => l.trim() === name)) {
+    const last = lines.findIndex((l) => l.trim() === 'links.js');
+    lines.splice(last < 0 ? lines.length : last, 0, name);
+    fs.writeFileSync(orderFile, lines.join('\n'));
+    console.log(`Added ${name} to scenarios/order.txt, above links.js.`);
+  }
+  console.log(`Wrote ${target} from version ${row.version} of "${id}". Next: npm run check, and npm run build-share -- ${id}.`);
 }
 
 // ---------------------------------------------------------------------------
@@ -271,6 +329,7 @@ try {
   if (cmd === 'push') push();
   else if (cmd === 'verify') await verify();
   else if (cmd === 'sync') sync();
+  else if (cmd === 'pull') pull();
   else {
     console.log(fs.readFileSync(new URL(import.meta.url), 'utf8').split('\n').filter((l) => l.startsWith('//')).map((l) => l.slice(3)).join('\n'));
     process.exit(cmd ? 1 : 0);

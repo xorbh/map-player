@@ -35,6 +35,7 @@
       <button role="tab" data-tab="waiting">Waiting for you <span class="count" id="pending-count"></span></button>
       <button role="tab" data-tab="playing">On the maps <span class="count plain" id="approved-count"></span></button>
       <button role="tab" data-tab="files">Add from a file</button>
+      <button role="tab" data-tab="maps">Maps sent in <span class="count" id="maps-count"></span></button>
       <button role="tab" data-tab="people">Who can record</button>
       <button role="tab" data-tab="how">How it works</button>
     </nav>
@@ -148,6 +149,22 @@
           <button id="inv-copy" class="outline secondary">Copy</button>
         </div>
       </details>
+    </div>
+
+    <!-- Maps written on the map server and sent in for review -->
+    <div class="pane" data-pane="maps" hidden>
+      <div class="explain">
+        <p><b>Maps written on the server land here when their writer sends them in.</b> Nobody else sees them until you approve one. For each:</p>
+        <ul>
+          <li><b>What changed</b>: a new map lists its steps; a change to a map on the site shows each step, picture and place that is new, gone or different.</li>
+          <li><b>Approve: put it live</b>: it replaces the map on the site straight away. The version it replaces is kept.</li>
+          <li><b>Turn down</b>: it goes back to its writer with your note, to change and send again.</li>
+        </ul>
+        <p class="muted">The server has already checked each one (ids, pictures, credits, links) and taken out anything in the text that could run on the page. Seeing a draft on the map before approving it comes next.</p>
+      </div>
+      <div class="box" id="submissions"></div>
+      <h3>Decided lately</h3>
+      <div class="box" id="decided"></div>
     </div>
 
     <!-- 5. The whole thing in five steps -->

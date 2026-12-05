@@ -15,7 +15,8 @@
     const q = params.toString();
     history.replaceState(null, '', location.pathname + (q ? `?${q}` : '') + location.hash);
   }
-  const server = (localStorage.getItem('map-voices:server') || Atlas.voiceServer || '').replace(/\/+$/, '');
+  // The site on this computer (npm run dev-site) talks to its own server, with the local test database.
+  const server = (localStorage.getItem('map-voices:server') || Atlas.mapServer || Atlas.voiceServer || '').replace(/\/+$/, '');
   const el = (id) => document.getElementById(id);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
   const fmt = (sec) => (sec == null ? '' : `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, '0')}`);
@@ -322,9 +323,115 @@
   };
 
   // ---------------------------------------------------------------------------
+  // Maps sent in (server/src/map-drafts.js). Text from a map is shown as text (escaped), tags and all.
+
+  // The same value, whatever order its fields are in (the server puts a picture's image and credit first).
+  const sorted = (_, x) => (x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, x[k]])) : x);
+  const same = (a, b) => JSON.stringify(a, sorted) === JSON.stringify(b, sorted);
+  const count = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
+  const shown = (v) => (typeof v === 'string' ? v : JSON.stringify(v));
+  const clip = (s, n = 400) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
+  const wasNow = (from, to) => (from === undefined ? '' : `<span class="was">${esc(clip(shown(from)))}</span>`) +
+    (to === undefined ? '' : `<span class="now">${esc(clip(shown(to)))}</span>`);
+
+  // The fields of two objects that differ: [{ name, from, to }] (undefined: not there).
+  function fieldChanges(a, b, skip = []) {
+    a = a || {}; b = b || {};
+    const names = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => !skip.includes(k));
+    return names.filter((k) => !same(a[k], b[k])).map((k) => ({ name: k, from: a[k], to: b[k] }));
+  }
+
+  // What a version changes in the live map, as list items.
+  function mapChanges(live, next, livePlaces, nextPlaces) {
+    const items = [];
+    for (const f of fieldChanges(live, next, ['steps', 'media'])) items.push(`<li>The map's <b>${esc(f.name)}</b>${wasNow(f.from, f.to)}</li>`);
+
+    const stepName = (s, i) => `Step ${i + 1}${s.title ? `, <i>${esc(s.title)}</i>` : ''}`;
+    const oldSteps = new Map(live.steps.map((s, i) => [s.id, { s, i }]));
+    const newIds = new Set(next.steps.map((s) => s.id));
+    next.steps.forEach((s, i) => {
+      const o = oldSteps.get(s.id);
+      if (!o) { items.push(`<li>${stepName(s, i)}: <b>new</b>${s.caption ? wasNow(undefined, s.caption) : ''}</li>`); return; }
+      const changes = fieldChanges(o.s, s);
+      if (changes.length) items.push(`<li>${stepName(s, i)}: ${changes.map((f) => `<b>${esc(f.name)}</b>${wasNow(f.from, f.to)}`).join('')}</li>`);
+    });
+    for (const [id, o] of oldSteps) if (!newIds.has(id)) items.push(`<li>${stepName(o.s, o.i)}: <b>taken out</b></li>`);
+    const both = new Set([...newIds].filter((id) => oldSteps.has(id)));
+    const order = (steps) => steps.map((s) => s.id).filter((id) => both.has(id));
+    if (!same(order(live.steps), order(next.steps))) items.push('<li>The steps are in a <b>different order</b>.</li>');
+
+    for (const f of fieldChanges(live.media, next.media)) {
+      if (f.from === undefined) items.push(`<li>Picture <b>${esc(f.name)}</b>: new${wasNow(undefined, f.to.image || f.to.video || f.to)}</li>`);
+      else if (f.to === undefined) items.push(`<li>Picture <b>${esc(f.name)}</b>: taken out</li>`);
+      else items.push(`<li>Picture <b>${esc(f.name)}</b>: ${fieldChanges(f.from, f.to).map((g) => `<b>${esc(g.name)}</b>${wasNow(g.from, g.to)}`).join('')}</li>`);
+    }
+    for (const f of fieldChanges(livePlaces, nextPlaces)) {
+      const what = f.from === undefined ? 'new' : f.to === undefined ? 'taken out' : 'moved';
+      items.push(`<li>Place <b>${esc(f.name)}</b>: ${what}${wasNow(f.from, f.to)}</li>`);
+    }
+    return items;
+  }
+
+  function submissionRow(s) {
+    const live = s.live;
+    const items = live
+      ? mapChanges(live.content, s.content, live.places, s.places)
+      : s.content.steps.map((st, i) => `<li>Step ${i + 1}${st.title ? `: ${esc(st.title)}` : ''}</li>`);
+    const behind = live && s.base_version !== live.version;
+    const summary = live
+      ? (items.length ? `What changed (${items.length})` : 'Nothing changed')
+      : `${count(s.content.steps.length, 'step')}, ${count(Object.keys(s.content.media || {}).length, 'picture')}, ${count(Object.keys(s.places || {}).length, 'place')} of its own`;
+    return `<div class="sub" data-key="${esc(s.map)}/${s.version}">
+      <div class="what">${esc(s.title || s.map)} <span class="map">· ${esc(s.map)} · version ${s.version}</span>
+        <span class="tag">${live ? `changes the map on the site (version ${live.version})` : 'new map'}</span></div>
+      <div class="meta">by <b>${esc(s.author)}</b> · sent in ${day(s.updated)}</div>
+      ${s.note ? `<div class="note">${esc(s.note)}</div>` : ''}
+      ${behind ? `<div class="behind">Written from ${s.base_version ? `version ${s.base_version}` : 'scratch'}, but version ${live.version} is on the site now: approving it undoes the changes made since.</div>` : ''}
+      ${s.warnings.length ? `<ul class="warnings">${s.warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}
+      <details class="diff"${live ? ' open' : ''}><summary>${summary}</summary><ul>${items.join('')}</ul></details>
+      <div class="acts">
+        <button class="approve">Approve: put it live</button>
+        <label>Note <input type="text" class="review-note" size="34" maxlength="500" placeholder="why, if you turn it down"></label>
+        <button class="outline danger reject">Turn down</button>
+      </div>
+    </div>`;
+  }
+
+  async function loadSubmissions() {
+    const { submissions, recent } = await api('/admin/maps/review');
+    el('maps-count').textContent = submissions.length || '';
+    const box = el('submissions');
+    box.innerHTML = submissions.length ? submissions.map(submissionRow).join('') : '<p class="empty">No maps waiting.</p>';
+    for (const row of box.querySelectorAll('.sub')) {
+      const decide = async (action) => {
+        const note = row.querySelector('.review-note').value.trim();
+        if (action === 'reject' && !note) { say('Say why in the note, so the writer knows what to change.', true); return; }
+        for (const b of row.querySelectorAll('button')) b.disabled = true;
+        try {
+          const r = await post(`/admin/maps/${row.dataset.key}`, { action, note });
+          say(action === 'approve'
+            ? `Approved: it is on the site now${r.warnings && r.warnings.length ? ` (with ${r.warnings.length} warning${r.warnings.length > 1 ? 's' : ''})` : ''}.`
+            : 'Turned down: it went back with your note.');
+          await loadSubmissions();
+        } catch (err) {
+          say(err.message, true);
+          for (const b of row.querySelectorAll('button')) b.disabled = false;
+        }
+      };
+      row.querySelector('.approve').onclick = () => decide('approve');
+      row.querySelector('.reject').onclick = () => decide('reject');
+    }
+    const label = { rejected: 'turned down', live: 'live', retired: 'approved, since replaced' };
+    el('decided').innerHTML = recent.length ? recent.map((r) => `<div class="decided">
+      <span class="tag ${r.status === 'rejected' ? 'rejected' : 'live'}">${label[r.status] || esc(r.status)}</span>
+      <b>${esc(r.title || r.map)}</b> <span class="muted">version ${r.version} · by ${esc(r.author)} · ${day(r.reviewed)}${r.review_note ? ` · “${esc(r.review_note)}”` : ''}</span>
+    </div>`).join('') : '<p class="empty">Nothing yet.</p>';
+  }
+
+  // ---------------------------------------------------------------------------
   // Tabs. The address remembers the tab (admin.html#playing), so a reload stays put.
 
-  const TABS = ['waiting', 'playing', 'files', 'people', 'how'];
+  const TABS = ['waiting', 'playing', 'files', 'maps', 'people', 'how'];
   function showTab(name, remember = true) {
     if (!TABS.includes(name)) name = 'waiting';
     for (const b of document.querySelectorAll('.tabs [data-tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === name));
@@ -371,6 +478,11 @@
       if (!TABS.includes(asked)) showTab(el('pending-count').textContent ? 'waiting' : 'playing', false);
     }).catch((err) => say(err.message, true));
     loadInvites().catch((err) => say(err.message, true));
+    loadSubmissions().catch((err) => {
+      // A server from before maps could be written there (not yet deployed): no tab, no alarm.
+      if (err.status === 404) { document.querySelector('.tabs [data-tab=maps]').hidden = true; return; }
+      say(err.message, true);
+    });
   }
 
   el('key-save').onclick = () => {

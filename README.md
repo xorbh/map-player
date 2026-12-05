@@ -345,7 +345,7 @@ To take someone off, remove their email from the Access policy: they can't sign 
 
 **The site gets its maps from the map server**, the same Cloudflare Worker as the voice notes (`server/`), which keeps them in its D1 database. The page loads no map files. This lets people make and send in maps without pull requests (the plan is an MCP server through which signed-in people write, preview and send in maps for approval).
 
-**For now the files in `scenarios/` are still where maps are written**, and `npm run maps-d1` copies them to the server. `scenarios/order.txt` lists the files in the order of the list of maps. Once maps can also be changed on the server itself, the files go: a map will then be pulled from the server to edit and pushed back.
+**For now the files in `scenarios/` are still where maps are written**, and `npm run maps-d1` copies them to the server. `scenarios/order.txt` lists the files in the order of the list of maps. Maps can also be written on the server (below); once the MCP server arrives, the files go and the server is the only copy.
 
 **Trying a map on your computer.** `npm run dev-site` runs the whole site on your computer at **http://127.0.0.1:8790**, with its own `/api` over a **local test database**, not the live one. So a change is seen locally first:
 
@@ -359,7 +359,7 @@ npm run maps-d1 -- push --remote             # happy with it: now it is on the l
 npm run maps-d1 -- verify                    # the live server serves exactly what the files say
 ```
 
-`push` only gives a map a new version when it changed, so it is safe to run any time; name maps to push only those (`push --remote coffee beer`), and `--dry-run` writes the SQL without running it. Add `?server=live` to a local address (or `--live` to `npm run preview`) to see the live maps instead. `index.html` opened from disk has no map server, and says so.
+`push` only gives a map a new version when it changed, so it is safe to run any time. It leaves alone a map whose live version was written on the server and approved since: `npm run maps-d1 -- pull coffee` writes that version into `scenarios/coffee.js` first (`--force` replaces a file that is there; its comments and `Atlas.steps` calls become plain steps, so look at `git diff`), or `push --force` puts the files' version back. Name maps to push only those (`push --remote coffee beer`); `--dry-run` writes the SQL without running it. Add `?server=live` to a local address (or `--live` to `npm run preview`) to see the live maps instead. `index.html` opened from disk has no map server, and says so.
 
 **How a map is kept.** `server/schema.sql` ("Maps") splits each map into rows: the map (`maps`), its steps (`map_steps`, with the years each step is about as numbers, so steps from the same time can be found across maps), its pictures (`map_media`), the places it adds (`map_places`) and the Meanwhile links (`map_links`). A field that has a column (a title, a caption, a picture's credit) goes there; everything else stays in the row's JSON, so a map comes back exactly as it went in. Every change also keeps the whole map in `map_versions` (live and retired now, and later drafts waiting for approval). `server/src/maps.js` does the splitting and the putting back together.
 
@@ -369,7 +369,22 @@ npm run maps-d1 -- verify                    # the live server serves exactly wh
 - `GET /maps`: the list of maps, without steps.
 - `GET /maps/<id>`: one map, with the places it adds.
 
-**Still to do:** share pages built by the server instead of `share/` (which needs walkthemap.app served through Cloudflare), the map check run by the server on every save, pictures in R2, and the MCP server.
+**Writing maps on the server.** Anyone who signs in (Cloudflare Access) can write a draft, have it checked and send it in. The owner approves it or turns it down under **Maps sent in** in `admin.html`. A draft is a row of `map_versions` (`draft`, `submitted`, `rejected`, then `live` and `retired`), so a map's whole history is in one place. `server/src/map-drafts.js` has the routes:
+
+- `GET /drafts`: my maps, whatever their state. `POST /drafts` with `{ map, places, note }` saves a new draft and says what the check found. `GET`, `PUT` and `DELETE /drafts/<map>/<version>` read, change or throw one away. `POST /drafts/<map>/<version>/submit` sends it in, which needs no errors.
+- `GET /admin/maps/review`: what was sent in, with the live map each would replace. `POST /admin/maps/<map>/<version>` with `{ action: 'approve' | 'reject', note }` decides. Approving checks the map again, then replaces its rows in one batch, so it is all or nothing.
+
+**The server's check** (`server/src/map-check.js`) runs on every save. It is the same as `npm run check` where they overlap, plus what a map from outside needs:
+
+- Text keeps only `<b>`, `<i>`, `<em>`, `<strong>` and `<br>`. The player shows captions, titles and credits as HTML, so any other tag is taken out.
+- Links must be `http(s)://` addresses.
+- A picture must already be on the site (`media/…`, `icons/…`, or `'other-map/key'`), because pictures can't be uploaded yet.
+- Every map and step needs an id, and every picture a credit.
+- Places are `[longitude, latitude]`, and a map is at most about 90 KB.
+
+It reads years with `server/src/years.js`, which `npm run check` compares with the player's and the tools' on every year of every map. A database made before 5 Dec 2026 needs `server/migrations/0001-map-review.sql` run once (it is run on the live and local ones).
+
+**Still to do:** seeing a draft on the map before approving it (preview.walkthemap.app), the MCP server, pictures in R2, and share pages built by the server instead of `share/`.
 
 ## Historical borders
 

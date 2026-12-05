@@ -28,7 +28,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { ROOT, reader, readIfExists, scenarioScripts, scenarioFiles, loadAtlas, ID_PATTERN } from './lib/scenarios.mjs';
-import { stepYears } from './lib/years.mjs';
+import { stepYears, yearRange as toolsOrderRange } from './lib/years.mjs';
+import { yearRange as serverYearRange, orderRange as serverOrderRange } from '../server/src/years.js';
 import { sharePage, sharePath, cardPath } from './lib/share.mjs';
 
 const staged = process.argv.includes('--staged');
@@ -256,6 +257,29 @@ function checkShare(sc) {
 }
 
 // ---------------------------------------------------------------------------
+// The map server reads years with its own copy of the code (server/src/years.js): yearRange files a
+// step under the years the player matches it by (js/atlas.js), and orderRange checks the order of
+// a draft's steps as this check does (tools/lib/years.mjs). Each must read every year the same way.
+
+function checkServerYears(A) {
+  const values = new Set(['66 million years ago', 'c. 10,000 years ago', '3,500–2,500 million years ago', '12,000 BCE',
+    '1500s–1600s', 'c. 450 BCE', '1st century', '2nd century BCE', 'Today', '1 June', 'Ganga', 1700, '1990s']);
+  const seen = [[1600, 1700]];
+  for (const sc of A.scenarios) {
+    for (const st of [sc, ...sc.steps]) for (const k of ['year', 'when']) if (st[k] != null && st[k] !== false) values.add(st[k]);
+  }
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  for (const v of [...values, ...seen]) {
+    if (!same(serverYearRange(v), A.yearRange(v))) {
+      fail(`server/src/years.js yearRange reads ${JSON.stringify(v)} as ${JSON.stringify(serverYearRange(v))}, js/atlas.js as ${JSON.stringify(A.yearRange(v))}: make them the same.`);
+    }
+    if (!same(serverOrderRange(v), toolsOrderRange(v))) {
+      fail(`server/src/years.js orderRange reads ${JSON.stringify(v)} as ${JSON.stringify(serverOrderRange(v))}, tools/lib/years.mjs as ${JSON.stringify(toolsOrderRange(v))}: make them the same.`);
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
 
 if (atlas) {
   for (const sc of atlas.scenarios) {
@@ -265,6 +289,7 @@ if (atlas) {
     checkInheritedLayers(sc);
     checkShare(sc);
   }
+  checkServerYears(atlas);
 }
 
 const notes = [];

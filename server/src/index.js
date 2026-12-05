@@ -17,6 +17,7 @@
 // the server"): anyone may read the live ones.
 
 import { mapRoutes } from './maps.js';
+import { draftRoutes, adminMapRoutes } from './map-drafts.js';
 
 const MAX_BYTES = 6 * 1024 * 1024;   // about 10 minutes of voice; a step needs one or two
 const MAX_SECONDS = 300;
@@ -56,6 +57,8 @@ async function route(request, env) {
   if (path === '/feed' && m === 'GET') return feed(env, who);
   const maps = await mapRoutes(path, m, request, env);  // the maps themselves (src/maps.js)
   if (maps) return maps;
+  const drafts = await draftRoutes(path, m, request, env, who);  // writing maps (src/map-drafts.js)
+  if (drafts) return drafts;
 
   let p;
   if ((p = path.match(/^\/audio\/([a-z0-9-]+)$/i)) && m === 'GET') return audio(p[1], request, env, who);
@@ -73,6 +76,8 @@ async function route(request, env) {
     if (path === '/admin/invites' && m === 'GET') return listInvites(env);
     if (path === '/admin/invites' && m === 'POST') return createInvite(request, env);
     if ((p = path.match(/^\/admin\/invites\/([a-z0-9-]+)$/i)) && m === 'POST') return updateInvite(p[1], request, env);
+    const mapReview = await adminMapRoutes(path, m, request, env, who);
+    if (mapReview) return mapReview;
   }
   throw httpError(404, 'Not found');
 }
@@ -115,7 +120,7 @@ function me(who) {
   if (who.anon) throw httpError(401, 'Not signed in.');
   return json({
     name: who.name, maps: who.maps, record: who.record, family: who.family, admin: !!who.admin,
-    expires: who.expires || null, signedIn: !!who.person,
+    expires: who.expires || null, signedIn: !!who.person, write: !!(who.person || who.admin),
   });
 }
 
@@ -566,7 +571,7 @@ function cors(request, env, res) {
   const reading = request.method === 'GET' || (request.method === 'OPTIONS' && request.headers.get('Access-Control-Request-Method') === 'GET');
   if (origin && (reading || allowed.includes(origin))) {
     h.set('Access-Control-Allow-Origin', origin);
-    h.set('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
+    h.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
     h.set('Access-Control-Allow-Headers', 'Authorization, Content-Type');
     h.set('Access-Control-Max-Age', '86400');
   }
