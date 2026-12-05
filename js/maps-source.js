@@ -8,7 +8,7 @@
 // The switch is the one line below. Loaded after js/places.js and before the scenario files.
 (function () {
   const A = window.Atlas;
-  A.mapsFrom = 'files';
+  A.mapsFrom = 'server';  // since 5 Dec 2026; the scenario files are the fallback while their <script> lines stay
 
   const asked = new URLSearchParams(location.search).get('maps');
   if (asked === 'server' || asked === 'files') A.mapsFrom = asked;

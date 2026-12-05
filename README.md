@@ -342,7 +342,7 @@ To take someone off, remove their email from the Access policy: they can't sign 
 
 ## Maps on the server
 
-The maps are moving from files in this repo to the D1 database of the voice server (`server/`), so that people can make and send in maps without pull requests. **For now the files in `scenarios/` are still where maps are written**, and the site still loads them. A copy of every map is kept in D1, ready for the switch.
+The maps are moving from files in this repo to the D1 database of the voice server (`server/`), so that people can make and send in maps without pull requests. **The site loads its maps from D1** (since 5 December 2026). The files in `scenarios/` are still where maps are written: a change shows on the site only once it is copied to D1 with `npm run maps-d1 -- push --remote`. If the server can't be reached, the site shows the maps from the files instead.
 
 **How a map is kept.** `server/schema.sql` ("Maps") splits each map into rows: the map (`maps`), its steps (`map_steps`, with the year each step is about as numbers, so steps from the same time can be found across maps), its pictures (`map_media`), the places it adds (`map_places`) and the Meanwhile links (`map_links`). A field that has a column (a title, a caption, a picture's credit) goes there; everything else stays in the row's JSON, so a map comes back exactly as it went in. Every change also keeps the whole map in `map_versions` (live, retired, and later drafts waiting for approval). `server/src/maps.js` does the splitting and the putting back together.
 
@@ -352,7 +352,7 @@ The maps are moving from files in this repo to the D1 database of the voice serv
 - `GET /maps`: the list of maps, without steps.
 - `GET /maps/<id>`: one map, with the places it adds.
 
-**Keeping D1 up to date until the switch.** After changing a map file, copy it to D1. Only maps that changed get a new version, so it is safe to run any time:
+**Putting a changed map on the site.** After changing a map file, copy it to D1. Only maps that changed get a new version, so it is safe to run any time:
 
 ```
 npm run maps-d1 -- push --remote            # every map; or name some: push --remote coffee beer
@@ -361,9 +361,9 @@ npm run maps-d1 -- verify                   # does the live server serve exactly
 
 `--local` does the same with the test database of `npm run dev` in `server/` (`verify --url http://127.0.0.1:8795`). `--dry-run` writes the SQL without running it.
 
-**Trying the site with the maps from the server.** Add `?maps=server` to the address: `walkthemap.app/?maps=server#coffee`. Maps, places and links then come from `/atlas`, and anything the files added is replaced. `npm run preview -- coffee --maps server` does the same for a screenshot.
+**Trying a map before it goes to D1.** Add `?maps=files` to the address (`localhost:8000/?maps=files#coffee`) to see the maps as the files have them, or `npm run preview -- coffee --maps files` for a screenshot. `?maps=server` does the opposite.
 
-**The switch** (in this order):
+**The switch** (steps 1–4 done on 5 December 2026):
 
 1. `cd server && npm run deploy`, so the server has the map addresses.
 2. `npm run maps-d1 -- push --remote`, then `npm run maps-d1 -- verify`: it must say the server serves the same maps.
