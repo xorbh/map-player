@@ -127,6 +127,7 @@
   // Historical layers, cached as GeoJSON per pack and year.
   const historyCache = new Map();
   function historyLayer(spec) {
+    if (spec.source === 'cliopatria') return cliopatriaLayer(spec);
     const key = `${spec.pack || ''}|${spec.year}`;
     if (historyCache.has(key)) return historyCache.get(key);
     const objectName = `y${spec.year}`;
@@ -145,6 +146,56 @@
   }
   function historyYears() {
     return Object.values(A.data).flatMap((p) => (p.meta && p.meta.years) || []);
+  }
+
+  // Borders for any year from 3400 BCE to 2024 (Cliopatria):  history: { year: 1545, source: 'cliopatria' }.
+  // They come in periods, data/cliopatria/<start>.js, each fetched the first time a step needs it; until
+  // it arrives the step shows no borders, then they fade in. Keep the periods in step with tools/build-data.mjs.
+  const CLIOPATRIA_ERAS = [[-3400, -1001], [-1000, -1], [0, 499], [500, 999], [1000, 1299], [1300, 1499], [1500, 1699], [1700, 1849], [1850, 2024]];
+  const yearNumber = (y) => (typeof y === 'string' && /^bc\d+$/i.test(y) ? -Number(y.slice(2)) : Number(y));
+  const cliopatriaEra = (y) => CLIOPATRIA_ERAS.find(([a, b]) => yearNumber(y) >= a && yearNumber(y) <= b);
+  function cliopatriaLayer(spec) {
+    const key = `cliopatria|${spec.year}`;
+    if (historyCache.has(key)) return historyCache.get(key);
+    const era = cliopatriaEra(spec.year);
+    if (!era) {
+      warn(`Cliopatria has borders from 3400 BCE to 2024, not for ${spec.year}. Write BCE years as -323 or 'bc323'.`);
+      historyCache.set(key, null);
+      return null;
+    }
+    const pack = A.data[`cliopatria-${era[0]}`];
+    if (!pack) { loadCliopatria(era); return null; }
+    if (!pack._features) {
+      pack._features = topojson.feature(pack, pack.objects.polities).features;
+      for (const f of pack._features) f.properties.ruler = f.properties.name;
+    }
+    const n = yearNumber(spec.year);
+    const features = pack._features.filter((f) => f.properties.from <= n && n <= f.properties.to);
+    for (const f of features) if (f._labelAt === undefined) f._labelAt = labelPoint(f);
+    const layer = { key, pack: `cliopatria-${era[0]}`, year: spec.year, features, source: pack.meta && pack.meta.source };
+    historyCache.set(key, layer);
+    return layer;
+  }
+  function loadCliopatria(era) {
+    return loadScript(`data/cliopatria/${era[0]}.js`)
+      .then(() => {
+        const h = current && current.history;
+        if (h && h.source === 'cliopatria' && cliopatriaEra(h.year) === era) {
+          renderHistory(current, true);
+          renderLabels(current);
+          buildLabelCandidates();
+          renderCaption(current);
+          placeAutoLabels();
+        }
+      })
+      .catch(() => warn(`data/cliopatria/${era[0]}.js is missing (npm run build-data -- cliopatria makes it).`));
+  }
+  // Fetch every period a map's steps use as soon as the map opens, so later steps don't wait.
+  function preloadCliopatria(sc) {
+    for (const st of sc.steps) {
+      const era = st.history && st.history.source === 'cliopatria' && cliopatriaEra(st.history.year);
+      if (era && !A.data[`cliopatria-${era[0]}`]) loadCliopatria(era);
+    }
   }
 
   // A good label point: the centroid of the biggest piece of a shape.
@@ -1601,7 +1652,9 @@
     const chips = [];
     if (s.history) {
       const layer = historyLayer(s.history);
-      if (layer && String(layer.year) !== String(s.year)) chips.push(`Borders shown: ${layer.year}`);
+      const differs = String(layer && layer.year) !== String(s.year) && yearNumber(layer && layer.year) !== yearNumber(s.year);
+      const bce = layer && /^cliopatria/.test(layer.pack) && yearNumber(layer.year) < 0;
+      if (layer && differs) chips.push(`Borders shown: ${bce ? `${-yearNumber(layer.year)} BCE` : layer.year}`);
       if (layer) chips.push('Borders are approximate');
     }
     el('cap-chip').textContent = chips.join(' · ');
@@ -2153,7 +2206,7 @@
   function load(id, idx, animated = false) {
     const sc = A.scenarios.find((s) => s.id === id) || A.scenarios[0];
     if (!sc) return;
-    if (scenario !== sc) { overrides = {}; revealed.clear(); }
+    if (scenario !== sc) { overrides = {}; revealed.clear(); preloadCliopatria(sc); }
     scenario = sc;
     stepIndex = Math.max(0, Math.min(sc.steps.length - 1, idx || 0));
     render(animated);
