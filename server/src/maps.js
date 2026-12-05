@@ -159,7 +159,8 @@ async function atlas(request, env) {
 
   // A tag that changes whenever any map or the links change, so a browser can ask "anything new?"
   const tag = `"${maps.reduce((t, m) => Math.max(t, m.updated_at), 0)}-${maps.length}-${String((meta[0] || {}).value || '').slice(0, 12)}"`;
-  if (request.headers.get('If-None-Match') === tag) {
+  // Cloudflare marks the tag weak (W/"…") when it compresses the answer; it is still the same tag.
+  if ((request.headers.get('If-None-Match') || '').replace(/^W\//, '') === tag) {
     return new Response(null, { status: 304, headers: { ETag: tag, 'Cache-Control': 'public, max-age=60' } });
   }
 

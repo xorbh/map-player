@@ -423,7 +423,7 @@ The site is served by Cloudflare: a Worker named `walkthemap` whose files are th
 **Setting it up (once).** In `cloudflare.com` → Workers & Pages → `walkthemap` → Settings:
 
 1. **Builds → Connect** the GitHub repo, branch `main`, deploy command `npx wrangler deploy` (no build command). Pushes to `main` then publish the site.
-2. **Domains & Routes → Add → Custom domain**: `walkthemap.app`, then `www.walkthemap.app`. Cloudflare asks to replace the old DNS records that pointed at GitHub Pages: let it.
+2. In the `walkthemap.app` zone's **DNS → Records**, delete the records for `walkthemap.app` and `www` that point at GitHub Pages (A, AAAA or CNAME). Then at once, back in the Worker: **Domains & Routes → Add → Custom domain**: `walkthemap.app`, then `www.walkthemap.app`. Cloudflare makes the new records and the certificate; the site is away for a minute or so in between.
 
 GitHub Pages can stay switched on with its `CNAME` file: old `xorworks.com/map-player/` links still go through GitHub, which sends them on to walkthemap.app.
 
