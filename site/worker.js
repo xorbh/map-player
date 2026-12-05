@@ -1,4 +1,4 @@
-// The site's Worker (wrangler.jsonc). Cloudflare serves the site's files without it; it runs only
+// The site's Worker (site/wrangler.jsonc). Cloudflare serves the site's files without it; it runs only
 // for walkthemap.app/api/…, which it hands to the voice and map server (server/) with /api taken
 // off the front: walkthemap.app/api/atlas → the server's /atlas. Later it will also build the share
 // pages for maps that have no file in share/.

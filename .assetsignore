@@ -1,4 +1,4 @@
-# What the site's Worker never uploads (wrangler.jsonc). Same syntax as .gitignore.
+# What the site's Worker never uploads (site/wrangler.jsonc). Same syntax as .gitignore.
 # Anything not listed here is published on walkthemap.app, so keep private things listed.
 
 # Pictures you may not share: they stay on your computer
@@ -21,7 +21,6 @@ node_modules/
 .DS_Store
 .gitignore
 .assetsignore
-wrangler.jsonc
 package.json
 package-lock.json
 CNAME

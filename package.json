@@ -14,8 +14,8 @@
     "build-share": "node tools/build-share.mjs",
     "prepare": "git config core.hooksPath .githooks || true",
     "maps-d1": "node tools/maps-d1.mjs",
-    "deploy-site": "wrangler deploy",
-    "dev-site": "wrangler dev -c wrangler.jsonc -c server/wrangler.toml --persist-to server/.wrangler/state --ip 127.0.0.1 --port 8790"
+    "deploy-site": "wrangler deploy -c site/wrangler.jsonc",
+    "dev-site": "wrangler dev -c site/wrangler.jsonc -c server/wrangler.toml --persist-to server/.wrangler/state --ip 127.0.0.1 --port 8790"
   },
   "devDependencies": {
     "jpeg-js": "0.4.4",

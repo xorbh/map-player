@@ -416,13 +416,13 @@ Zoomed in so far that the overview would be enlarged more than twice, the player
 
 ## Hosting
 
-The site is served by Cloudflare: a Worker named `walkthemap` whose files are this folder (`wrangler.jsonc`). Cloudflare serves the files directly. `site/worker.js` runs only for `walkthemap.app/api/…`, which it hands to the voice and map server (`server/`), so the site and its server share one address. **`.assetsignore` lists what is never uploaded**: the server, the tools, the map files and `media/private/`. Anything not listed there is public, so keep private things listed.
+The site is served by Cloudflare: a Worker named `walkthemap` whose files are this folder (`site/wrangler.jsonc`; it is kept in `site/` so that wrangler commands run in `server/` never pick it up). Cloudflare serves the files directly. `site/worker.js` runs only for `walkthemap.app/api/…`, which it hands to the voice and map server (`server/`), so the site and its server share one address. **`.assetsignore` lists what is never uploaded**: the server, the tools, the map files and `media/private/`. Anything not listed there is public, so keep private things listed.
 
 `npm run deploy-site` uploads the site; with Cloudflare's GitHub connection (below), every push to `main` does it by itself. Old addresses keep working: `index.html#coffee` goes to `/#coffee`, and `admin.html` to `/admin`, keeping anything after `?` or `#`.
 
 **Setting it up (once).** In `cloudflare.com` → Workers & Pages → `walkthemap` → Settings:
 
-1. **Builds → Connect** the GitHub repo, branch `main`, deploy command `npx wrangler deploy` (no build command). Pushes to `main` then publish the site.
+1. **Builds → Connect** the GitHub repo, branch `main`, deploy command `npx wrangler deploy -c site/wrangler.jsonc` (no build command). Pushes to `main` then publish the site.
 2. In the `walkthemap.app` zone's **DNS → Records**, delete the records for `walkthemap.app` and `www` that point at GitHub Pages (A, AAAA or CNAME). Then at once, back in the Worker: **Domains & Routes → Add → Custom domain**: `walkthemap.app`, then `www.walkthemap.app`. Cloudflare makes the new records and the certificate; the site is away for a minute or so in between.
 
 GitHub Pages can stay switched on with its `CNAME` file: old `xorworks.com/map-player/` links still go through GitHub, which sends them on to walkthemap.app.

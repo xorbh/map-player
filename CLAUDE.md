@@ -16,7 +16,7 @@ The format of maps (scenarios) is documented in README.md. A few rules that are 
   serves at http://127.0.0.1:8790 (start it in the background; `npm run preview` needs it); `push --remote` puts them on
   the live site, then `npm run maps-d1 -- verify`.
   Push to the live site only what the user wants live.
-- **Hosting** is a Cloudflare Worker (`wrangler.jsonc`, README "Hosting"). Everything not in `.assetsignore` is published:
+- **Hosting** is a Cloudflare Worker (`site/wrangler.jsonc`, README "Hosting"). Everything not in `.assetsignore` is published:
   add anything private there.
 - **Share pages** (`share/<map-id>/`, the card a chat shows for a link): after adding a map or changing its
   `title`, `contributor`, `description` or `cover`, run `npm run build-share -- <map-id>`. The check fails if it is stale.
