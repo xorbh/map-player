@@ -39,7 +39,7 @@
     if (pass.startsWith('s.')) {
       try {
         const me = await api('/me', { headers: { Authorization: `Bearer ${pass}` } });
-        box.innerHTML = `Signed in as <b>${esc(me.name)}</b> · <button class="link">Sign out</button>`;
+        box.innerHTML = `Signed in as <b>${esc(me.name)}</b> · <a href="my.html">My maps</a>${me.unread ? ` <span class="dot">${me.unread}</span>` : ''} · <button class="link">Sign out</button>`;
         box.querySelector('button').onclick = () => { localStorage.removeItem(KEY_TOKEN); account(); };
         el('signin-hint').textContent = 'you are';
         return;

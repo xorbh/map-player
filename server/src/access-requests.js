@@ -1,10 +1,12 @@
 // Asking to make maps (make.html, README "The MCP server"). Anyone can ask; the owner sees the asks
-// under People in admin.html, adds the email to the Cloudflare Access policy by hand, and marks the
+// under Map makers in admin.html, adds the email to the Cloudflare Access policy by hand, and marks the
 // ask done. Turning one down deletes it, so emails aren't kept for nothing.
 //
 //   POST /access-requests                 { name, email, about } (and a field people never see)
 //   GET  /admin/access-requests           the asks waiting, and the last ones added
 //   POST /admin/access-requests/:id       { action: 'added' | 'dismiss' }
+
+import { emailOwner } from './creators.js';
 
 const MAX_WAITING = 300;       // asks waiting at once: past this the form says to try later
 const MAX_PER_HOUR = 4;        // asks from one address an hour
@@ -46,6 +48,8 @@ async function ask(request, env) {
   await env.DB.prepare(
     "INSERT INTO access_requests (id, name, email, about, from_hash, created_at, status) VALUES (?, ?, ?, ?, ?, ?, 'waiting')")
     .bind(randomId(), name, email, about || null, from, Date.now()).run();
+  const site = (env.SITE_URL || 'https://walkthemap.app/').replace(/\/?$/, '/');
+  await emailOwner(env, `${name} asks to make maps`, `${name} (${email}) asks to make maps.\n${about ? `\nThey say: ${about}\n` : ''}\nLet them in: ${site}admin#people\n`);
   return json({ ok: true }, 201);
 }
 

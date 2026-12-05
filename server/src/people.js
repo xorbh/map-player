@@ -1,4 +1,4 @@
-// Who can make maps (People in admin.html). The list itself is the Cloudflare Access policy
+// Who can make maps (Map makers in admin.html). The list itself is the Cloudflare Access policy
 // ACCESS_POLICY_NAME ("Walk the Map writers"): whoever's email is in it can sign in on the site and
 // use the MCP server. This file reads that policy and changes it through the Cloudflare API, with the
 // secret CF_ACCESS_API_TOKEN (an account token with "Access: Apps and Policies – Edit"), so the

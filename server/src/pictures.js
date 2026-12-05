@@ -91,6 +91,11 @@ function walkFiles(v, fn, key = '') {
   return v;
 }
 
+// The path of a picture with a pass, for a page showing someone their own pictures not yet approved.
+export async function passPath(env, id, ext) {
+  return env.SESSION_SECRET ? `pics/s/${await makePass(env, id)}/${id}.${ext}` : `pics/${id}.${ext}`;
+}
+
 async function makePass(env, id) {
   const step = PASS_HOURS * 3600;
   const until = (Math.ceil(Date.now() / 1000 / step) + 1) * step;

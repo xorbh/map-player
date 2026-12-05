@@ -131,12 +131,16 @@ Steps:
 3. check_map({ map, places }) tells you what is wrong without saving. Fix every error.
 4. save_draft({ map, places, note }) saves it and gives a version number and a preview link. Change it with save_draft({ map, places, version }).
 5. Open the preview link in a browser that is signed in to walkthemap.app (it offers Sign in), and look at every step: the caption covers the lower left of the map when a step has no pictures, so keep what matters away from there.
-6. submit_draft(map, version) sends it in. The owner approves it or turns it down with a note (my_drafts shows it).
+6. submit_draft(map, version) sends it in. The owner approves it or turns it down with a note (my_drafts shows it, and the person's My maps page on the site, walkthemap.app/my.html).
+   share_preview(map, version) gives a link anyone can open for 7 days, for showing a draft to family or friends before it is sent in.
+
+Who a map belongs to: its maker (whoever saved its first draft) and the co-authors they add on My maps. Only they can save versions of it; anyone else gets an error and should write their own map under a new id. The owner's own maps can't be changed through these tools.
+The map's credit ("Map by …", with the maker's name and picture from My maps, and the licence CC BY 4.0) is added when the owner approves it: leave contributor out unless the person asks for a different credit. Maps made here are shared under CC BY 4.0.
 
 House rules:
 - Write for children (about 8 to 12): short sentences, concrete things to look at on the map. notes are for the grown-up.
 - Text may use <b>, <i>, <em>, <strong> and <br>; anything else is taken out.
-- Pictures: first look for ones other maps have (find_media), and use them as 'map-id/key' in a step's media list. If none fits, find one on Wikimedia Commons and add_picture with its address: the credit, licence and link are filled in, and you put the card it gives in the map's media list. A picture from another site needs a credit naming a free licence (CC BY…, CC0, public domain) and a link. Never add photos of children or of private people, or pictures that aren't free to share. The owner sees each new picture before it goes live.
+- Pictures: if the person drew or photographed something for the map, they add it on My maps (walkthemap.app/my.html, "My pictures"); my_pictures gives its card to put in the media list as it is. Otherwise first look for ones other maps have (find_media), and use them as 'map-id/key' in a step's media list. If none fits, find one on Wikimedia Commons and add_picture with its address: the credit, licence and link are filled in, and you put the card it gives in the map's media list. A picture from another site needs a credit naming a free licence (CC BY…, CC0, public domain) and a link. Never add photos of children or of private people, or pictures that aren't free to share. The owner sees each new picture before it goes live.
 - Prefer library icons (icon: 'rock.fire'; icons.html on the site lists them) to emoji.
 - Names (places, countries, states, rivers, deserts, historical regions) must be ones the player knows: find_place and list_names help; check_map catches the rest.
 - Dated steps go from oldest to newest. year and rivers carry over to later steps: write year: null or rivers: false to drop them.
@@ -310,6 +314,44 @@ const TOOLS = [
     inputSchema: { type: 'object', properties: { map: { type: 'string' }, version: { type: 'integer' } }, required: ['map', 'version'] },
     annotations: { readOnlyHint: true },
     run: ({ map, version }) => previewUrl(mapId(map), versionOf(version)),
+  },
+  {
+    name: 'my_pictures',
+    title: 'My pictures',
+    description: 'The pictures you added: drawings and photos you uploaded on My maps (walkthemap.app/my.html), and ones added by web address. Each has a card to put in a map\'s media list as it is: { image: "pics/….jpg", title, credit }.',
+    inputSchema: { type: 'object', properties: {} },
+    annotations: { readOnlyHint: true },
+    run: async (_, ctx) => {
+      const { pictures } = await api(ctx, 'GET', '/me/pictures');
+      if (!pictures.length) return 'You haven\'t added any pictures yet. Drawings and photos of your own go in on walkthemap.app/my.html ("My pictures").';
+      return pictures.map((p) => ({ card: p.card, uploaded: p.uploaded, on_the_site: p.status === 'live', size: `${p.width}×${p.height}` }));
+    },
+  },
+  {
+    name: 'my_maps',
+    title: 'My maps on the site',
+    description: 'Your maps on the site (as maker or co-author), with their co-authors and how often each is opened, and the latest news (approved, sent back, made a co-author).',
+    inputSchema: { type: 'object', properties: {} },
+    annotations: { readOnlyHint: true },
+    run: async (_, ctx) => {
+      const [maps, news] = await Promise.all([api(ctx, 'GET', '/me/maps'), api(ctx, 'GET', '/me/news')]);
+      return {
+        signed_in_as: ctx.email,
+        maps: maps.maps.map((m) => ({ id: m.map, title: m.title, role: m.role, stats: m.stats, authors: m.authors.map((a) => `${a.name} (${a.role})`), link: `${SITE}/#${m.map}` })),
+        news: news.news.slice(0, 10).map((n) => ({ text: n.text, at: new Date(n.at).toISOString().slice(0, 10) })),
+        page: `${SITE}/my.html`,
+      };
+    },
+  },
+  {
+    name: 'share_preview',
+    title: 'Share a preview',
+    description: 'A link to a draft that anyone can open for 7 days, without signing in: for showing it to family or friends. The draft\'s notes to the owner aren\'t shown.',
+    inputSchema: { type: 'object', properties: { map: { type: 'string' }, version: { type: 'integer' } }, required: ['map', 'version'] },
+    run: async ({ map, version }, ctx) => {
+      const r = await api(ctx, 'POST', `/drafts/${mapId(map)}/${versionOf(version)}/share`);
+      return { link: new URL(r.link, `${SITE}/`).href, until: new Date(r.until).toISOString().slice(0, 10) };
+    },
   },
   {
     name: 'submit_draft',

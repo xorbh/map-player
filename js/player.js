@@ -1669,7 +1669,9 @@
     const who = scenario.contributor, credit = el('credit');
     credit.hidden = !who;
     if (who) {
-      credit.querySelector('span').textContent = `Map by ${who.name}`;
+      // Maps made by others carry the licence they are shared under (the server adds it on approval).
+      credit.querySelector('span').textContent = `Map by ${who.name}${who.licence ? ` · ${who.licence}` : ''}`;
+      credit.title = who.licence ? `Made by ${who.name}, shared under ${who.licence}: anyone may use it if they say who made it.` : '';
       credit.querySelector('img').hidden = !who.photo;
       if (who.photo) credit.querySelector('img').src = who.photo;
     }

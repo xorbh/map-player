@@ -1,0 +1,70 @@
+/* my.html: a map maker's own page, on top of Pico and css/make.css. */
+.card { background: #fffdf8; border-radius: 10px; box-shadow: 0 1px 3px rgba(80, 50, 20, 0.12); padding: 1.1rem 1.3rem 0.6rem; margin: 1.2rem 0; }
+.card h2 { font-size: 1.2rem; margin: 0 0 0.5rem; }
+.muted { color: var(--pico-muted-color); }
+.small, small { font-size: 0.85rem; }
+button.small, a.small[role=button], label.small[role=button] { width: auto; padding: 0.22rem 0.75rem; font-size: 0.85rem; margin: 0 0.3rem 0.3rem 0; }
+button.danger { color: #b3261e; border-color: #e3b5ae; }
+.row { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; margin-bottom: 0.6rem; }
+.row.end { justify-content: flex-end; }
+.row.end button { width: auto; }
+p.label { margin: 0.6rem 0 0.3rem; font-weight: 600; }
+label.file { display: inline-block; cursor: pointer; }
+
+.me { display: flex; align-items: center; gap: 1.1rem; padding-bottom: 1rem; }
+.big-avatar { width: 84px; height: 84px; border-radius: 50%; object-fit: cover; background: #f1e8d8; padding: 4px; flex: none; }
+.me h1 { margin: 0 0 0.2rem; font-size: 1.7rem; }
+.me p { margin: 0 0 0.4rem; }
+
+.animals { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 6px; margin-bottom: 0.6rem; }
+.animals button { padding: 6px; margin: 0; background: #fff; border: 2px solid #e6dccb; border-radius: 12px; width: 100%; }
+.animals button img { width: 100%; aspect-ratio: 1; display: block; }
+.animals button[aria-checked=true] { border-color: var(--pico-primary); background: #fbe3d9; }
+
+.news { list-style: none; padding: 0; margin: 0 0 0.6rem; }
+.news li { list-style: none; padding: 0.45rem 0.6rem; border-radius: 6px; margin-bottom: 0.3rem; }
+.news li.unread { background: #fbe3d9; }
+.news li.unread::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #d4301f; margin-right: 0.5rem; vertical-align: 0.1em; }
+
+.map-row, .draft-row { border-top: 1px solid #ece3d3; padding: 0.7rem 0 0.4rem; }
+.map-row:first-child, .draft-row:first-child { border-top: 0; padding-top: 0.2rem; }
+.title { margin-bottom: 0.25rem; }
+.title a { text-decoration: none; }
+.chip { display: inline-block; font-size: 0.72rem; font-weight: 600; padding: 0.05rem 0.5rem; border-radius: 99px; background: #eee; color: #444; vertical-align: 0.1em; }
+.chip.green { background: #dcefdc; color: #1f5d22; }
+.chip.amber { background: #faecc8; color: #6b4a12; }
+.chip.blue { background: #dbe7f6; color: #1d4a80; }
+.chip.red { background: #f8dad5; color: #8a2016; }
+.stats { margin-bottom: 0.35rem; }
+.authors { display: flex; flex-wrap: wrap; gap: 0.35rem 0.8rem; align-items: center; margin-bottom: 0.4rem; }
+.person { display: inline-flex; align-items: center; gap: 0.3rem; }
+.person img { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; }
+button.x { padding: 0 0.35rem; margin: 0; width: auto; line-height: 1.2; background: none; border: 0; color: #8a2016; font-size: 1rem; }
+form.add-author { display: inline-flex; gap: 0.3rem; margin: 0; }
+form.add-author input { margin: 0; padding: 0.2rem 0.5rem; height: auto; font-size: 0.85rem; width: 15rem; }
+form.add-author button { margin: 0; }
+.acts { margin-top: 0.3rem; }
+.owner-note { background: #f8dad5; border-radius: 6px; padding: 0.45rem 0.7rem; margin: 0.35rem 0; font-size: 0.95rem; }
+.problems { color: #8a2016; margin: 0.25rem 0; }
+.share-out input { display: inline-block; width: min(26rem, 100%); padding: 0.2rem 0.5rem; height: auto; font-size: 0.8rem; margin: 0.3rem 0; }
+
+.upload fieldset.kind { display: flex; flex-wrap: wrap; gap: 0.3rem 1.2rem; margin-bottom: 0.5rem; }
+.upload fieldset.kind label { margin: 0; }
+.upload button[type=submit] { width: auto; }
+#up-said { min-height: 1.4em; }
+.pictures { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.8rem; margin: 0.8rem 0; }
+.pictures figure { margin: 0; background: #fff; border-radius: 8px; overflow: hidden; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1); }
+.pictures img { width: 100%; height: 110px; object-fit: cover; display: block; background: #eee; }
+.pictures figcaption { padding: 0.4rem 0.55rem 0.5rem; font-size: 0.85rem; display: flex; flex-direction: column; gap: 0.15rem; }
+.pictures figcaption small { font-size: 0.75rem; }
+.licence { margin: 1.5rem 0 2.5rem; }
+
+#toast { position: fixed; left: 50%; bottom: 1.4rem; transform: translateX(-50%); background: #1b2833; color: #fff; padding: 0.55rem 1.1rem; border-radius: 8px; font-size: 0.95rem; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25); z-index: 10; }
+#toast.bad { background: #8a2016; }
+#toast[hidden] { display: none; }
+
+/* makers.html */
+.maker h2 { margin: 0 0 0.2rem; font-size: 1.3rem; }
+.maker .me { padding-bottom: 0.6rem; align-items: flex-start; }
+ul.maker-maps { margin: 0.3rem 0 0; padding-left: 1.1rem; }
+ul.maker-maps li { margin-bottom: 0.15rem; }

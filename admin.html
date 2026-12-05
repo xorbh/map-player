@@ -1,202 +1,218 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex">
-  <title>Voice notes · Walk the Map</title>
-  <link rel="stylesheet" href="vendor/pico.v2.1.1.min.css"> <!-- the base look: Pico (MIT), kept here so the page needs no internet -->
+  <title>Admin · Walk the Map</title>
   <link rel="stylesheet" href="css/admin.css">
 </head>
 <body>
+  <!-- The owner's own page: maps sent in, voice notes, and who can make maps. Its look is a plain
+       work tool, not the children's site (css/admin.css). The logic is js/admin.js. -->
   <header class="top">
-    <h1>Voice notes</h1>
-    <div class="who">
-      <span id="who-line" hidden></span>
-      <button id="key-forget" class="quiet" hidden>Sign out on this browser</button>
-      <a href="./">Back to the maps</a>
-    </div>
+    <a class="brand" href="admin.html"><span class="mark">W</span>Walk the Map <span class="muted">Admin</span></a>
+    <span class="grow"></span>
+    <span id="who-line" class="muted" hidden></span>
+    <a href="./">View site</a>
+    <button id="key-forget" hidden>Sign out</button>
   </header>
-  <p class="lead">Recordings people made on the maps wait here until you approve them.</p>
 
-  <!-- The way in: shown until the page is open, then it folds away into the line at the top -->
-  <section id="sign-in" class="box">
+  <!-- The way in: shown until the page is open -->
+  <section id="sign-in" class="card narrow">
+    <h1>Admin</h1>
     <div class="row">
-      <button id="signin" hidden>Sign in</button>
+      <button id="signin" class="primary" hidden>Sign in</button>
       <span class="row" id="key-local" hidden>
         <label>Test key <input type="password" id="key" size="36" autocomplete="off"></label>
-        <button id="key-save">Open</button>
+        <button id="key-save" class="primary">Open</button>
       </span>
     </div>
-    <p class="muted" id="key-help"><b>Sign in</b> asks Cloudflare Access who you are: Cloudflare emails you a code, and only the emails set as admins on the map server open this page. It lasts a week on this browser; sign out when you're done on a shared computer.</p>
-    <p class="muted" id="key-local-help" hidden>On this computer (<code>npm run dev-site</code>) Cloudflare can't sign you in: open the page with the <code>ADMIN_KEY</code> in <code>server/.dev.vars</code>, which only the local test server knows.</p>
-    <p class="muted" id="no-server" hidden>No voice server is set in <code>js/voices-config.js</code> yet.</p>
+    <p class="muted" id="key-help"><b>Sign in</b> asks Cloudflare Access who you are (it emails you a code). Only the emails set as admins on the map server open this page. It lasts a week on this browser.</p>
+    <p class="muted" id="key-local-help" hidden>On this computer (<code>npm run dev-site</code>) Cloudflare can't sign you in: open the page with the <code>ADMIN_KEY</code> in <code>server/.dev.vars</code>.</p>
+    <p class="muted" id="no-server" hidden>No map server is set in <code>js/voices-config.js</code> yet.</p>
   </section>
 
-  <section id="app" hidden>
-    <nav class="tabs" role="tablist">
-      <button role="tab" data-tab="waiting">Waiting for you <span class="count" id="pending-count"></span></button>
-      <button role="tab" data-tab="playing">On the maps <span class="count plain" id="approved-count"></span></button>
-      <button role="tab" data-tab="files">Add from a file</button>
-      <button role="tab" data-tab="maps">Maps sent in <span class="count" id="maps-count"></span></button>
-      <button role="tab" data-tab="people">People <span class="count" id="asks-count"></span></button>
-      <button role="tab" data-tab="how">How it works</button>
+  <div id="app" hidden>
+    <nav class="side" aria-label="Sections">
+      <div class="group">
+        <div class="group-name">Home</div>
+        <button data-tab="overview">Overview</button>
+      </div>
+      <div class="group">
+        <div class="group-name">To review</div>
+        <button data-tab="maps">Maps sent in <span class="count urgent" id="maps-count"></span></button>
+        <button data-tab="waiting">Voice notes <span class="count urgent" id="pending-count"></span></button>
+      </div>
+      <div class="group">
+        <div class="group-name">On the site</div>
+        <button data-tab="playing">Voice notes live <span class="count" id="approved-count"></span></button>
+        <button data-tab="files">Audio files &amp; sources</button>
+        <button data-tab="stats">How often maps are opened</button>
+      </div>
+      <div class="group">
+        <div class="group-name">People</div>
+        <button data-tab="people">Map makers <span class="count urgent" id="asks-count"></span></button>
+        <button data-tab="invites">Invite links <span class="count" id="invites-count"></span></button>
+      </div>
+      <div class="group">
+        <div class="group-name">Help</div>
+        <button data-tab="how">How it works</button>
+      </div>
     </nav>
 
-    <!-- 1. New recordings, not yet heard by anyone else -->
-    <div class="pane" data-pane="waiting">
-      <div class="explain">
-        <p><b>New recordings land here, and nobody else can hear them yet.</b> Listen to each one, then choose:</p>
-        <ul>
-          <li><b>Approve for everyone</b>: it plays for anyone who opens the map, on the public site too.</li>
-          <li><b>Approve for family only</b>: it plays only on a browser that is signed in or opened a family link. Use this for the children's own voices.</li>
-          <li><b>Delete</b>: it is removed for good, and the audio with it.</li>
-        </ul>
-        <p class="muted">Before approving you can change the name it is credited to.</p>
-      </div>
-      <div class="box" id="pending"></div>
-    </div>
+    <main>
+      <!-- Overview: what needs you, then what happened lately -->
+      <section class="pane" data-pane="overview">
+        <div class="head"><div><h1>Overview</h1><p class="lead">What needs you, then what happened lately.</p></div></div>
+        <div class="todo" id="todo"></div>
+        <h2>Lately</h2>
+        <div class="card flush"><table class="list"><tbody id="lately"></tbody></table></div>
+      </section>
 
-    <!-- 2. Recordings that play on the maps now -->
-    <div class="pane" data-pane="playing" hidden>
-      <div class="explain">
-        <p><b>These recordings play on the maps now.</b> For each one you can:</p>
-        <ul>
-          <li><b>Make family only</b> or <b>Let everyone hear it</b>: change who can hear it.</li>
-          <li><b>Take off the maps</b>: it stops playing and goes back to <i>Waiting for you</i>. Nothing is lost.</li>
-          <li><b>Plays by itself when the step opens</b>: untick it and the note waits until someone presses its Hear button. Good for long notes.</li>
-          <li><b>skip the quiet and even out the volume</b>: skips the silence before and after the speaking and makes the note as loud as the others. The recording itself is not changed, and <i>play as recorded</i> undoes it. New recordings get this by themselves.</li>
-          <li><b>see it on the map</b>: opens the map at that step, to hear it as the children will.</li>
-        </ul>
-      </div>
-      <div class="filter"><label>Show <select id="approved-map"><option value="">all maps</option></select></label></div>
-      <div class="box" id="approved"></div>
-    </div>
+      <!-- Maps written on the map server and sent in for review -->
+      <section class="pane" data-pane="maps" hidden>
+        <div class="head"><div><h1>Maps sent in</h1><p class="lead">Checked by the server already. Approving puts it live at once; the version it replaces is kept. Turning one down sends it back with your note.</p></div></div>
+        <div class="card flush"><table class="list">
+          <thead><tr><th>Map</th><th>By</th><th>Change</th><th>Checks</th><th>Sent</th><th></th></tr></thead>
+          <tbody id="submissions"></tbody>
+        </table></div>
+        <h2>Decided lately</h2>
+        <div class="card flush"><table class="list"><tbody id="decided"></tbody></table></div>
+      </section>
 
-    <!-- 3. Recordings that came as files, and who they come from -->
-    <div class="pane" data-pane="files" hidden>
-      <div class="explain">
-        <p><b>Add a recording you already have as a sound file,</b> such as a clip from a podcast. Say who it comes from and the maps show their icon on the Hear button, link to their website while it plays, and offer <i>With recordings from …</i> in the list of maps.</p>
-        <p class="muted">Only add recordings you have permission to use. The files and icons are kept on the voice server, not in the public code of this site.</p>
-      </div>
+      <!-- New recordings, not yet heard by anyone else -->
+      <section class="pane" data-pane="waiting" hidden>
+        <div class="head"><div><h1>Voice notes to review</h1><p class="lead">Nobody else hears these yet. <b>Family only</b> plays only on signed-in browsers and family links: use it for the children's own voices.</p></div></div>
+        <div class="card flush"><table class="list">
+          <thead><tr><th></th><th>About</th><th>By</th><th>Length</th><th>Recorded</th><th>Credit as</th><th></th></tr></thead>
+          <tbody id="pending"></tbody>
+        </table></div>
+      </section>
 
-      <h3>Who recordings come from</h3>
-      <div class="box">
-        <div id="sources"></div>
-        <details id="src-new">
-          <summary>Add a source, or change one</summary>
-          <div class="row">
-            <label>Name <input type="text" id="src-name" placeholder="Takaro" maxlength="60"></label>
-            <label>Website <input type="text" id="src-link" placeholder="https://…" size="28" maxlength="300"></label>
+      <!-- Recordings that play on the maps now -->
+      <section class="pane" data-pane="playing" hidden>
+        <div class="head">
+          <div><h1>Voice notes live</h1><p class="lead">Playing on the maps now. <b>Take off</b> sends one back to review; nothing is lost.</p></div>
+          <label>Map <select id="approved-map"><option value="">All maps</option></select></label>
+        </div>
+        <div class="card flush"><table class="list">
+          <thead><tr><th></th><th>About</th><th>By</th><th>Heard by</th><th>Plays itself</th><th>Sound</th><th></th></tr></thead>
+          <tbody id="approved"></tbody>
+        </table></div>
+      </section>
+
+      <!-- How often each map is opened (counted by the player, js/voices.js; no names kept) -->
+      <section class="pane" data-pane="stats" hidden>
+        <div class="head"><div><h1>How often maps are opened</h1><p class="lead">Counted on every browser that opens a map, without knowing who. A map's makers see their own numbers on My maps.</p></div></div>
+        <div class="card flush"><table class="list">
+          <thead><tr><th>Map</th><th>Opened, last 30 days</th><th>Opened in all</th><th>Followed to the end</th><th>Voice notes played</th></tr></thead>
+          <tbody id="stats"></tbody>
+        </table></div>
+      </section>
+
+      <!-- Recordings that came as files, and who they come from -->
+      <section class="pane" data-pane="files" hidden>
+        <div class="head"><div><h1>Audio files and sources</h1><p class="lead">Add a recording you already have, such as a podcast clip you have permission to use. A source's icon shows on the Hear button and links to its website.</p></div></div>
+        <div class="cols">
+          <div class="card pad">
+            <h2>Add a recording</h2>
+            <div class="form">
+              <label>Sound file <input type="file" id="up-file" accept="audio/*"></label>
+              <label>Map <select id="up-map"></select></label>
+              <label>About <select id="up-target"></select></label>
+              <label>Comes from <select id="up-source"></select></label>
+              <label>Credit as <input type="text" id="up-by" maxlength="80"></label>
+              <label class="check"><input type="checkbox" id="up-approve" checked> Put it live for everyone</label>
+              <div><button id="up-send" class="primary">Add the recording</button></div>
+            </div>
+            <p class="muted" id="up-hint">A file named after a step or picture (<code>great-bath.mp3</code>) picks that one. To put a recording on a place, record it on the map itself.</p>
           </div>
-          <div class="row">
-            <label>Icon <input type="file" id="src-icon" accept="image/png,image/jpeg,image/webp"></label>
-            <button id="src-save">Save</button>
+          <div class="card pad">
+            <h2>Sources</h2>
+            <table class="list"><tbody id="sources"></tbody></table>
+            <details id="src-new">
+              <summary>Add a source, or change one</summary>
+              <div class="form">
+                <label>Name <input type="text" id="src-name" placeholder="Takaro" maxlength="60"></label>
+                <label>Website <input type="text" id="src-link" placeholder="https://…" maxlength="300"></label>
+                <label>Icon <input type="file" id="src-icon" accept="image/png,image/jpeg,image/webp"></label>
+                <div><button id="src-save" class="primary">Save</button></div>
+              </div>
+              <p class="muted">A square picture works best (PNG or JPEG, under 400 KB). Saving a name that is already there changes that source; leave the icon empty to keep its icon.</p>
+            </details>
           </div>
-          <p class="muted">A square picture works best (PNG or JPEG, under 400 KB). Saving with a name that is already there changes that source; leave the icon empty to keep the one it has.</p>
-        </details>
-      </div>
-
-      <h3>Add a recording</h3>
-      <div class="box">
-        <div class="row">
-          <label>Sound file <input type="file" id="up-file" accept="audio/*"></label>
         </div>
-        <div class="row">
-          <label>Map <select id="up-map"></select></label>
-          <label>About <select id="up-target"></select></label>
+      </section>
+
+      <!-- Who can make maps: the Cloudflare Access policy (server/src/people.js) -->
+      <section class="pane" data-pane="people" hidden>
+        <div class="head">
+          <div><h1>Map makers</h1><p class="lead">Can sign in, record, and make maps with Claude. This is the Cloudflare Access policy <b id="policy-name">Walk the Map writers</b>, read live.</p></div>
+          <form class="add-person" id="add-person" hidden><input type="email" placeholder="Email to let in" aria-label="Email to let in" required> <button class="primary">Let in</button></form>
         </div>
-        <div class="row">
-          <label>It comes from <select id="up-source"></select></label>
-          <label>Credit as <input type="text" id="up-by" maxlength="80" size="16"></label>
+        <div id="asks"></div>
+        <div id="people-note"></div>
+        <div class="card flush"><table class="list">
+          <thead><tr><th>Person</th><th>Last signed in</th><th>Through</th><th>Maps live</th><th>Drafts</th><th></th></tr></thead>
+          <tbody id="people"></tbody>
+        </table></div>
+        <p class="muted" id="people-others"></p>
+      </section>
+
+      <!-- Invite links -->
+      <section class="pane" data-pane="invites" hidden>
+        <div class="head">
+          <div><h1>Invite links</h1><p class="lead">For someone without an email on the list: they open it once, then record on the maps you chose, under one name. <b>Switch off</b> stops a link; their approved notes stay.</p></div>
+          <button class="primary" id="inv-show">New invite link</button>
         </div>
-        <div class="row">
-          <label><input type="checkbox" id="up-approve" checked> Put it on the maps now, for everyone</label>
-          <button id="up-send">Add the recording</button>
+        <div class="card pad" id="inv-new" hidden>
+          <h2>New invite link</h2>
+          <div class="row inline">
+            <label>Name, as credited <input type="text" id="inv-name" placeholder="Sam" maxlength="80" size="18"></label>
+            <label>Works for <input type="number" id="inv-days" value="90" min="0" style="width:4.5em"> days <span class="muted">(0 = no end)</span></label>
+            <label class="check"><input type="checkbox" id="inv-record" checked> can record</label>
+            <label class="check"><input type="checkbox" id="inv-family"> can hear family-only notes</label>
+          </div>
+          <div class="muted" style="margin-top:8px">On these maps:</div>
+          <div class="maps" id="inv-maps"></div>
+          <button id="inv-make" class="primary">Make the link</button>
+          <div class="link-out" id="inv-out" hidden>
+            Send this link to <b id="inv-out-name"></b>. It is shown only once: copy it now.
+            <code id="inv-out-link"></code>
+            <button id="inv-copy">Copy</button>
+          </div>
         </div>
-        <p class="muted" id="up-hint">A file named after a step or picture (<code>great-bath.mp3</code>) picks that one for you. To put a recording on a place, record it on the map itself.</p>
-      </div>
-    </div>
+        <div class="card flush"><table class="list">
+          <thead><tr><th>Name</th><th>Maps</th><th>Can</th><th>Notes</th><th>Ends</th><th></th></tr></thead>
+          <tbody id="invites"></tbody>
+        </table></div>
+      </section>
 
-    <!-- 4. Who may record -->
-    <div class="pane" data-pane="people" hidden>
-      <h3>Who can make maps</h3>
-      <div class="explain">
-        <p>The people on this list can sign in on the site, record, and make maps with Claude. It is the Cloudflare Access policy <b id="policy-name">Walk the Map writers</b>, read straight from Cloudflare, so it is always the real list.</p>
-      </div>
-      <div class="box" id="people"></div>
-
-      <h3>Asking to join</h3>
-      <div class="explain">
-        <p>People ask on <a href="make.html" target="_blank">make.html</a>. <b>Let in</b> puts them on the list above; then <b>Write to them</b> (make.html has the steps). <b>Turn down</b> deletes the ask.</p>
-      </div>
-      <div class="box" id="asks"></div>
-
-      <h3>Who can record</h3>
-      <div class="explain">
-        <p><b>Anyone can listen. Only people you let in can record,</b> and whatever they record waits for your approval. There are two ways to let someone in:</p>
-      </div>
-
-      <h3>Signing in <span class="state" id="signin-state"></span></h3>
-      <div class="box explain" id="signin-explain"></div>
-
-      <h3>Invite links</h3>
-      <div class="explain">
-        <p>A link you send to one person, for people outside the family or without an email on your list. They open it once and can then record on the maps you chose, under the name you gave. <b>Switch off</b> stops a link working; their approved notes stay on the maps.</p>
-      </div>
-      <div class="box">
-        <table><thead><tr><th>Name</th><th>Maps</th><th>Can</th><th>Notes</th><th>Ends</th><th></th></tr></thead><tbody id="invites"></tbody></table>
-      </div>
-      <details class="box" id="inv-new" open>
-        <summary>Make a new invite link</summary>
-        <div class="row">
-          <label>Name, as credited <input type="text" id="inv-name" placeholder="Sam" maxlength="80"></label>
-          <label>Works for <input type="number" id="inv-days" value="90" min="0" style="width:6em"> days (0 = no end)</label>
+      <!-- How it works -->
+      <section class="pane" data-pane="how" hidden>
+        <div class="head"><div><h1>How it works</h1></div></div>
+        <div class="cols">
+          <div class="card pad">
+            <h2>Maps</h2>
+            <p>Map makers write with Claude through the MCP server, look at the draft on the site and send it in. It waits under <b>Maps sent in</b>, already checked by the server (ids, pictures, credits, links, and anything in the text that could run on the page). <b>Preview</b> opens it in place of the live map, on this browser only. Approving puts it live and keeps the old version; turning it down sends it back with your note.</p>
+          </div>
+          <div class="card pad">
+            <h2>Voice notes</h2>
+            <p>Someone let in presses 🎙 in the bar on a map, picks a step, picture or place, records and sends it. It waits under <b>Voice notes</b> until you approve it for everyone or family only. On the map a step gets a Hear button and a place a speaker badge; a step's note plays by itself after a ting-tong (anyone can switch that off with the speaker button in the bar). New notes skip the quiet at each end and are evened out in volume; <b>play as recorded</b> undoes it.</p>
+          </div>
+          <div class="card pad">
+            <h2>Signing in <span class="state" id="signin-state"></span></h2>
+            <div id="signin-explain"></div>
+          </div>
+          <div class="card pad">
+            <h2>Where things live</h2>
+            <p>Maps, recordings and pictures are on the map server (Cloudflare D1 and R2), never in the public code of the site. Setting up the server and sign-in is in README.md.</p>
+          </div>
         </div>
-        <div class="row">
-          <label><input type="checkbox" id="inv-record" checked> can record</label>
-          <label><input type="checkbox" id="inv-family"> can hear family-only notes</label>
-        </div>
-        <div class="maps" id="inv-maps"></div>
-        <button id="inv-make">Make the link</button>
-        <div class="link-out" id="inv-out" hidden>
-          Send this link to <b id="inv-out-name"></b>. It is shown only once: copy it now.
-          <code id="inv-out-link"></code>
-          <button id="inv-copy" class="outline secondary">Copy</button>
-        </div>
-      </details>
-    </div>
-
-    <!-- Maps written on the map server and sent in for review -->
-    <div class="pane" data-pane="maps" hidden>
-      <div class="explain">
-        <p><b>Maps written on the server land here when their writer sends them in.</b> Nobody else sees them until you approve one. For each:</p>
-        <ul>
-          <li><b>What changed</b>: a new map lists its steps; a change to a map on the site shows each step, picture and place that is new, gone or different.</li>
-          <li><b>Approve: put it live</b>: it replaces the map on the site straight away. The version it replaces is kept.</li>
-          <li><b>Turn down</b>: it goes back to its writer with your note, to change and send again.</li>
-        </ul>
-        <p class="muted">The server has already checked each one (ids, pictures, credits, links) and taken out anything in the text that could run on the page. <b>See it on the map</b> opens it in place of the live map, on this browser only.</p>
-      </div>
-      <div class="box" id="submissions"></div>
-      <h3>Decided lately</h3>
-      <div class="box" id="decided"></div>
-    </div>
-
-    <!-- 5. The whole thing in five steps -->
-    <div class="pane" data-pane="how" hidden>
-      <div class="box">
-        <ol class="steps">
-          <li><div><b>Someone records.</b> On a map, a person you let in presses 🎙 in the bar at the bottom, picks what the note is about (the step, a picture, or a place), records, listens, and sends it. You can do this yourself: <a href="./">open a map</a> on this browser and the 🎙 is there.</div></li>
-          <li><div><b>It waits here.</b> The note shows under <i>Waiting for you</i>, with a red number on the tab. Nobody else can hear it.</div></li>
-          <li><div><b>You approve it</b>, for everyone or for family only, or delete it.</div></li>
-          <li><div><b>It plays on the map.</b> The step shows a red Hear button, and a place shows a red speaker badge. When a step opens, its note plays by itself after a ting-tong. Anyone can switch that off for themselves with the speaker button in the bar (or Shift+A); you can switch it off for one note under <i>On the maps</i>.</div></li>
-          <li><div><b>You can change your mind.</b> Under <i>On the maps</i>, take a note off, change who hears it, or delete it.</div></li>
-        </ol>
-      </div>
-      <p class="muted">The recordings are kept on the voice server, never in the public code of this site. Setting up the server and sign-in is described in README.md.</p>
-    </div>
-  </section>
+      </section>
+    </main>
+  </div>
 
   <div id="msg" hidden></div>
 

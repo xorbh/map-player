@@ -260,6 +260,7 @@
         if (audio.readyState >= 1) seek(); else audio.addEventListener('loadedmetadata', seek, { once: true });
       }
       await audio.play();
+      count(clip.map || (scenario && scenario.id), 'note');
     } catch (err) {
       if (playingId === clip.id) { playingId = null; refreshChips(); }
       if (err.name !== 'AbortError' && !quiet) toast(err.message && !/play\(\)/.test(err.message) ? err.message : 'That recording could not be played.');
@@ -542,12 +543,24 @@
   }
 
   // ---------------------------------------------------------------------------
+  // How often each map is opened and followed to its last step, for its makers (My maps). Nothing
+  // about who is counted is sent; drafts aren't counted.
+  let counted = { map: null, end: false };
+  function count(map, kind) {
+    if (!server || !map || (A.draft && A.draft.map === map)) return;
+    fetch(`${server}/seen`, {
+      method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ map, kind }),
+    }).catch(() => {});
+  }
+
   // Hooks the player calls
 
   async function onStep(sc, i, s) {
     const mapChanged = !scenario || scenario.id !== sc.id;
     const stepChanged = mapChanged || i !== stepIndex;
     scenario = sc; stepIndex = i; state = s;
+    if (counted.map !== sc.id) { counted = { map: sc.id, end: false }; count(sc.id, 'open'); }
+    if (!counted.end && sc.steps.length > 1 && i === sc.steps.length - 1) { counted.end = true; count(sc.id, 'end'); }
     if (stepChanged) cancelAuto();
     if (stepChanged && playingId) stop();   // a note belongs to its step, playing or paused
     if (mapChanged) {
@@ -645,16 +658,20 @@
     const mine = !!(who && token());
     btn.hidden = !mine && !canSignIn;
     btn.classList.toggle('signed-in', mine);
-    btn.querySelector('.avatar').textContent = mine ? (who.name || '?').slice(0, 1).toUpperCase() : '';
+    btn.classList.toggle('news', !!(mine && who.unread));
+    const face = (name, picture) => (picture ? `<img src="${esc(picture)}" alt="">` : esc((name || '?').slice(0, 1).toUpperCase()));
+    btn.querySelector('.avatar').innerHTML = mine ? face(who.name, who.picture) : '';
     btn.title = mine ? `${who.name}${signedIn() ? ' (signed in)' : ''}` : 'Sign in';
     const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
     const item = (href, act, d, label) => (href
       ? `<a class="item" href="${href}">${icon(d)}${label}</a>`
       : `<button class="item" data-act="${act}">${icon(d)}${label}</button>`);
     const make = item('make.html', '', ICONS.make, 'Make a map');
-    const head = (name, note) => `<div class="who"><span class="avatar">${esc(name.slice(0, 1).toUpperCase())}</span><span><b>${esc(name)}</b>${note ? `<small>${note}</small>` : ''}</span></div>`;
+    const head = (name, note, picture) => `<div class="who"><span class="avatar">${face(name, picture)}</span><span><b>${esc(name)}</b>${note ? `<small>${note}</small>` : ''}</span></div>`;
     if (mine && signedIn()) {
-      pop.innerHTML = head(who.name, who.admin ? 'owner' : '')
+      const news = who.unread ? ` <span class="dot" title="${who.unread} new">${who.unread}</span>` : '';
+      pop.innerHTML = head(who.name, who.admin ? 'owner' : '', who.picture)
+        + (who.write ? item('my.html', '', ICONS.maps, `My maps${news}`) : '')
         + (who.admin ? item('admin.html', '', ICONS.admin, 'Admin') : '')
         + make + item('', 'out', ICONS.out, 'Sign out');
     } else if (mine && !localStorage.getItem(KEY_TOKEN)) {   // the test key saved on admin.html, on this computer
@@ -677,6 +694,7 @@
     ask: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
     admin: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5h13l3.5 7v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-6z"/>',
     forget: '<path d="M18 6 6 18M6 6l12 12"/>',
+    maps: '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>',
   };
 
   function showAccount(open) {

@@ -24,10 +24,13 @@
 
   // A map written on the server and not live yet (README, "Writing maps on the server"):
   //   ?draft=coffee/8    shows version 8 of coffee in place of the live map, with a banner.
-  // Only its writer and the owner may see it: the map server checks the sign-in pass. On this
+  // Only its makers and the owner may see it: the map server checks the sign-in pass. On this
   // computer the test key saved on admin.html does instead.
+  //   ?draft=coffee/8&share=…   a preview its makers shared: anyone with the link sees it for 7 days
+  //   ?draft=coffee/8&edit=1    opens the word editor (js/draft-edit.js) over it
   const params = new URLSearchParams(location.search);
   const draftRef = (params.get('draft') || '').match(/^([a-z0-9]+(?:-[a-z0-9]+)*)\/(\d+)$/);
+  const share = params.get('share');
   const pass = (() => {
     const t = params.get('signin') || localStorage.getItem('map-voices:token') || '';   // just back from signing in, or before
     if (t.startsWith('s.')) return t;
@@ -35,8 +38,9 @@
   })();
   const fail = (message, signIn) => Promise.reject(Object.assign(new Error(message), { signIn }));
   const draftRequest = !draftRef ? null
-    : !pass || !A.mapServer ? fail('This draft is only for its writer and the owner of the maps.', true)
-      : fetch(`${A.mapServer}/drafts/${draftRef[1]}/${draftRef[2]}`, { headers: { Authorization: `Bearer ${pass}` } })
+    : !A.mapServer || (!pass && !share) ? fail('This draft is only for its makers and the owner of the maps.', true)
+      : fetch(`${A.mapServer}/drafts/${draftRef[1]}/${draftRef[2]}${share ? `?share=${encodeURIComponent(share)}` : ''}`,
+        share ? {} : { headers: { Authorization: `Bearer ${pass}` } })
         .then(async (r) => {
           const body = await r.json().catch(() => ({}));
           return r.ok ? body : fail(body.error || `The map server answered ${r.status}.`, r.status === 401);
@@ -55,15 +59,18 @@
     const b = document.createElement('b');
     b.textContent = d ? 'Draft' : 'Draft not shown';
     box.append(b, ' ');
-    const text = d
-      ? `version ${d.version} of “${d.content.title || d.map}”, ${STATUS[d.status] || d.status}. Only its writer and the owner see it.`
-      : err.message;
+    const text = d && d.shared
+      ? `“${d.content.title || d.map}”: a preview its makers shared with you. It isn't on the site yet.`
+      : d ? `version ${d.version} of “${d.content.title || d.map}”, ${STATUS[d.status] || d.status}. Only its makers and the owner see it.`
+        : err.message;
     box.append(text);
     const link = (label, href) => { const a = document.createElement('a'); a.textContent = label; a.href = href; box.append(' ', a); };
-    if (d) link('See the live map', `${location.pathname}#${d.map}`);
-    else if (err.signIn && !A.mapsLocal && A.voiceServer) link('Sign in', `${A.voiceServer.replace(/\/+$/, '')}/signin?back=${encodeURIComponent(location.href)}`);
+    if (d) {
+      if (d.live_version) link('See the live map', `${location.pathname}#${d.map}`);
+      if (!d.shared && !d.author) link('My maps', 'my.html');
+    } else if (err.signIn && !A.mapsLocal && A.voiceServer) link('Sign in', `${A.voiceServer.replace(/\/+$/, '')}/signin?back=${encodeURIComponent(location.href)}`);
     else if (err.signIn && A.mapsLocal) box.append(' Open admin.html with the test key first.');
-    if (d && d.status === 'draft') {
+    if (d && !d.shared && d.status === 'draft') {
       const row = document.createElement('div');
       row.className = 'send';
       if (d.errors && d.errors.length) {
@@ -79,11 +86,49 @@
     } else if (d && d.status === 'submitted' && d.author) {   // d.author: only the owner is told who wrote it
       link('Approve or turn it down', 'admin.html#maps');
     }
+    if (d && !d.shared && d.can_edit) {
+      const tools = document.createElement('div');
+      tools.className = 'send';
+      const edit = document.createElement('button');
+      edit.textContent = 'Change the words';
+      edit.title = 'Change the titles, captions and picture titles of this draft';
+      edit.onclick = openEditor;
+      const shareBtn = document.createElement('button');
+      shareBtn.textContent = 'Share a preview';
+      shareBtn.title = 'A link anyone can open for 7 days, to look at this draft';
+      shareBtn.onclick = () => sharePreview(d, shareBtn);
+      tools.append(edit, ' ', shareBtn);
+      box.append(tools);
+    }
     if (said) {
       const p = document.createElement('div');
       p.className = 'said';
       p.textContent = said;
       box.append(p);
+    }
+  }
+
+  // The word editor is a file of its own, loaded only when asked for.
+  function openEditor() {
+    const go = () => window.DraftEdit.open(A.draft, { server: A.mapServer, pass });
+    if (window.DraftEdit) return go();
+    const tag = document.createElement('script');
+    tag.src = 'js/draft-edit.js';
+    tag.onload = go;
+    document.head.append(tag);
+  }
+
+  async function sharePreview(d, button) {
+    button.disabled = true;
+    try {
+      const r = await fetch(`${A.mapServer}/drafts/${d.map}/${d.version}/share`, { method: 'POST', headers: { Authorization: `Bearer ${pass}` } });
+      const body = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(body.error || `The map server answered ${r.status}.`);
+      const href = new URL(body.link, location.href).href;
+      await navigator.clipboard.writeText(href).catch(() => {});
+      draftBanner(d, null, `Copied a link anyone can open until ${new Date(body.until).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}: ${href}`);
+    } catch (e) {
+      draftBanner(d, null, `Couldn't make a link: ${e.message}`);
     }
   }
 
@@ -95,7 +140,7 @@
       const body = await r.json().catch(() => ({}));
       if (r.ok) {
         d.status = 'submitted';
-        draftBanner(d, null, 'Sent in. You\'ll see the owner\'s answer in Claude ("show my Walk the Map drafts").');
+        draftBanner(d, null, 'Sent in. You\'ll see the owner\'s answer on My maps (and in Claude: "show my Walk the Map drafts").');
       } else {
         if (body.errors) d.errors = body.errors;
         draftBanner(d, null, body.error || `The map server answered ${r.status}.`);
@@ -124,6 +169,7 @@
       Object.assign(A.places, d.places);
       A.draft = d;
       draftBanner(d);
+      if (params.get('edit') && d.can_edit && !d.shared) openEditor();
     }, (err) => draftBanner(null, err)));
     return done;
   };

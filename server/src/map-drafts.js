@@ -15,6 +15,12 @@
 //   POST   /drafts/:map/:version/submit  send it in (only with no errors)
 //   DELETE /drafts/:map/:version         throw away a draft that isn't live
 //   POST   /drafts/check                 { map, places } → what the check finds, without saving
+//   POST   /drafts/:map/start            a new draft that starts as the live map (or my open draft of it)
+//   POST   /drafts/:map/:version/text    { edits: [ … ] } → change words only (titles, captions, picture titles)
+//   POST   /drafts/:map/:version/share   → a link anyone can open for 7 days: ?draft=map/version&share=…
+//   GET    /drafts/:map/:version?share=… that draft, for anyone with the link (no sign-in)
+// A map belongs to its maker and co-authors (src/creators.js): only they write versions of it, and
+// any of them may change, send in or throw away a draft of it. The owner may change any map.
 // Routes for the owner:
 //   GET    /admin/maps/review            what was sent in, with the live map each would replace
 //   POST   /admin/maps/:map/:version     { action: 'approve' | 'reject', note }
@@ -23,6 +29,9 @@ import { checkDraft, ID_PATTERN, MAX_MAP_BYTES, pictureIds } from './map-check.j
 import { signPictures, PIC_FILE } from './pictures.js';
 import { splitMap, splitPlaces } from './maps.js';
 import { yearRange } from './years.js';
+import {
+  mayWrite, isAuthor, claimMap, releaseMap, authorsOf, contributorFor, notify, emailOwner, makeShare, shareOk, LICENCE_OF_MAPS,
+} from './creators.js';
 import { prepare } from '../../tools/lib/names.mjs';
 import NAMES from './names-data.json';
 
@@ -36,24 +45,40 @@ const OPEN = "('draft', 'submitted', 'rejected')";
 
 export async function draftRoutes(path, method, request, env, who) {
   if (path !== '/drafts' && !path.startsWith('/drafts/')) return null;
+  // A shared preview: anyone with the link may read that one draft.
+  const share = method === 'GET' && new URL(request.url).searchParams.get('share');
+  if (share) {
+    const s = path.match(/^\/drafts\/([a-z0-9-]+)\/(\d+)$/);
+    if (!s || !(await shareOk(env, share, s[1], Number(s[2])))) throw httpError(403, 'This preview link has run out or isn\'t right. Ask its maker for a new one.');
+    return getDraft(env, { shared: true }, null, s[1], Number(s[2]));
+  }
   if (!who.person && !who.admin) {
     throw httpError(who.anon ? 401 : 403, who.anon ? 'Sign in to write maps.' : 'Writing maps needs signing in, not a link.');
   }
   const author = who.person || 'admin';
   if (path === '/drafts' && method === 'GET') return myDrafts(env, author);
-  if (path === '/drafts' && method === 'POST') return createDraft(request, env, author);
+  if (path === '/drafts' && method === 'POST') return createDraft(request, env, who, author);
   if (path === '/drafts/check' && method === 'POST') {   // check without saving
     const r = await check(env, await readInput(request));
     return json({ errors: r.errors, warnings: r.warnings });
   }
-  const p = path.match(/^\/drafts\/([a-z0-9-]+)\/(\d+)(\/submit)?$/);
+  const st = path.match(/^\/drafts\/([a-z0-9-]+)\/start$/);
+  if (st && method === 'POST') return startFromLive(env, who, author, st[1]);
+  const p = path.match(/^\/drafts\/([a-z0-9-]+)\/(\d+)(?:\/(submit|text|share))?$/);
   if (!p) throw httpError(404, 'Not found');
-  const [, mapId, v, submit] = p;
+  const [, mapId, v, act] = p;
   const version = Number(v);
-  if (submit && method === 'POST') return submitDraft(env, author, mapId, version);
-  if (!submit && method === 'GET') return getDraft(env, who, author, mapId, version);
-  if (!submit && method === 'PUT') return updateDraft(request, env, author, mapId, version);
-  if (!submit && method === 'DELETE') return deleteDraft(env, author, mapId, version);
+  if (act && method !== 'POST') throw httpError(405, 'Not allowed');
+  if (act === 'submit') return submitDraft(env, who, author, mapId, version);
+  if (act === 'text') return editText(request, env, who, author, mapId, version);
+  if (act === 'share') {
+    await ownDraft(env, who, author, mapId, version);
+    const { token, until } = await makeShare(env, mapId, version);
+    return json({ map: mapId, version, share: token, until, link: `./?draft=${mapId}/${version}&share=${token}#${mapId}` });
+  }
+  if (method === 'GET') return getDraft(env, who, author, mapId, version);
+  if (method === 'PUT') return updateDraft(request, env, who, author, mapId, version);
+  if (method === 'DELETE') return deleteDraft(env, who, author, mapId, version);
   throw httpError(405, 'Not allowed');
 }
 
@@ -142,13 +167,14 @@ function summary(r) {
   };
 }
 
-async function createDraft(request, env, author) {
+async function createDraft(request, env, who, author) {
   const input = await readInput(request);
   const r = await check(env, input);
   if (!r.map || typeof r.map.id !== 'string' || !ID_PATTERN.test(r.map.id)) {
     return json({ saved: false, errors: r.errors, warnings: r.warnings }, 422);
   }
   const id = r.map.id;
+  if (!(await mayWrite(env, who, id))) throw notYours(id);
   const [open, live] = (await env.DB.batch([
     env.DB.prepare(`SELECT COUNT(*) AS n FROM map_versions WHERE author = ? AND status IN ${OPEN}`).bind(author),
     env.DB.prepare('SELECT version, title, status FROM maps WHERE id = ?').bind(id),
@@ -161,6 +187,7 @@ async function createDraft(request, env, author) {
      VALUES (?1, (SELECT COALESCE(MAX(version), 0) + 1 FROM map_versions WHERE map_id = ?1), 'draft', ?2, ?3, ?4, ?5, ?6, ?6, ?7, ?8)
      RETURNING version`)
     .bind(id, JSON.stringify(r.map), JSON.stringify(r.places), author, input.note, now, live ? live.version : null, problems(r)).first();
+  await claimMap(env, author, id);
   return json({
     saved: true, map: id, version: row.version, status: 'draft', errors: r.errors, warnings: r.warnings,
     replaces: live ? { title: live.title, version: live.version, status: live.status } : null,
@@ -168,27 +195,88 @@ async function createDraft(request, env, author) {
   }, 201);
 }
 
-async function ownDraft(env, author, mapId, version) {
+const notYours = (id) => httpError(403,
+  `The map "${id}" belongs to its maker and their co-authors: ask its maker to add you as a co-author, or write your map under a new id.`);
+
+// A draft its writer, or another author of the map, may change.
+async function ownDraft(env, who, author, mapId, version) {
   const row = await env.DB.prepare('SELECT * FROM map_versions WHERE map_id = ? AND version = ?').bind(mapId, version).first();
   if (!row) throw httpError(404, `There is no version ${version} of "${mapId}".`);
-  if (row.author !== author) throw httpError(403, 'Someone else wrote this one.');
+  if (row.author !== author && !(who.person && (await isAuthor(env, who.person, mapId)))) throw httpError(403, 'Someone else wrote this one.');
   return row;
+}
+
+// A new draft that starts as the live map, to change it (My maps, "Change the words"). If they
+// already have a draft of it open, that one.
+async function startFromLive(env, who, author, mapId) {
+  if (!(await mayWrite(env, who, mapId))) throw notYours(mapId);
+  const open = await env.DB.prepare(`SELECT version, status FROM map_versions WHERE map_id = ? AND author = ? AND status IN ${OPEN} ORDER BY version DESC LIMIT 1`)
+    .bind(mapId, author).first();
+  if (open) return json({ map: mapId, version: open.version, status: open.status, existing: true });
+  const live = await env.DB.prepare("SELECT version, content, places FROM map_versions WHERE map_id = ? AND status = 'live'").bind(mapId).first();
+  if (!live) throw httpError(404, `"${mapId}" isn't on the site.`);
+  const now = Date.now();
+  const row = await env.DB.prepare(
+    `INSERT INTO map_versions (map_id, version, status, content, places, author, note, created_at, updated_at, base_version, problems)
+     VALUES (?1, (SELECT COALESCE(MAX(version), 0) + 1 FROM map_versions WHERE map_id = ?1), 'draft', ?2, ?3, ?4, NULL, ?5, ?5, ?6, '{"errors":[],"warnings":[]}')
+     RETURNING version`).bind(mapId, live.content, live.places, author, now, live.version).first();
+  return json({ map: mapId, version: row.version, status: 'draft', existing: false }, 201);
+}
+
+// Changing only words: the map's title and description, a step's title, caption and notes, a
+// picture's title and caption. The page sends what changed; the rest of the map stays as it is.
+//   { edits: [ { step: 'seven-beans', field: 'caption', value: '…' }, { media: 'kaldi', field: 'title', value: '…' },
+//              { field: 'title', value: '…' } ], note }
+const TEXT_FIELDS = { map: ['title', 'description'], step: ['title', 'caption', 'notes'], media: ['title', 'caption'] };
+async function editText(request, env, who, author, mapId, version) {
+  const row = await ownDraft(env, who, author, mapId, version);
+  if (!['draft', 'submitted', 'rejected'].includes(row.status)) throw httpError(409, `Version ${version} of "${mapId}" is ${row.status}: start a new draft to change it.`);
+  const body = await request.json().catch(() => null);
+  const edits = body && Array.isArray(body.edits) ? body.edits : null;
+  if (!edits || !edits.length || edits.length > 300) throw httpError(400, 'Send { edits: [ { step, field, value } … ] }.');
+  const map = JSON.parse(row.content);
+  for (const e of edits) {
+    const where = e.step != null ? 'step' : e.media != null ? 'media' : 'map';
+    if (!TEXT_FIELDS[where].includes(e.field)) throw httpError(400, `Only these words can be changed here: ${JSON.stringify(TEXT_FIELDS)}.`);
+    const value = typeof e.value === 'string' ? e.value.replace(/\r\n?/g, '\n').slice(0, 4000) : '';
+    let target = map;
+    if (where === 'step') {
+      target = (map.steps || []).find((s, i) => s.id === e.step || i === e.step);
+      if (!target) throw httpError(400, `This map has no step "${e.step}".`);
+    } else if (where === 'media') {
+      target = map.media && map.media[e.media];
+      if (!target || typeof target !== 'object') throw httpError(400, `This map has no picture "${e.media}".`);
+    }
+    if (value.trim()) target[e.field] = value.trim();
+    else if (where === 'map' && e.field === 'title') throw httpError(400, 'A map needs a title.');
+    else delete target[e.field];
+  }
+  const r = await check(env, { map, places: JSON.parse(row.places || '{}') });
+  await env.DB.prepare(
+    `UPDATE map_versions SET content = ?, problems = ?, note = COALESCE(?, note), status = 'draft', updated_at = ? WHERE map_id = ? AND version = ?`)
+    .bind(JSON.stringify(r.map), problems(r), note(body.note), Date.now(), mapId, version).run();
+  return json({ saved: true, map: mapId, version, status: 'draft', errors: r.errors, warnings: r.warnings, was: row.status === 'draft' ? undefined : row.status });
 }
 
 async function getDraft(env, who, author, mapId, version) {
   const row = await env.DB.prepare(
     'SELECT v.*, m.version AS live_version FROM map_versions v LEFT JOIN maps m ON m.id = v.map_id WHERE v.map_id = ? AND v.version = ?')
     .bind(mapId, version).first();
-  if (!row || (row.author !== author && !who.admin)) throw httpError(404, `There is no version ${version} of "${mapId}" of yours.`);
+  const mine = row && (who.shared || row.author === author || who.admin || (who.person && (await isAuthor(env, who.person, mapId))));
+  if (!mine) throw httpError(404, `There is no version ${version} of "${mapId}" of yours.`);
   const { content, pending } = await signPictures(env, JSON.parse(row.content));
+  if (who.shared) {   // a shared preview shows the map, not the notes between its makers and the owner
+    return json({ map: mapId, version, status: row.status, shared: true, content, places: JSON.parse(row.places || '{}') });
+  }
   return json({
-    ...summary(row), author: who.admin ? row.author : undefined, live_version: row.live_version,
+    ...summary(row), author: who.admin ? row.author : undefined, live_version: row.live_version, mine: row.author === author,
+    can_edit: ['draft', 'submitted', 'rejected'].includes(row.status),
     content, places: JSON.parse(row.places || '{}'), new_pictures: pending,
   });
 }
 
-async function updateDraft(request, env, author, mapId, version) {
-  const row = await ownDraft(env, author, mapId, version);
+async function updateDraft(request, env, who, author, mapId, version) {
+  const row = await ownDraft(env, who, author, mapId, version);
   if (!['draft', 'submitted', 'rejected'].includes(row.status)) {
     throw httpError(409, `Version ${version} of "${mapId}" is ${row.status}: start a new draft (POST /drafts) to change it.`);
   }
@@ -208,8 +296,8 @@ async function updateDraft(request, env, author, mapId, version) {
   });
 }
 
-async function submitDraft(env, author, mapId, version) {
-  const row = await ownDraft(env, author, mapId, version);
+async function submitDraft(env, who, author, mapId, version) {
+  const row = await ownDraft(env, who, author, mapId, version);
   if (row.status === 'submitted') return json({ map: mapId, version, status: 'submitted', errors: [], warnings: [] });
   if (row.status !== 'draft') throw httpError(409, `Version ${version} of "${mapId}" is ${row.status}${row.status === 'rejected' ? ': change it first (PUT), then send it in' : ''}.`);
   // Checked again: a map it borrows pictures from may have changed since it was saved.
@@ -218,13 +306,19 @@ async function submitDraft(env, author, mapId, version) {
   await env.DB.prepare(`UPDATE map_versions SET problems = ?, status = ?, updated_at = ? WHERE map_id = ? AND version = ?`)
     .bind(problems(r), ok ? 'submitted' : 'draft', Date.now(), mapId, version).run();
   if (!ok) return json({ map: mapId, version, status: 'draft', errors: r.errors, warnings: r.warnings, error: 'Fix the errors first.' }, 422);
+  const site = (env.SITE_URL || 'https://walkthemap.app/').replace(/\/?$/, '/');
+  await emailOwner(env, `Map sent in: ${r.map.title || mapId}`,
+    `${who.name || author} sent in version ${version} of "${r.map.title || mapId}"${row.base_version ? ` (a change to the map on the site)` : ' (a new map)'}.\n`
+    + (row.note ? `\nTheir note: ${row.note}\n` : '')
+    + `\nPreview: ${site}?draft=${mapId}/${version}#${mapId}\nApprove or send it back: ${site}admin#maps\n`);
   return json({ map: mapId, version, status: 'submitted', errors: [], warnings: r.warnings });
 }
 
-async function deleteDraft(env, author, mapId, version) {
-  const row = await ownDraft(env, author, mapId, version);
+async function deleteDraft(env, who, author, mapId, version) {
+  const row = await ownDraft(env, who, author, mapId, version);
   if (!['draft', 'submitted', 'rejected'].includes(row.status)) throw httpError(409, `Version ${version} of "${mapId}" is ${row.status}, and stays.`);
   await env.DB.prepare('DELETE FROM map_versions WHERE map_id = ? AND version = ?').bind(mapId, version).run();
+  await releaseMap(env, mapId);
   return json({ deleted: true, map: mapId, version });
 }
 
@@ -269,11 +363,23 @@ async function decide(request, env, reviewer, mapId, version) {
   if (row.status !== 'submitted') throw httpError(409, `Version ${version} of "${mapId}" is ${row.status}, not waiting for review.`);
   const now = Date.now();
 
+  const title = JSON.parse(row.content).title || mapId;
+  const authors = await authorsOf(env, mapId);
+  const tell = [row.author, ...authors.map((a) => a.email)];
+
   if (action === 'reject') {
     await env.DB.prepare(
       `UPDATE map_versions SET status = 'rejected', review_note = ?, reviewed_by = ?, reviewed_at = ? WHERE map_id = ? AND version = ?`)
       .bind(reviewNote, reviewer, now, mapId, version).run();
+    await notify(env, tell, { kind: 'rejected', map: mapId, version, text: `“${title}” came back with a note: ${reviewNote || 'have a look and send it again.'}` });
     return json({ map: mapId, version, status: 'rejected' });
+  }
+
+  // Only its makers' versions go live (a draft started before the map had makers may not be).
+  const byPerson = typeof row.author === 'string' && row.author.includes('@');
+  const ownerWrote = !byPerson || adminEmails(env).includes(row.author);
+  if (authors.length && !ownerWrote && !authors.some((a) => a.email === row.author)) {
+    throw httpError(409, `"${mapId}" belongs to ${authors.map((a) => a.email).join(', ')}; this version is by ${row.author}, who isn't one of its authors. Add them as a co-author first, or turn it down.`);
   }
 
   // Approve: checked once more, then the map's rows are replaced in one batch (all or nothing).
@@ -281,6 +387,14 @@ async function decide(request, env, reviewer, mapId, version) {
   if (r.errors.length) {
     await env.DB.prepare('UPDATE map_versions SET problems = ? WHERE map_id = ? AND version = ?').bind(problems(r), mapId, version).run();
     return json({ error: 'It has errors now, so it can\'t go live.', errors: r.errors, warnings: r.warnings }, 409);
+  }
+  // The maker's credit, from their profile, when the map has none; and the licence maps by others are shared under.
+  const liveBefore = await env.DB.prepare('SELECT 1 AS x FROM maps WHERE id = ?').bind(mapId).first();
+  const firstMaker = byPerson && !authors.length && !liveBefore ? row.author : null;
+  if (byPerson && !ownerWrote) {
+    const maker = (authors.find((a) => a.role === 'maker') || {}).email || firstMaker || row.author;
+    if (!r.map.contributor || typeof r.map.contributor !== 'object') r.map.contributor = await contributorFor(env, maker);
+    else if (!r.map.contributor.licence) r.map.contributor = { ...r.map.contributor, licence: LICENCE_OF_MAPS };
   }
   const content = JSON.stringify(r.map);
   const places = JSON.stringify(r.places);
@@ -304,7 +418,13 @@ async function decide(request, env, reviewer, mapId, version) {
     // Pictures added by web address that this map uses are open to everyone from now on.
     env.DB.prepare("UPDATE pictures SET status = 'live', live_at = ? WHERE status != 'live' AND id IN (SELECT value FROM json_each(?))")
       .bind(now, JSON.stringify(pictureIds(r.map))),
+    ...(firstMaker ? [env.DB.prepare("INSERT OR IGNORE INTO map_authors (map_id, email, role, added_at, added_by) VALUES (?, ?, 'maker', ?, ?)")
+      .bind(mapId, firstMaker, now, reviewer)] : []),
   ]);
+  await notify(env, tell, {
+    kind: 'approved', map: mapId, version,
+    text: `“${title}” is on the site${row.base_version ? ' with your changes' : ''}.${reviewNote ? ` ${reviewNote}` : ''}`,
+  });
   return json({ map: mapId, version, status: 'live', warnings: r.warnings, replaced: row.base_version });
 }
 
@@ -324,6 +444,8 @@ function insertRows(env, table, rows, upsertKey) {
 }
 
 // ---------------------------------------------------------------------------
+
+const adminEmails = (env) => (env.ADMIN_EMAILS || '').toLowerCase().split(',').map((s) => s.trim()).filter(Boolean);
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });

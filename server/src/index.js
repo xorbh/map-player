@@ -22,6 +22,7 @@ import { draftRoutes, adminMapRoutes } from './map-drafts.js';
 import { pictureRoutes } from './pictures.js';
 import { accessRequestRoutes } from './access-requests.js';
 import { peopleRoutes, noteSeen } from './people.js';
+import { creatorRoutes, personCard, unreadCount, allStats } from './creators.js';
 
 const MAX_BYTES = 6 * 1024 * 1024;   // about 10 minutes of voice; a step needs one or two
 const MAX_SECONDS = 300;
@@ -53,7 +54,7 @@ async function route(request, env) {
 
   if (path === '/' && m === 'GET') return json({ ok: true, service: 'map-voices', signin: canSignIn(env) });
   if (path === '/signin' && m === 'GET') return signIn(request, url, env);
-  if (path === '/me' && m === 'GET') return me(who);
+  if (path === '/me' && m === 'GET') return me(who, env);
   if (path === '/clips' && m === 'GET') return listClips(url, env, who);
   if (path === '/clips' && m === 'POST') return upload(request, env, who);
   if (path === '/mine' && m === 'GET') return mine(url, env, who);
@@ -63,6 +64,8 @@ async function route(request, env) {
   if (maps) return maps;
   const drafts = await draftRoutes(path, m, request, env, who);  // writing maps (src/map-drafts.js)
   if (drafts) return drafts;
+  const made = await creatorRoutes(path, m, request, env, who);  // map makers: profile, news, my maps, uploads (src/creators.js)
+  if (made) return made;
   const pics = await pictureRoutes(path, m, request, env, who);  // pictures added by web address (src/pictures.js)
   if (pics) return pics;
   if (path === '/access-requests') {   // asking to make maps (src/access-requests.js); the owner's side is under /admin
@@ -86,6 +89,7 @@ async function route(request, env) {
     if (path === '/admin/invites' && m === 'GET') return listInvites(env);
     if (path === '/admin/invites' && m === 'POST') return createInvite(request, env);
     if ((p = path.match(/^\/admin\/invites\/([a-z0-9-]+)$/i)) && m === 'POST') return updateInvite(p[1], request, env);
+    if (path === '/admin/stats' && m === 'GET') return allStats(env);
     const mapReview = await adminMapRoutes(path, m, request, env, who);
     if (mapReview) return mapReview;
     const asks = await accessRequestRoutes(path, m, request, env, who);
@@ -106,7 +110,7 @@ async function identify(request, env) {
   if (token.startsWith('s.')) {
     const email = await readSession(token, env);
     await noteSeen(env, email, 'site');
-    return person(email, env);
+    return person(email, env, await personCard(env, email));
   }
   // The MCP server (mcp/) passes on the Access sign-in of the person using it: "a.<Access JWT>",
   // made for the MCP's own Access application (ACCESS_MCP_AUD).
@@ -114,7 +118,7 @@ async function identify(request, env) {
     if (!env.ACCESS_MCP_AUD || !env.ACCESS_TEAM_DOMAIN) throw httpError(401, 'The MCP server is not set up here.');
     const email = await verifyAccess(token.slice(2), env, env.ACCESS_MCP_AUD);
     await noteSeen(env, email, 'mcp');
-    return person(email, env);
+    return person(email, env, await personCard(env, email));
   }
   // ADMIN_KEY is set only in server/.dev.vars, for testing on this computer.
   if (env.ADMIN_KEY && token.length >= 16 && (await sameSecret(token, env.ADMIN_KEY))) {
@@ -131,23 +135,24 @@ async function identify(request, env) {
 }
 
 // Someone who signed in through Cloudflare Access. Their recordings are filed under
-// "access:<email>" where an invited person's are filed under the invite's id.
-function person(email, env) {
+// "access:<email>" where an invited person's are filed under the invite's id. Their name is the one
+// on their profile (src/creators.js), or the start of their email.
+function person(email, env, card) {
   const admins = (env.ADMIN_EMAILS || '').toLowerCase().split(',').map((s) => s.trim()).filter(Boolean);
-  const first = email.split('@')[0].split(/[._+-]/)[0] || 'Someone';
   return {
-    person: email, invite: `access:${email}`, name: first[0].toUpperCase() + first.slice(1),
+    person: email, invite: `access:${email}`, name: card.name, picture: card.picture,
     maps: ['*'], record: true, family: true, admin: admins.includes(email),
   };
 }
 
 const mayRecordOn = (who, map) => who.record && (who.maps.includes('*') || who.maps.includes(map));
 
-function me(who) {
+async function me(who, env) {
   if (who.anon) throw httpError(401, 'Not signed in.');
   return json({
     name: who.name, maps: who.maps, record: who.record, family: who.family, admin: !!who.admin,
     expires: who.expires || null, signedIn: !!who.person, write: !!(who.person || who.admin),
+    picture: who.picture || null, unread: who.person ? await unreadCount(env, who.person) : 0,
   });
 }
 

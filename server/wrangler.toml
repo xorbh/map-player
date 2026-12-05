@@ -36,3 +36,11 @@ bucket_name = "map-voices"
 binding = "DB"
 database_name = "map-voices"
 database_id = "4534dee9-3809-4e22-ab54-ed9e36bfc215"
+
+# Emails to the owner when a map is sent in or someone asks to join (README, "Map makers"), through
+# Cloudflare Email Routing on walkthemap.app: it sends only to the verified address below. Left out,
+# no email is sent and admin.html still shows everything.
+# [[send_email]]
+# name = "OWNER_MAIL"
+# destination_address = "<the owner's verified address>"
+# and in [vars]: MAIL_FROM = "maps@walkthemap.app", OWNER_MAIL_TO = the same address

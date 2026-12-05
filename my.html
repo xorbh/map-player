@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My maps · Walk the Map</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="stylesheet" href="vendor/pico.v2.1.1.min.css"> <!-- the base look: Pico (MIT), as on make.html -->
+  <link rel="stylesheet" href="css/make.css">
+  <link rel="stylesheet" href="css/my.css">
+</head>
+<body>
+  <!-- A map maker's own page (README, "Map makers"): who they are on the site, news about their maps,
+       their maps and drafts, and the pictures they added. js/my.js fills it from the map server's /api/me/…. -->
+  <header class="top container">
+    <a href="./" class="home">← Walk the Map</a>
+    <span id="account"></span>
+  </header>
+
+  <main class="container">
+    <section id="signed-out" hidden>
+      <h1>My maps</h1>
+      <p>Sign in to see your maps, your drafts and the news about them.</p>
+      <p><button id="sign-in">Sign in</button></p>
+      <p><small>Not a map maker yet? <a href="make.html#ask">Ask to join</a>.</small></p>
+    </section>
+
+    <div id="signed-in" hidden>
+      <section class="me card">
+        <img id="me-picture" class="big-avatar" alt="">
+        <div class="me-text">
+          <h1 id="me-name">My maps</h1>
+          <p id="me-about" class="muted"></p>
+          <button id="edit-me" class="outline secondary small">Change my name and picture</button>
+        </div>
+      </section>
+
+      <section id="profile" class="card" hidden>
+        <h2>You on the site</h2>
+        <p class="muted">Your name and picture go on your maps (“Map by …”) and on your voice notes. Everyone can see them.</p>
+        <label>Your name <input id="p-name" maxlength="40" autocomplete="nickname"></label>
+        <label>A few words about you <small>(optional)</small> <input id="p-about" maxlength="200" placeholder="Loves rivers and old maps"></label>
+        <p class="label">Your picture: choose an animal</p>
+        <div id="p-animals" class="animals" role="radiogroup" aria-label="Animal"></div>
+        <p class="label">or use a photo or drawing of your own</p>
+        <div class="row">
+          <label class="file outline secondary small" role="button">Choose a picture… <input id="p-photo" type="file" accept="image/*" hidden></label>
+          <button id="p-photo-off" class="outline secondary small" hidden>Use the animal again</button>
+        </div>
+        <div class="row end">
+          <button id="p-cancel" class="outline secondary">Close</button>
+          <button id="p-save">Save</button>
+        </div>
+        <p id="p-said" role="status"></p>
+      </section>
+
+      <section id="news-box" class="card" hidden>
+        <h2>News</h2>
+        <ul id="news" class="news"></ul>
+      </section>
+
+      <section class="card">
+        <h2>On the site</h2>
+        <div id="maps"><p class="muted">Loading…</p></div>
+      </section>
+
+      <section class="card">
+        <h2>Drafts</h2>
+        <p class="muted small">Maps you are writing, or changes to your maps, not on the site yet. Only you, your co-authors and the owner see them, unless you share a preview.</p>
+        <div id="drafts"><p class="muted">Loading…</p></div>
+      </section>
+
+      <section class="card">
+        <h2>My pictures</h2>
+        <p class="muted small">Add a drawing you made or a photo you took, then ask Claude to put it in your map (it can find it with “my pictures”). Pictures show on the site once a map that uses them is approved.
+          No photos of children's faces or of people who haven't said yes.</p>
+        <form id="up-form" class="upload">
+          <label class="file outline secondary small" role="button">Choose a picture… <input id="up-file" type="file" accept="image/*" required hidden></label>
+          <span id="up-chosen" class="muted small"></span>
+          <label>What is it? <input id="up-title" maxlength="120" placeholder="My drawing of the river Ganga" required></label>
+          <fieldset class="kind">
+            <label><input type="radio" name="kind" value="drawing" checked> I drew or painted it</label>
+            <label><input type="radio" name="kind" value="photo"> I took this photo</label>
+            <label><input type="radio" name="kind" value="other"> Someone else made it</label>
+          </fieldset>
+          <div id="up-other" hidden>
+            <label>Who made it, and its licence <input id="up-credit" maxlength="200" placeholder="Photo: Name, 2020 · CC BY-SA 4.0"></label>
+            <label>The page it is from <input id="up-link" type="url" placeholder="https://commons.wikimedia.org/wiki/File:…"></label>
+          </div>
+          <p class="muted small" id="up-licence">Your own pictures are shared under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, like the maps: anyone may use them if they say you made them.</p>
+          <button type="submit">Add the picture</button>
+          <p id="up-said" role="status"></p>
+        </form>
+        <div id="pictures" class="pictures"></div>
+      </section>
+
+      <p class="muted small licence">Maps made on Walk the Map are shared under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.
+        A map belongs to its maker and the co-authors they add: only they can change it (and the owner of the site, who approves every change). See <a href="makers.html">all the map makers</a>.</p>
+    </div>
+  </main>
+  <div id="toast" role="status" hidden></div>
+  <script src="js/my.js"></script>
+</body>
+</html>
