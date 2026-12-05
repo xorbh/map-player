@@ -2,10 +2,13 @@
 """Screenshot a step of a map, the way the projector shows it, without opening a browser by hand.
 
     npm run preview -- rocks-and-gems/rocks-people-build-with
-    npm run preview -- coffee --maps server                the maps from the map server, not the files
+    npm run preview -- coffee --live                       the live maps, not the local test server's
     python3 tools/preview.py rocks-and-gems/rocks-people-build-with [--size 1600x900] [--out shot.png]
     python3 tools/preview.py rocks-and-gems --all          every step of the map, one picture each
     python3 tools/preview.py coffee                        the map's first step
+
+The maps come from the local test server (npm run dev in server/; put a map there with
+npm run maps-d1 -- push --local), or with --live from the live one.
 
 It opens index.html#<map>/<step> in a headless Chromium, waits about 5 seconds for the arrows,
 markers and pictures to settle, saves a PNG (in a temporary folder unless --out says where; with
@@ -37,7 +40,7 @@ def parse_args():
     p.add_argument('--size', default='1600x900', help='window size, WIDTHxHEIGHT (default 1600x900)')
     p.add_argument('--out', help='PNG to write (with --all: a folder)')
     p.add_argument('--all', action='store_true', help='screenshot every step of the map')
-    p.add_argument('--maps', choices=['files', 'server'], help='where the maps come from (js/maps-source.js); default: as the site is set')
+    p.add_argument('--live', action='store_true', help='the maps from the live server (default: the local test server, npm run dev in server/)')
     p.add_argument('--wait', type=float, default=SETTLE, help=f'seconds to wait on each step (default {SETTLE:g})')
     a = p.parse_args()
     try:
@@ -62,14 +65,17 @@ def main():
         page.on('pageerror', lambda e: problems.append((where['step'], f'page error: {e}')))
         page.on('requestfailed', lambda r: problems.append((where['step'], f'failed to load: {r.url.replace(ROOT.as_uri() + "/", "")}')))
 
-        query = f'?maps={a.maps}' if a.maps else ''
+        query = '?server=live' if a.live else ''
         page.goto(f'{url}{query}#{map_id}/{step}' if step else f'{url}{query}#{map_id}')
         steps = page.evaluate(
             'async (id) => { if (Atlas.loadMaps) await Atlas.loadMaps(); const s = Atlas.scenarios.find((s) => s.id === id); return s ? s.steps.map((st, i) => st.id || String(i + 1)) : null; }',
             map_id)
         if steps is None:
             ids = page.evaluate('Atlas.scenarios.map((s) => s.id)')
+            error = page.evaluate('Atlas.mapsError || null')
             browser.close()
+            if error:
+                sys.exit(error)
             sys.exit(f'No map "{map_id}". Maps: {", ".join(ids)}')
 
         if a.all:

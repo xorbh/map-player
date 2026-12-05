@@ -15,13 +15,13 @@ export function reader(staged = false) {
   return (f) => execFileSync('git', ['show', `:${f}`], { cwd: ROOT, encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'pipe'] });
 }
 
-// The scenario scripts in the order index.html loads them (links.js included).
+// The map files in the order of scenarios/order.txt, the order of the list of maps (links.js last).
 export function scenarioScripts(read = reader()) {
-  const html = read('index.html');
-  return [...html.matchAll(/<script src="(scenarios\/[^"]+\.js)"/g)].map((m) => m[1]);
+  return read('scenarios/order.txt').split('\n').map((l) => l.trim())
+    .filter((l) => l && !l.startsWith('#')).map((f) => `scenarios/${f}`);
 }
 
-// Every .js file in scenarios/, listed in index.html or not.
+// Every .js file in scenarios/, listed in scenarios/order.txt or not.
 export function scenarioFiles(staged = false) {
   if (staged) {
     return execFileSync('git', ['ls-files', 'scenarios'], { cwd: ROOT, encoding: 'utf8' })

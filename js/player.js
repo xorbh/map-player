@@ -2364,16 +2364,13 @@
   window.addEventListener('hashchange', () => { if (started) openFromHash(); });
 
   // ---------------------------------------------------------------------------
-  // Start, once the maps are here: at once from the files, or after the map server answers
-  // (js/maps-source.js).
+  // Start, once the map server has sent the maps (js/maps-source.js).
 
   let started = false;
   function start() {
     started = true;
-    // When the map server can't be reached but the files gave maps, they play as usual (the
-    // console says so); only with no maps at all is there something to tell the room.
     if (!A.scenarios.length) {
-      warn(A.mapsError ? `${A.mapsError} Check the internet connection and reload.` : 'There are no maps to show.');
+      warn(A.mapsError || 'There are no maps to show.');
       return;
     }
     indexYears();
@@ -2386,8 +2383,7 @@
       el('menu').hidden = false;
     }
   }
-  if (A.mapsFrom === 'server' && A.loadMaps) A.loadMaps().then(start);
-  else start();
+  A.loadMaps().then(start);
 
   // For debugging in the console.
   window.MapPlayer = { go, load, meanwhileFor: (id, ref) => { const sc = A.scenarios.find((s) => s.id === id); return meanwhileFor(sc, findStep(sc, ref)); }, get state() { return current; }, get scenario() { return scenario; }, get step() { return stepIndex; },

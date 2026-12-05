@@ -10,10 +10,11 @@ The format of maps (scenarios) is documented in README.md. A few rules that are 
   states, rivers, historical regions); `--history <year>` lists a year's region names.
 - `npm run check` must pass before committing. A pre-commit hook (`.githooks/pre-commit`, turned on
   by `npm install`) runs it on the staged files and stops the commit if it fails.
-- A new map file needs its `<script>` line in `index.html`, above `scenarios/links.js`, which stays last.
-- **The site serves maps from D1** (README, "Maps on the server"). The files are still where maps are written, but a
-  change reaches the site only after `npm run maps-d1 -- push --remote`; then `npm run maps-d1 -- verify`. Preview a
-  map before pushing with `npm run preview -- <map>/<step> --maps files`.
+- A new map file needs its line in `scenarios/order.txt` (the order of the list of maps), above `links.js`, which stays last.
+- **The site loads its maps from D1 on the map server, not from the files** (README, "Maps on the server"). The files are
+  where maps are written: `npm run maps-d1 -- push --local` puts them on the local test server (`npm run dev` in `server/`;
+  local pages and `npm run preview` read it), `push --remote` puts them on the live site, then `npm run maps-d1 -- verify`.
+  Push to the live site only what the user wants live.
 - **Share pages** (`share/<map-id>/`, the card a chat shows for a link): after adding a map or changing its
   `title`, `contributor`, `description` or `cover`, run `npm run build-share -- <map-id>`. The check fails if it is stale.
 - **Meanwhile links** between steps of different maps live in `scenarios/links.js`. When a new map

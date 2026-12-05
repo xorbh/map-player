@@ -2,7 +2,7 @@
 // printed but let it pass.
 //
 // Errors:
-//   - every file in scenarios/ is listed in index.html (and links.js comes after the maps)
+//   - every file in scenarios/ is listed in scenarios/order.txt (and links.js comes after the maps)
 //   - every map and every step has an id: lower-case words joined by dashes, unique within its map
 //   - every Meanwhile link in scenarios/links.js names a map and step that exist
 //   - pictures: every name in a step's or marker's  media  is in the map's  media  list (or is
@@ -27,7 +27,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { ROOT, reader, scenarioScripts, scenarioFiles, loadAtlas, ID_PATTERN } from './lib/scenarios.mjs';
+import { ROOT, reader, readIfExists, scenarioScripts, scenarioFiles, loadAtlas, ID_PATTERN } from './lib/scenarios.mjs';
 import { stepYears } from './lib/years.mjs';
 import { sharePage, sharePath, cardPath } from './lib/share.mjs';
 
@@ -50,10 +50,13 @@ const isPrivate = (f) => /^media\/private\//.test(f);
 
 const scripts = scenarioScripts(read);
 for (const f of scenarioFiles(staged)) {
-  if (!scripts.includes(f)) fail(`${f} is not listed in index.html: add  <script src="${f}"></script>`);
+  if (!scripts.includes(f)) fail(`${f} is not listed in scenarios/order.txt: add the line  ${f.replace('scenarios/', '')}`);
+}
+for (const f of scripts) {
+  if (readIfExists(read, f) == null) fail(`scenarios/order.txt lists ${f}, which is not there.`);
 }
 const linksAt = scripts.indexOf('scenarios/links.js');
-if (linksAt >= 0 && linksAt !== scripts.length - 1) fail('scenarios/links.js must come after every map in index.html.');
+if (linksAt >= 0 && linksAt !== scripts.length - 1) fail('links.js must come after every map in scenarios/order.txt.');
 
 let atlas;
 const maps = new Map(); // id → map

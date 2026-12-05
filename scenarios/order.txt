@@ -1,0 +1,33 @@
+# The map files, in the order of the list of maps. A new map file needs a line here.
+# links.js (the Meanwhile links between maps) stays last.
+# The site doesn't load these files: it gets the maps from the map server (README, "Maps on the server").
+# npm run maps-d1 -- push copies them there, in this order.
+india-political.js
+india-relief.js
+making-of-states.js
+india-crops.js
+world-wall-map.js
+true-size.js
+india-earth-address.js
+rivers-beyond-borders.js
+monsoon.js
+day-night.js
+india-journey-north.js
+deserts.js
+rocks-and-gems.js
+indus-valley.js
+ashoka.js
+ideas-travel.js
+silk-road.js
+vijayanagara.js
+mughal-empire.js
+humayun.js
+marathas.js
+europeans-in-india.js
+railways.js
+freedom-struggle.js
+storytelling.js
+coffee.js
+beer.js
+building-blocks.js
+links.js

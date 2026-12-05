@@ -4,7 +4,7 @@ A full-screen map for the projector. Each map is a **scenario**: a list of steps
 
 **Try it online:** https://walkthemap.app/
 
-It also works offline: download the repo (green **Code** button → **Download ZIP**), unzip it, **double-click `index.html`** (Chrome or Safari), press **F** for full screen and **M** to choose a map.
+It needs the internet: the maps come from the map server (see "Maps on the server"). Press **F** for full screen and **M** to choose a map.
 
 ## Keys
 
@@ -76,11 +76,12 @@ Send that address and the chat shows a card: the map's title, then "Map by …" 
 ## Making a new scenario
 
 1. Copy a file in `scenarios/` (the Mughal one shows almost everything) and give it a new `id`.
-2. Add a `<script src="scenarios/your-file.js"></script>` line to `index.html`, in the scenarios block (above `links.js`).
+2. Add its file name to `scenarios/order.txt`, where it should be in the list of maps (above `links.js`).
 3. Give **every step an `id`** too: a few lower-case words joined by dashes, different from the map's other steps (`id: 'seven-beans'`). Links and the address bar use them. `npm run add-ids` writes any that are missing, made from the step titles; once a step has an id, keep it even if you change the title.
-4. Reload. If a name is misspelt, a red message at the top says so and lists the names that do exist.
-5. Run `node tools/check-names.mjs scenarios/your-file.js` to check every place, country, state, river and historical region name at once, without a browser. Then run `npm run check`. It fails if a map or step has no id, a map file is missing from `index.html`, or a Meanwhile link points nowhere. The same check runs before every commit (`npm install` turns it on) and stops the commit until it passes.
+4. `npm run maps-d1 -- push --local` and reload the page on your computer (see "Maps on the server": the local test server must be running). If a name is misspelt, a red message at the top says so and lists the names that do exist.
+5. Run `node tools/check-names.mjs scenarios/your-file.js` to check every place, country, state, river and historical region name at once, without a browser. Then run `npm run check`. It fails if a map or step has no id, a map file is missing from `scenarios/order.txt`, or a Meanwhile link points nowhere. The same check runs before every commit (`npm install` turns it on) and stops the commit until it passes.
 6. Run `npm run build-share -- your-map-id` to make its share page and card (see "Sharing a map").
+7. Commit, then `npm run maps-d1 -- push --remote` to put it on the live site.
 
 Each step **inherits** everything from the step before, so you only write what changes. `title`, `caption` and `notes` belong to their own step only. Arrows, markers and labels **add up** from step to step (earlier ones fade a little); write `clear: true` in a step to start them afresh.
 
@@ -342,36 +343,32 @@ To take someone off, remove their email from the Access policy: they can't sign 
 
 ## Maps on the server
 
-The maps are moving from files in this repo to the D1 database of the voice server (`server/`), so that people can make and send in maps without pull requests. **The site loads its maps from D1** (since 5 December 2026). The files in `scenarios/` are still where maps are written: a change shows on the site only once it is copied to D1 with `npm run maps-d1 -- push --remote`. If the server can't be reached, the site shows the maps from the files instead.
+**The site gets its maps from the map server**, the same Cloudflare Worker as the voice notes (`server/`), which keeps them in its D1 database. The page loads no map files. This lets people make and send in maps without pull requests (the plan is an MCP server through which signed-in people write, preview and send in maps for approval).
 
-**How a map is kept.** `server/schema.sql` ("Maps") splits each map into rows: the map (`maps`), its steps (`map_steps`, with the year each step is about as numbers, so steps from the same time can be found across maps), its pictures (`map_media`), the places it adds (`map_places`) and the Meanwhile links (`map_links`). A field that has a column (a title, a caption, a picture's credit) goes there; everything else stays in the row's JSON, so a map comes back exactly as it went in. Every change also keeps the whole map in `map_versions` (live, retired, and later drafts waiting for approval). `server/src/maps.js` does the splitting and the putting back together.
+**For now the files in `scenarios/` are still where maps are written**, and `npm run maps-d1` copies them to the server. `scenarios/order.txt` lists the files in the order of the list of maps. Once maps can also be changed on the server itself, the files go: a map will then be pulled from the server to edit and pushed back.
+
+**Trying a map on your computer.** A copy of the site on your computer (`localhost`, or `index.html` opened from disk) asks a **local test server** for its maps, not the live one. So a change is seen locally first:
+
+```
+cd server && npm install && npm run dev      # once per session: the local test server, http://127.0.0.1:8795
+npm run maps-d1 -- sync                      # once in a while: copy the live maps into the local database
+# … edit scenarios/your-map.js …
+npm run maps-d1 -- push --local              # reload the page, or: npm run preview -- your-map/a-step
+npm run maps-d1 -- push --remote             # happy with it: now it is on the live site
+npm run maps-d1 -- verify                    # the live server serves exactly what the files say
+```
+
+`push` only gives a map a new version when it changed, so it is safe to run any time; name maps to push only those (`push --remote coffee beer`), and `--dry-run` writes the SQL without running it. Add `?server=live` to a local address (or `--live` to `npm run preview`) to see the live maps instead. If the local test server isn't running, the page says so.
+
+**How a map is kept.** `server/schema.sql` ("Maps") splits each map into rows: the map (`maps`), its steps (`map_steps`, with the years each step is about as numbers, so steps from the same time can be found across maps), its pictures (`map_media`), the places it adds (`map_places`) and the Meanwhile links (`map_links`). A field that has a column (a title, a caption, a picture's credit) goes there; everything else stays in the row's JSON, so a map comes back exactly as it went in. Every change also keeps the whole map in `map_versions` (live and retired now, and later drafts waiting for approval). `server/src/maps.js` does the splitting and the putting back together.
 
 **What the server serves** (anyone may read the live maps, like the approved voice notes):
 
-- `GET /atlas`: every live map, the places they add and the links, in one answer (about 450 KB, less when compressed). This is what the player loads.
+- `GET /atlas`: every live map, the places they add and the links, in one answer. This is what the player loads.
 - `GET /maps`: the list of maps, without steps.
 - `GET /maps/<id>`: one map, with the places it adds.
 
-**Putting a changed map on the site.** After changing a map file, copy it to D1. Only maps that changed get a new version, so it is safe to run any time:
-
-```
-npm run maps-d1 -- push --remote            # every map; or name some: push --remote coffee beer
-npm run maps-d1 -- verify                   # does the live server serve exactly what the files say?
-```
-
-`--local` does the same with the test database of `npm run dev` in `server/` (`verify --url http://127.0.0.1:8795`). `--dry-run` writes the SQL without running it.
-
-**Trying a map before it goes to D1.** Add `?maps=files` to the address (`localhost:8000/?maps=files#coffee`) to see the maps as the files have them, or `npm run preview -- coffee --maps files` for a screenshot. `?maps=server` does the opposite.
-
-**The switch** (steps 1–4 done on 5 December 2026):
-
-1. `cd server && npm run deploy`, so the server has the map addresses.
-2. `npm run maps-d1 -- push --remote`, then `npm run maps-d1 -- verify`: it must say the server serves the same maps.
-3. Open a few maps on the live site with `?maps=server` and compare.
-4. In `js/maps-source.js` set `A.mapsFrom = 'server'`, commit and push. The site now uses D1. The scenario `<script>` lines can stay for a while as a fallback: if the server can't be reached, the maps from the files show instead.
-5. Later, remove the scenario `<script>` lines from `index.html`. From then on D1 is where maps live.
-
-**Still to do after the switch:** share pages built by the server instead of `share/` (which needs walkthemap.app served through Cloudflare), the map check run by the server on every save, pictures in R2, and the MCP server through which signed-in people write, preview and send in maps for approval.
+**Still to do:** share pages built by the server instead of `share/` (which needs walkthemap.app served through Cloudflare), the map check run by the server on every save, pictures in R2, and the MCP server.
 
 ## Historical borders
 

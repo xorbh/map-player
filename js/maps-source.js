@@ -1,57 +1,41 @@
-// Where the maps come from (README, "Maps on the server").
-//   'files'   the scenario files: each <script src="scenarios/…"> line in index.html adds its map
-//             as the page loads. This is how it has always worked.
-//   'server'  the map server, which keeps the maps in D1: one request brings every live map, the
-//             places they add and the Meanwhile links. Any maps the files added are replaced.
-// ?maps=server or ?maps=files in the address overrides the setting, to try the other one:
-//   index.html?maps=server#coffee
-// The switch is the one line below. Loaded after js/places.js and before the scenario files.
+// Where the maps come from: the map server, which keeps them in D1 (README, "Maps on the server").
+// One request brings every live map, the places they add and the Meanwhile links.
+//
+// The live site asks the live server (Atlas.voiceServer, js/voices-config.js). A copy on this
+// computer (localhost, or index.html opened from disk) asks the local test server instead,
+// http://127.0.0.1:8795 (npm run dev in server/), so a map can be tried before it goes live.
+//   ?server=live    a copy on this computer asks the live server
+//   ?server=local   any copy asks the local test server
 (function () {
   const A = window.Atlas;
-  A.mapsFrom = 'server';  // since 5 Dec 2026; the scenario files are the fallback while their <script> lines stay
+  const LOCAL = 'http://127.0.0.1:8795';
+  const onThisComputer = location.protocol === 'file:' || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+  const asked = new URLSearchParams(location.search).get('server');
+  A.mapsLocal = asked === 'local' || asked === 'live' ? asked === 'local' : onThisComputer;
+  A.mapServer = (A.mapsLocal ? LOCAL : A.voiceServer || '').replace(/\/+$/, '');
 
-  const asked = new URLSearchParams(location.search).get('maps');
-  if (asked === 'server' || asked === 'files') A.mapsFrom = asked;
+  // The request starts now, while the rest of the page loads.
+  const request = (A.mapServer
+    ? fetch(A.mapServer + '/atlas').then((r) => {
+      if (!r.ok) throw new Error(`it answered ${r.status}`);
+      return r.json();
+    })
+    : Promise.reject(new Error('no address is set (Atlas.voiceServer in js/voices-config.js)')));
+  request.catch(() => {});  // reported by loadMaps
 
-  const builtIn = { ...A.places };  // js/places.js, before any map adds its own
-  // The map server is the voice server (js/voices-config.js, loaded just before this file), unless
-  // Atlas.mapServer says otherwise; a local test server set for the voices is used for maps too
-  // (localStorage 'map-voices:server', README "Trying it on your computer"). The request starts
-  // now, while the rest of the page loads.
-  let request = null;
-  const start = () => {
-    if (request || A.mapsFrom !== 'server') return request;
-    let test = null;
-    try { test = localStorage.getItem('map-voices:server'); } catch { /* storage switched off */ }
-    const server = (A.mapServer || test || A.voiceServer || '').replace(/\/+$/, '');
-    request = !server
-      ? Promise.reject(new Error('no map server is set (Atlas.voiceServer in js/voices-config.js)'))
-      : fetch(server + '/atlas').then((r) => {
-        if (!r.ok) throw new Error(`the map server answered ${r.status}`);
-        return r.json();
-      });
-    request.catch(() => {});  // reported by loadMaps
-    return request;
-  };
-  start();
-
-  // The player (and the voice notes, and admin.html) wait for this before using Atlas.scenarios.
-  // Call it only after every scenario file has run: it replaces what they added.
+  // The player, the voice notes and admin.html wait for this before using Atlas.scenarios.
   let done = null;
   A.loadMaps = function () {
-    if (done) return done;
-    if (A.mapsFrom !== 'server') return (done = Promise.resolve());
-    done = start().then((d) => {
-      A.scenarios.length = 0;
+    done = done || request.then((d) => {
       A.scenarios.push(...d.scenarios);
-      A.links.length = 0;
       A.links.push(...d.links);
-      for (const k of Object.keys(A.places)) delete A.places[k];
-      Object.assign(A.places, builtIn, d.places);
+      Object.assign(A.places, d.places);
       A.mapsVersion = d.version;
     }).catch((err) => {
-      A.mapsError = `Could not load the maps from the map server: ${err.message}.`;
-      console.error('[map-player]', A.mapsError, A.scenarios.length ? 'Showing the maps from the files instead.' : '');
+      A.mapsError = A.mapsLocal
+        ? `Could not load the maps from the local test server (${LOCAL}): ${err.message}. Start it with  npm run dev  in server/, or add ?server=live to the address.`
+        : `Could not load the maps: ${err.message}. Check the internet connection and reload.`;
+      console.error('[map-player]', A.mapsError);
     });
     return done;
   };

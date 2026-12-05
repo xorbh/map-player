@@ -1,15 +1,18 @@
 // Puts the maps into D1 on the map server, and checks that what the server serves is the same as
-// the files (README, "Maps on the server"). Until the switch, the files in scenarios/ are where
-// maps are written; this copies them to D1 so the server can serve them.
+// the files (README, "Maps on the server"). The site gets its maps from the server; the files in
+// scenarios/ are where maps are written, and this copies them there.
 //
-//   npm run maps-d1 -- push --remote          every map in index.html, the places they add and the
-//                                             Meanwhile links; only maps that changed get a new version
+//   npm run maps-d1 -- push --local           every map in scenarios/order.txt, the places they add
+//                                             and the Meanwhile links, into the local test database
+//                                             (npm run dev in server/), to try them on this computer
+//   npm run maps-d1 -- push --remote          … onto the live site; only maps that changed get a new version
 //   npm run maps-d1 -- push --remote coffee   only these maps (ids or files); the order of the list
 //                                             and the links are brought up to date as well
-//   npm run maps-d1 -- push --local           the same, into the local test database (npm run dev)
 //   npm run maps-d1 -- push --remote --dry-run   write the SQL and say what would change, but don't run it
 //   npm run maps-d1 -- verify                 compare the live server's /atlas with the files
-//   npm run maps-d1 -- verify --url http://127.0.0.1:8795   … or a local one
+//   npm run maps-d1 -- verify --local         … or the local test server
+//   npm run maps-d1 -- sync                   copy the live maps into the local test database, so it
+//                                             starts from what the site has
 //
 // push runs server/schema.sql first (it only makes tables that are missing), so the first push
 // makes the map tables too. It uses wrangler from server/ (cd server && npm install, once).
@@ -100,7 +103,7 @@ function push() {
     ? new Set(positional.map((p) => (p.endsWith('.js') ? maps.find((m) => m.file === p.replace(/^\.\//, ''))?.map.id || p : p)))
     : null;
   if (wanted) {
-    for (const id of wanted) if (!maps.some((m) => m.map.id === id)) throw new Error(`No map "${id}" in the files listed in index.html`);
+    for (const id of wanted) if (!maps.some((m) => m.map.id === id)) throw new Error(`No map "${id}" in the files listed in scenarios/order.txt`);
   }
 
   // Check every map splits cleanly before touching the database.
@@ -177,6 +180,30 @@ function push() {
 }
 
 // ---------------------------------------------------------------------------
+// sync: the live maps → the local test database
+
+const MAP_TABLES = ['maps', 'map_steps', 'map_media', 'map_places', 'map_links', 'map_versions', 'site_meta'];
+
+function sync() {
+  wrangler(['d1', 'execute', DB, '--local', '--file', path.join(SERVER_DIR, 'schema.sql')], { quiet: true });
+  const sql = ['-- Written by tools/maps-d1.mjs sync'];
+  const counts = {};
+  for (const t of MAP_TABLES) {
+    const rows = query('--remote', `SELECT * FROM ${t}`);
+    counts[t] = rows.length;
+    sql.push(`DELETE FROM ${t};`, ...rows.map((r) => insert(t, r)));
+  }
+  for (const s of sql) {
+    if (Buffer.byteLength(s) > MAX_STATEMENT) throw new Error(`A row is too big for one D1 statement: ${s.slice(0, 80)}…`);
+  }
+  const file = path.join(os.tmpdir(), `maps-d1-sync-${Date.now()}.sql`);
+  fs.writeFileSync(file, sql.join('\n') + '\n');
+  wrangler(['d1', 'execute', DB, '--local', '--file', file, '--yes'], { quiet: true });
+  fs.unlinkSync(file);
+  console.log(`The local test database now has the live maps: ${counts.maps} maps, ${counts.map_steps} steps, ${counts.map_versions} versions.`);
+}
+
+// ---------------------------------------------------------------------------
 // verify
 
 // The first place two plain values differ, as a path ('coffee.steps[3].markers[0].at'), or null.
@@ -200,7 +227,7 @@ function firstDifference(a, b, at = '') {
 }
 
 async function verify() {
-  let url = option('--url');
+  let url = option('--url') || (flag('--local') ? 'http://127.0.0.1:8795' : null);
   if (!url) {
     const cfg = fs.readFileSync(path.join(ROOT, 'js/voices-config.js'), 'utf8');
     url = (cfg.match(/Atlas\.voiceServer\s*=\s*'([^']*)'/) || [])[1];
@@ -243,6 +270,7 @@ async function verify() {
 try {
   if (cmd === 'push') push();
   else if (cmd === 'verify') await verify();
+  else if (cmd === 'sync') sync();
   else {
     console.log(fs.readFileSync(new URL(import.meta.url), 'utf8').split('\n').filter((l) => l.startsWith('//')).map((l) => l.slice(3)).join('\n'));
     process.exit(cmd ? 1 : 0);

@@ -44,20 +44,9 @@
   }
   const post = (path, data) => api(path, { method: 'POST', body: JSON.stringify(data) });
 
-  // The maps come from where the player gets them (js/maps-source.js): the map server, or the same
-  // scenario files the player loads, listed in index.html.
+  // The maps come from the map server, as the player gets them (js/maps-source.js).
   async function loadMaps() {
-    if (Atlas.mapsFrom === 'server') await Atlas.loadMaps();
-    else try {
-      const html = await (await fetch('index.html')).text();
-      for (const src of html.match(/scenarios\/[\w.-]+\.js/g) || []) {
-        await new Promise((ok) => {
-          const s = document.createElement('script');
-          s.src = src; s.onload = ok; s.onerror = ok;
-          document.head.appendChild(s);
-        });
-      }
-    } catch { /* opened from disk: map ids are shown instead of titles */ }
+    await Atlas.loadMaps();
     maps = Atlas.scenarios.map((s) => ({ id: s.id, title: s.title, steps: s.steps, media: s.media || {} }));
     el('up-map').innerHTML = maps.map((m) => `<option value="${esc(m.id)}">${esc(m.title)}</option>`).join('');
     fillTargets();
