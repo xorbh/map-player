@@ -8,6 +8,7 @@ media/private/
 server/
 site/
 tools/
+mcp/
 scenarios/
 node_modules/
 

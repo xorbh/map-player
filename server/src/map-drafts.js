@@ -14,6 +14,7 @@
 //   PUT    /drafts/:map/:version         { map, places, note } → change it (it becomes a draft again)
 //   POST   /drafts/:map/:version/submit  send it in (only with no errors)
 //   DELETE /drafts/:map/:version         throw away a draft that isn't live
+//   POST   /drafts/check                 { map, places } → what the check finds, without saving
 // Routes for the owner:
 //   GET    /admin/maps/review            what was sent in, with the live map each would replace
 //   POST   /admin/maps/:map/:version     { action: 'approve' | 'reject', note }
@@ -21,6 +22,10 @@
 import { checkDraft, ID_PATTERN, MAX_MAP_BYTES } from './map-check.js';
 import { splitMap, splitPlaces } from './maps.js';
 import { yearRange } from './years.js';
+import { prepare } from '../../tools/lib/names.mjs';
+import NAMES from './names-data.json';
+
+const names = prepare(NAMES);   // npm run build-names
 
 const MAX_BODY = 400_000;
 const MAX_OPEN_DRAFTS = 40;      // per person, not yet approved: stops a mistake filling the database
@@ -36,6 +41,10 @@ export async function draftRoutes(path, method, request, env, who) {
   const author = who.person || 'admin';
   if (path === '/drafts' && method === 'GET') return myDrafts(env, author);
   if (path === '/drafts' && method === 'POST') return createDraft(request, env, author);
+  if (path === '/drafts/check' && method === 'POST') {   // check without saving
+    const r = await check(env, await readInput(request));
+    return json({ errors: r.errors, warnings: r.warnings });
+  }
   const p = path.match(/^\/drafts\/([a-z0-9-]+)\/(\d+)(\/submit)?$/);
   if (!p) throw httpError(404, 'Not found');
   const [, mapId, v, submit] = p;
@@ -59,14 +68,16 @@ export async function adminMapRoutes(path, method, request, env, who) {
 // Checking, with what the site has
 
 async function check(env, input) {
-  // Two queries for the whole check: the pictures of every live map, and every file they use.
-  let media = null, files = null, lookups = 0;
+  // One batch for the whole check: the pictures of every live map, the files they use, and the places they add.
+  let media = null, files = null, places = null, lookups = 0;
   const load = async () => {
     if (media) return;
-    const [keys, used] = (await env.DB.batch([
+    const [keys, used, placeRows] = (await env.DB.batch([
       env.DB.prepare("SELECT m.id AS map_id, p.key FROM maps m LEFT JOIN map_media p ON p.map_id = m.id WHERE m.status = 'live'"),
       env.DB.prepare('SELECT image AS path FROM map_media WHERE image IS NOT NULL UNION SELECT cover FROM maps WHERE cover IS NOT NULL'),
+      env.DB.prepare("SELECT p.name, p.lon, p.lat FROM map_places p JOIN maps m ON m.id = p.map_id WHERE m.status = 'live'"),
     ])).map((r) => r.results);
+    places = Object.fromEntries(placeRows.map((p) => [p.name, [p.lon, p.lat]]));
     media = new Map();
     for (const r of keys) {
       if (!media.has(r.map_id)) media.set(r.map_id, new Set());
@@ -76,6 +87,8 @@ async function check(env, input) {
   };
   return checkDraft(input, {
     mediaOf: async (id) => { await load(); return media.get(id) || null; },
+    names,
+    livePlaces: async () => { await load(); return places; },
     fileOnSite: async (path) => {
       await load();
       if (files.has(path)) return true;

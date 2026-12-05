@@ -31,6 +31,8 @@ import { ROOT, reader, readIfExists, scenarioScripts, scenarioFiles, loadAtlas, 
 import { stepYears, yearRange as toolsOrderRange } from './lib/years.mjs';
 import { yearRange as serverYearRange, orderRange as serverOrderRange } from '../server/src/years.js';
 import { sharePage, sharePath, cardPath } from './lib/share.mjs';
+import { NAMES_FILE, namesJson } from './build-names.mjs';
+import { GUIDE_FILE, guideJson } from './build-mcp-guide.mjs';
 
 const staged = process.argv.includes('--staged');
 const read = reader(staged);
@@ -290,6 +292,15 @@ if (atlas) {
     checkShare(sc);
   }
   checkServerYears(atlas);
+}
+
+// The names the map server checks drafts against are built from data/ and js/places.js.
+if ((readIfExists(read, path.relative(ROOT, NAMES_FILE)) ?? '') !== await namesJson()) {
+  fail('server/src/names-data.json is out of date with data/ or js/places.js: run  npm run build-names');
+}
+// The MCP server's guide is made from README.md.
+if ((readIfExists(read, path.relative(ROOT, GUIDE_FILE)) ?? '') !== guideJson()) {
+  fail('mcp/src/guide-sections.json is out of date with README.md: run  node tools/build-mcp-guide.mjs');
 }
 
 const notes = [];

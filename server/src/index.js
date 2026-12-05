@@ -91,6 +91,12 @@ async function identify(request, env) {
   const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
   if (!token) return { anon: true };
   if (token.startsWith('s.')) return person(await readSession(token, env), env);
+  // The MCP server (mcp/) passes on the Access sign-in of the person using it: "a.<Access JWT>",
+  // made for the MCP's own Access application (ACCESS_MCP_AUD).
+  if (token.startsWith('a.')) {
+    if (!env.ACCESS_MCP_AUD || !env.ACCESS_TEAM_DOMAIN) throw httpError(401, 'The MCP server is not set up here.');
+    return person(await verifyAccess(token.slice(2), env, env.ACCESS_MCP_AUD), env);
+  }
   // ADMIN_KEY is set only in server/.dev.vars, for testing on this computer.
   if (env.ADMIN_KEY && token.length >= 16 && (await sameSecret(token, env.ADMIN_KEY))) {
     return { admin: true, name: 'Admin', maps: ['*'], record: true, family: true };
@@ -158,7 +164,11 @@ async function signIn(request, url, env) {
 // would if Access were ever switched off for /signin), so the signature is always checked
 // against the team's public keys, with the application it was made for and its expiry.
 async function accessEmail(request, env) {
-  const jwt = request.headers.get('Cf-Access-Jwt-Assertion') || '';
+  return verifyAccess(request.headers.get('Cf-Access-Jwt-Assertion') || '', env, env.ACCESS_AUD);
+}
+
+// An Access JWT → the email in it, after checking its signature, team, application (aud) and expiry.
+async function verifyAccess(jwt, env, aud) {
   const parts = jwt.split('.');
   if (parts.length !== 3) throw httpError(401, 'Cloudflare Access is not guarding this address yet.');
   let head, claims;
@@ -178,7 +188,7 @@ async function accessEmail(request, env) {
   const now = Date.now() / 1000;
   if (!(claims.exp > now) || claims.nbf > now + 60) throw httpError(401, 'The sign-in has run out. Try again.');
   if (claims.iss !== accessIssuer(env)) throw httpError(401, 'The sign-in is from another Cloudflare Access team.');
-  if (![].concat(claims.aud || []).includes(env.ACCESS_AUD)) throw httpError(401, 'The sign-in was made for another application.');
+  if (![].concat(claims.aud || []).includes(aud)) throw httpError(401, 'The sign-in was made for another application.');
   const email = String(claims.email || '').trim().toLowerCase();
   if (!email.includes('@')) throw httpError(401, 'The sign-in does not say who you are.');
   return email;

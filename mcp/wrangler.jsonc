@@ -1,0 +1,15 @@
+// The Walk the Map MCP server (README, "The MCP server"): a Worker on mcp.walkthemap.app, behind
+// Cloudflare Access with Managed OAuth. It talks to the map server through a service binding.
+//
+//   npm run deploy-mcp      builds the guide from README.md, then deploys
+//
+// workers_dev and preview URLs are off, so the only way in is the address Access guards.
+{
+  "name": "walkthemap-mcp",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "mcp.walkthemap.app", "custom_domain": true }],
+  "services": [{ "binding": "API", "service": "map-voices" }]
+}

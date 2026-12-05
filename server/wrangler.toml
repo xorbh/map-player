@@ -12,12 +12,15 @@ compatibility_date = "2026-11-01"
 ALLOWED_ORIGINS = "https://walkthemap.app,https://www.walkthemap.app,https://xorworks.com,http://localhost:8000,http://127.0.0.1:8000,http://127.0.0.1:8941"
 
 # Signing in with Cloudflare Access (README, "Signing in"). Leave these empty and only invite
-# links and the admin key work. The team domain is the one on your Access login page; the AUD
-# is the long tag on the Access application's page. Neither is a secret. The secrets are set with
+# links work. The team domain is the one on your Access login page; each AUD is the long tag
+# on an Access application's page. None of them is a secret. The secrets are set with
 #   npx wrangler secret put SESSION_SECRET     (a long random text; changing it signs everyone out)
 #   npx wrangler secret put ADMIN_EMAILS       (your email; more than one with commas)
 ACCESS_TEAM_DOMAIN = "xorworks.cloudflareaccess.com"
+# "Walk the Map sign-in" (walkthemap.app/api/signin)
 ACCESS_AUD = "57d28c305b01d381fabe044a1e1ace48a906ec3a528446ca7502e6e9494426f7"
+# "Walk the Map MCP" (mcp.walkthemap.app, README "The MCP server")
+ACCESS_MCP_AUD = "e715a76dca4a91b53caaf90402a6aa72067ccd9e46e2a4bbe94032baf344ea9f"
 
 [[r2_buckets]]
 binding = "AUDIO"

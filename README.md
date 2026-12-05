@@ -344,9 +344,9 @@ Done for walkthemap.app on 5 Dec 2026: Zero Trust team `xorworks` (Free plan), a
 
 ## Maps on the server
 
-**The site gets its maps from the map server**, the same Cloudflare Worker as the voice notes (`server/`), which keeps them in its D1 database. The page loads no map files. This lets people make and send in maps without pull requests (the plan is an MCP server through which signed-in people write, preview and send in maps for approval).
+**The site gets its maps from the map server**, the same Cloudflare Worker as the voice notes (`server/`), which keeps them in its D1 database. The page loads no map files. This lets people make and send in maps without pull requests: signed-in people write, preview and send in maps through the MCP server (below), and the owner approves them.
 
-**For now the files in `scenarios/` are still where maps are written**, and `npm run maps-d1` copies them to the server. `scenarios/order.txt` lists the files in the order of the list of maps. Maps can also be written on the server (below); once the MCP server arrives, the files go and the server is the only copy.
+**For now the files in `scenarios/` are still where maps are written**, and `npm run maps-d1` copies them to the server. `scenarios/order.txt` lists the files in the order of the list of maps. Maps can also be written on the server, through the MCP server (below); later the files go and the server is the only copy.
 
 **Trying a map on your computer.** `npm run dev-site` runs the whole site on your computer at **http://127.0.0.1:8790**, with its own `/api` over a **local test database**, not the live one. So a change is seen locally first:
 
@@ -372,8 +372,11 @@ npm run maps-d1 -- verify                    # the live server serves exactly wh
 
 **Writing maps on the server.** Anyone who signs in (Cloudflare Access) can write a draft, have it checked and send it in. The owner approves it or turns it down under **Maps sent in** in `admin.html`. A draft is a row of `map_versions` (`draft`, `submitted`, `rejected`, then `live` and `retired`), so a map's whole history is in one place. `server/src/map-drafts.js` has the routes:
 
+- `POST /drafts/check` with `{ map, places }` checks a map without saving it.
 - `GET /drafts`: my maps, whatever their state. `POST /drafts` with `{ map, places, note }` saves a new draft and says what the check found. `GET`, `PUT` and `DELETE /drafts/<map>/<version>` read, change or throw one away. `POST /drafts/<map>/<version>/submit` sends it in, which needs no errors.
 - `GET /admin/maps/review`: what was sent in, with the live map each would replace. `POST /admin/maps/<map>/<version>` with `{ action: 'approve' | 'reject', note }` decides. Approving checks the map again, then replaces its rows in one batch, so it is all or nothing.
+
+**Seeing a draft on the map.** `https://walkthemap.app/?draft=coffee/8` shows version 8 of `coffee` in place of the live map, with a banner saying it's a draft. Only its writer and the owner can open it: the page asks the map server with the browser's sign-in pass, and offers **Sign in** if there is none. Each map under **Maps sent in** has a **See it on the map** link. Locally, the test key saved on `admin.html` opens drafts (`js/maps-source.js`).
 
 **The server's check** (`server/src/map-check.js`) runs on every save. It is the same as `npm run check` where they overlap, plus what a map from outside needs:
 
@@ -381,11 +384,32 @@ npm run maps-d1 -- verify                    # the live server serves exactly wh
 - Links must be `http(s)://` addresses.
 - A picture must already be on the site (`media/…`, `icons/…`, or `'other-map/key'`), because pictures can't be uploaded yet.
 - Every map and step needs an id, and every picture a credit.
+- Every name must be known, as `tools/check-names.mjs` checks: places (`js/places.js`, the live maps' places and the map's own), countries, states, rivers and the regions of the year in `history`. Both read `tools/lib/names.mjs`; the server's lists are `server/src/names-data.json`, made by `npm run build-names` (the check fails when it is out of date).
 - Places are `[longitude, latitude]`, and a map is at most about 90 KB.
 
 It reads years with `server/src/years.js`, which `npm run check` compares with the player's and the tools' on every year of every map. A database made before 5 Dec 2026 needs `server/migrations/0001-map-review.sql` run once (it is run on the live and local ones).
 
-**Still to do:** seeing a draft on the map before approving it (preview.walkthemap.app), the MCP server, pictures in R2, and share pages built by the server instead of `share/`.
+**Still to do:** pictures in R2, and share pages built by the server instead of `share/`.
+
+## The MCP server
+
+**People write maps by talking to Claude.** The MCP server at **`https://mcp.walkthemap.app/mcp`** gives Claude tools to read the house rules and the format, look at existing maps, find places, pictures and names, check a map, save it as a draft, give a link to see the draft on the map, and send it in. The owner approves it under **Maps sent in** in `admin.html`, and then it is live.
+
+**Adding it to Claude.** In Claude Code: `claude mcp add --transport http walkthemap https://mcp.walkthemap.app/mcp`, then `/mcp` to sign in. In claude.ai or the Claude app: **Settings → Connectors → Add custom connector**, with the same address. Either way a Cloudflare Access page asks for your email and sends a code. Then ask, for example, "make a Walk the Map map about the spice trade".
+
+**Who may use it:** the people in the Access policy **Walk the Map writers**, the same list as signing in on the site. To add someone, add their email there.
+
+**How signing in works.** The Access application **Walk the Map MCP** guards all of `mcp.walkthemap.app`, with **Managed OAuth** on: Access does the OAuth that MCP clients expect (it registers each client and gives it a short-lived token), so the Worker has no sign-in code of its own. Allowed sign-in addresses: localhost and 127.0.0.1 (Claude Code) and `https://claude.ai/api/mcp/auth_callback` and `https://claude.com/api/mcp/auth_callback` (connectors). Access passes each request on with a signed `Cf-Access-Jwt-Assertion`; the Worker hands it to the map server as `Authorization: Bearer a.<jwt>`, and the map server checks the signature and that it was made for this application (`ACCESS_MCP_AUD` in `server/wrangler.toml`, the application's AUD tag). So a person can only see and change their own drafts, as on the site. The Worker has no `workers.dev` address, so Access is the only way in.
+
+**The code** is `mcp/src/index.js` (`mcp/wrangler.jsonc`): MCP over plain HTTP without sessions, talking to the map server through a service binding. The tools are `get_guide`, `list_maps`, `get_map`, `find_media`, `find_place`, `list_names`, `check_map`, `save_draft`, `my_drafts`, `get_draft`, `preview_link`, `submit_draft` and `delete_draft`. `get_guide` gives sections of this README (`mcp/src/guide-sections.json`, made by `tools/build-mcp-guide.mjs`; the check fails when it is out of date), so the headings it reads ("Making a new scenario", "Building blocks", "Animations", "Meanwhile: linking maps in time", "Pictures", "Historical borders") should keep their names. The house rules for Claude (children aged about 8–12, no scores in quizzes, …) are at the top of `mcp/src/index.js`.
+
+```
+npm run deploy-mcp     # rebuilds the guide from README.md, then deploys
+```
+
+**Trying it on your computer:** `npm run dev-mcp` runs the MCP Worker and the map server together on http://127.0.0.1:8791 over the local test database. Access isn't there, so make a stand-in: a small server that serves a public key at `/cdn-cgi/access/certs` and signs tokens with it. Put its address in `server/.dev.vars` as `ACCESS_TEAM_DOMAIN=http://127.0.0.1:8799` with `ACCESS_MCP_AUD=local-mcp-aud`, and send each request with a `Cf-Access-Jwt-Assertion` header signed for that AUD.
+
+Set up for walkthemap.app on 5 Dec 2026.
 
 ## Historical borders
 

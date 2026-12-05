@@ -12,10 +12,13 @@
 //   - every picture a step or marker names is in the map's media list, or is 'other-map/key' of a
 //     live map; every picture has a credit, and a source link unless it is the map maker's own
 //   - places are [longitude, latitude]
+//   - every place, country, state, river, desert, route and historical region the map names is one
+//     the player knows (tools/lib/names.mjs, as tools/check-names.mjs checks the files)
 //   - the map fits in the database (about 90 KB)
 // Warnings: a credit without a licence; dated steps that go backwards in time.
 
 import { orderRange } from './years.js';
+import { checkNames } from '../../tools/lib/names.mjs';
 
 export const ID_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 export const MAX_MAP_BYTES = 90_000;
@@ -82,7 +85,9 @@ function clean(v, key, where, errors) {
 // { map, places } → { map, places, errors, warnings }, the map and places cleaned.
 //   mediaOf(mapId)  → a Set of the picture keys of a live map, or null if there is no such map
 //   fileOnSite(path) → whether the site has that file (media/…, icons/…)
-export async function checkDraft(input, { mediaOf, fileOnSite }) {
+//   names            → the lists of names (names-data.json, prepared), or none to skip that check
+//   livePlaces()     → { name: [lon, lat] } the places live maps add, which any map may use
+export async function checkDraft(input, { mediaOf, fileOnSite, names, livePlaces }) {
   const errors = [], warnings = [];
   const raw = input && input.map;
   if (!isObject(raw)) return { map: null, places: {}, errors: ['There is no map: send { map: { id, title, steps: [ … ] } }.'], warnings };
@@ -172,6 +177,12 @@ export async function checkDraft(input, { mediaOf, fileOnSite }) {
     if (!ok) { errors.push(`${name}: place "${short(placeName, 40)}" should be [longitude, latitude], e.g. [77.21, 28.61].`); continue; }
     if (/[<>&"`]/.test(placeName) || !placeName.trim() || placeName.length > 100) { errors.push(`${name}: the place name "${short(placeName, 40)}" has characters a name can't have.`); continue; }
     places[placeName] = p;
+  }
+
+  // Names: places, countries, rivers, historical regions …
+  if (names && Array.isArray(map.steps)) {
+    const known = { ...names, places: { ...names.places, ...(livePlaces ? await livePlaces() : {}), ...places } };
+    for (const msg of checkNames(map, known)) errors.push(`${name}, ${msg}`);
   }
 
   // Years: dated steps go from older to newer, as tools/check.mjs checks it. A step whose years

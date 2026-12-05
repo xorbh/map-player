@@ -19,6 +19,9 @@ The format of maps (scenarios) is documented in README.md. A few rules that are 
   `npm run maps-d1 -- pull <id>` before editing its file, and never `--force` over it without asking.
 - **Maps written on the server** (drafts, approval in admin.html) go through `server/src/map-check.js`. Keep it in step with
   `tools/check.mjs`; `server/src/years.js` must read years exactly as `js/atlas.js` and `tools/lib/years.mjs` (the check compares them).
+- **The MCP server** (`mcp/`, README "The MCP server") gives Claude the README's format sections through `get_guide`:
+  after editing those sections run `node tools/build-mcp-guide.mjs`, and after changing `js/places.js` or the name lists
+  run `npm run build-names` (the check fails when either is stale). Deploy it with `npm run deploy-mcp`.
 - **Hosting** is a Cloudflare Worker (`site/wrangler.jsonc`, README "Hosting"). Everything not in `.assetsignore` is published:
   add anything private there.
 - **Share pages** (`share/<map-id>/`, the card a chat shows for a link): after adding a map or changing its

@@ -1,7 +1,7 @@
 // Checks every name a map uses, without opening a browser: places (markers, arrows, labels, bars),
 // countries, states, continents, rivers, deserts, shaded areas, named routes, true-size ghosts, and
 // historical borders (the year, and the regions coloured in it). The player shows the same problems as red messages; this lists them
-// all at once.
+// all at once. The checks themselves are in tools/lib/names.mjs, which the map server uses too.
 //
 //   node tools/check-names.mjs scenarios/my-map.js [more files]
 //   node tools/check-names.mjs --history 1700     the region names in that year's borders
@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { ROOT } from './lib/scenarios.mjs';
+import { checkNames, listsFromAtlas, prepare } from './lib/names.mjs';
 
 const ctx = { console };
 ctx.window = ctx;
@@ -22,78 +23,28 @@ if (fs.existsSync(path.join(ROOT, 'js/templates.js'))) run('js/templates.js'); /
 for (const f of fs.readdirSync(path.join(ROOT, 'data'))) if (f.endsWith('.js') && !['relief.js', 'geology.js'].includes(f)) run(`data/${f}`);
 const A = ctx.Atlas;
 
-const props = (pack, obj) => A.data[pack].objects[obj].geometries.map((g) => g.properties);
-const countries = new Set(props('base', 'countries').map((p) => p.name));
-const states = new Set(props('base', 'states').map((p) => p.name));
-const continents = new Set(props('base', 'countries').map((p) => p.continent));
-const rivers = new Set(props('rivers', 'rivers').map((p) => p.name));
-const deserts = new Set(props('deserts', 'deserts').map((p) => p.name));
-const historyYears = new Map(); // 'y1700' → Set of names and rulers
-for (const pack of Object.values(A.data)) {
-  for (const [obj, o] of Object.entries(pack.objects)) {
-    if (!/^y/.test(obj) || !o.geometries) continue;
-    historyYears.set(obj, new Set(o.geometries.flatMap((g) => [g.properties.name, g.properties.ruler])));
-  }
-}
-
 const args = process.argv.slice(2);
 if (args[0] === '--deserts') {
-  console.log([...deserts].sort().join('\n'));
+  console.log(listsFromAtlas(A).deserts.join('\n'));
   process.exit(0);
 }
 if (args[0] === '--history') {
-  const key = `y${args[1]}`;
-  if (!historyYears.has(key)) { console.log(`No borders for ${args[1]}. Years: ${[...historyYears.keys()].map((k) => k.slice(1)).join(', ')}`); process.exit(1); }
-  console.log([...historyYears.get(key)].sort().join('\n'));
+  const { history } = listsFromAtlas(A);
+  if (!history[args[1]]) { console.log(`No borders for ${args[1]}. Years: ${Object.keys(history).join(', ')}`); process.exit(1); }
+  console.log(history[args[1]].join('\n'));
   process.exit(0);
 }
 
 for (const f of args) run(f);
+const lists = prepare(listsFromAtlas(A));   // after the maps ran, so the places they add count
 let problems = 0;
 for (const sc of A.scenarios) {
-  const p = (where, msg) => { problems++; console.log(`${sc.id}, ${where}: ${msg}`); };
-  const placeOk = (x) => Array.isArray(x) || (typeof x === 'string' && (A.places[x] || countries.has(x) || states.has(x)));
-  const checkPlace = (where, x) => { if (x != null && !placeOk(x)) p(where, `unknown place "${x}" (add it with Atlas.addPlaces or use [lon, lat])`); };
-  const checkBlock = (where, s) => {
-    for (const m of [].concat(s.markers || [])) checkPlace(where, m.at);
-    if (s.find) checkPlace(where, s.find.at);
-    for (const l of [].concat(s.labels || [])) checkPlace(where, l.at);
-    for (let a of [].concat(s.arrows || [])) {
-      if (a.route) {
-        if (!(A.routes || {})[a.route]) { p(where, `unknown route "${a.route}" (data/routes.js lists them)`); continue; }
-        a = { ...A.routes[a.route], ...a };
-      }
-      checkPlace(where, a.from); checkPlace(where, a.to); for (const v of a.via || []) checkPlace(where, v);
-    }
-    for (const a of [].concat(s.areas || [])) {
-      for (const n of [].concat(a.states || [])) if (!states.has(n)) p(where, `unknown state "${n}" in an area`);
-      for (const n of [].concat(a.countries || [])) if (!countries.has(n)) p(where, `unknown country "${n}" in an area`);
-      for (const v of a.polygon || []) checkPlace(where, v);
-      if (a.labelAt) checkPlace(where, a.labelAt);
-    }
-    if (s.bars) for (const n of Object.keys(s.bars.values || {})) checkPlace(where, n);
-    for (const g of [].concat(s.ghosts || [])) { if (g.country && !countries.has(g.country)) p(where, `unknown country "${g.country}" in ghosts`); checkPlace(where, g.to); }
-    for (const n of Object.keys(s.countries || {})) if (!countries.has(n)) p(where, `unknown country "${n}"`);
-    for (const n of Object.keys(s.states || {})) if (!states.has(n)) p(where, `unknown state "${n}"`);
-    for (const n of Object.keys(s.continents || {})) if (!continents.has(n)) p(where, `unknown continent "${n}"`);
-    if (Array.isArray(s.rivers)) for (const n of s.rivers) if (!rivers.has(n)) p(where, `unknown river "${n}"`);
-    if (s.deserts && s.deserts !== true) for (const n of Object.keys(s.deserts)) if (!deserts.has(n)) p(where, `unknown desert "${n}" (node tools/check-names.mjs --deserts lists them)`);
-    if (s.view && typeof s.view === 'object') {
-      for (const n of [].concat(s.view.countries || [])) if (!countries.has(n) && !states.has(n)) p(where, `unknown country "${n}" in view`);
-      if (s.view.center) checkPlace(where, s.view.center);
-    }
-    if (s.history) {
-      const names = historyYears.get(`y${s.history.year}`);
-      if (!names) p(where, `no historical borders for ${s.history.year}. Years: ${[...historyYears.keys()].map((k) => k.slice(1)).join(', ')}`);
-      else for (const n of Object.keys(s.history.colors || {})) if (!names.has(n)) p(where, `"${n}" is not in the ${s.history.year} borders (node tools/check-names.mjs --history ${s.history.year} lists them)`);
-    }
-  };
-  checkBlock('map settings', sc);
-  sc.steps.forEach((st, i) => checkBlock(`step ${i + 1}${st.id ? ` (${st.id})` : ''}`, st));
+  const p = (msg) => { problems++; console.log(`${sc.id}, ${msg}`); };
+  for (const msg of checkNames(sc, lists)) p(msg);
   for (const [id, c] of Object.entries(sc.media || {})) {
-    for (const k of ['image', 'video']) if (c[k] && !fs.existsSync(path.join(ROOT, c[k]))) p(`media "${id}"`, `file not found: ${c[k]}`);
+    for (const k of ['image', 'video']) if (c[k] && !fs.existsSync(path.join(ROOT, c[k]))) p(`media "${id}": file not found: ${c[k]}`);
   }
-  if (sc.contributor && sc.contributor.photo && !fs.existsSync(path.join(ROOT, sc.contributor.photo))) p('contributor', `photo not found: ${sc.contributor.photo}`);
+  if (sc.contributor && sc.contributor.photo && !fs.existsSync(path.join(ROOT, sc.contributor.photo))) p(`contributor: photo not found: ${sc.contributor.photo}`);
 }
 console.log(problems ? `${problems} problem${problems > 1 ? 's' : ''}.` : 'All names found.');
 process.exit(problems ? 1 : 0);

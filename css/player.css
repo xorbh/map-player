@@ -339,6 +339,9 @@ body.idle, body.idle #map { cursor: none; }
 #help p { color: var(--muted); font-size: calc(var(--u) * 0.8); max-width: 60em; }
 
 #toasts { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; gap: 6px; z-index: 20; }
+/* ?draft=map/version: a draft from the map server shown in place of the live map (js/maps-source.js) */
+#draft-banner { position: fixed; top: 0; left: calc(var(--u) * 1.2); z-index: 21; background: #6b4a12; color: #fff; padding: 6px 14px; border-radius: 0 0 8px 8px; font-size: 14px; max-width: min(36rem, 45vw); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3); }
+#draft-banner a { color: #fff; text-decoration: underline; margin-left: 4px; }
 .toast { background: #7a1f12; color: #fff; padding: 8px 14px; border-radius: 6px; font-size: 14px; max-width: 70vw; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3); }
 
 /* ---------- Meanwhile: other maps at the same time (T) */

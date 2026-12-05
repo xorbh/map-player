@@ -22,6 +22,48 @@
     : Promise.reject(new Error(A.mapsLocal ? 'a page opened from disk has no map server' : 'no address is set (Atlas.voiceServer in js/voices-config.js)')));
   request.catch(() => {});  // reported by loadMaps
 
+  // A map written on the server and not live yet (README, "Writing maps on the server"):
+  //   ?draft=coffee/8    shows version 8 of coffee in place of the live map, with a banner.
+  // Only its writer and the owner may see it: the map server checks the sign-in pass. On this
+  // computer the test key saved on admin.html does instead.
+  const params = new URLSearchParams(location.search);
+  const draftRef = (params.get('draft') || '').match(/^([a-z0-9]+(?:-[a-z0-9]+)*)\/(\d+)$/);
+  const pass = (() => {
+    const t = params.get('signin') || localStorage.getItem('map-voices:token') || '';   // just back from signing in, or before
+    if (t.startsWith('s.')) return t;
+    return A.mapsLocal ? localStorage.getItem('map-voices:admin') || '' : '';
+  })();
+  const fail = (message, signIn) => Promise.reject(Object.assign(new Error(message), { signIn }));
+  const draftRequest = !draftRef ? null
+    : !pass || !A.mapServer ? fail('This draft is only for its writer and the owner of the maps.', true)
+      : fetch(`${A.mapServer}/drafts/${draftRef[1]}/${draftRef[2]}`, { headers: { Authorization: `Bearer ${pass}` } })
+        .then(async (r) => {
+          const body = await r.json().catch(() => ({}));
+          return r.ok ? body : fail(body.error || `The map server answered ${r.status}.`, r.status === 401);
+        });
+  if (draftRequest) {
+    draftRequest.catch(() => {});
+    if (!location.hash) history.replaceState(null, '', `${location.pathname}${location.search}#${draftRef[1]}`);
+  }
+
+  const STATUS = { draft: 'a draft', submitted: 'sent in, waiting for review', rejected: 'turned down', live: 'the version on the site', retired: 'an older version' };
+  function draftBanner(d, err) {
+    const box = document.createElement('div');
+    box.id = 'draft-banner';
+    const b = document.createElement('b');
+    b.textContent = d ? 'Draft' : 'Draft not shown';
+    box.append(b, ' ');
+    const text = d
+      ? `version ${d.version} of “${d.content.title || d.map}”, ${STATUS[d.status] || d.status}. Only its writer and the owner see it.`
+      : err.message;
+    box.append(text);
+    const link = (label, href) => { const a = document.createElement('a'); a.textContent = label; a.href = href; box.append(' ', a); };
+    if (d) link('See the live map', `${location.pathname}#${d.map}`);
+    else if (err.signIn && !A.mapsLocal && A.voiceServer) link('Sign in', `${A.voiceServer.replace(/\/+$/, '')}/signin?back=${encodeURIComponent(location.href)}`);
+    else if (err.signIn && A.mapsLocal) box.append(' Open admin.html with the test key first.');
+    document.body.appendChild(box);
+  }
+
   // The player, the voice notes and admin.html wait for this before using Atlas.scenarios.
   let done = null;
   A.loadMaps = function () {
@@ -35,7 +77,13 @@
         ? `Could not load the maps on this computer: ${err.message}. Run  npm run dev-site  and open ${LOCAL_SITE}, or add ?server=live to the address.`
         : `Could not load the maps: ${err.message}. Check the internet connection and reload.`;
       console.error('[map-player]', A.mapsError);
-    });
+    }).then(() => draftRequest && draftRequest.then((d) => {
+      const at = A.scenarios.findIndex((s) => s.id === d.map);
+      if (at >= 0) A.scenarios[at] = d.content; else A.scenarios.push(d.content);
+      Object.assign(A.places, d.places);
+      A.draft = d;
+      draftBanner(d);
+    }, (err) => draftBanner(null, err)));
     return done;
   };
 })();

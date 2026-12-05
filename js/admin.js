@@ -397,6 +397,7 @@
         <button class="approve">Approve: put it live</button>
         <label>Note <input type="text" class="review-note" size="34" maxlength="500" placeholder="why, if you turn it down"></label>
         <button class="outline danger reject">Turn down</button>
+        <a href="./?draft=${encodeURIComponent(s.map)}/${s.version}#${encodeURIComponent(s.map)}" target="_blank" rel="noopener">See it on the map</a>
       </div>
     </div>`;
   }
