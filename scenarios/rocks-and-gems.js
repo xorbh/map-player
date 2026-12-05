@@ -150,11 +150,18 @@ Atlas.addScenario({
       link: "https://commons.wikimedia.org/wiki/File:Majhgawan_Diamond_Mines_in_Panna,_MP,_India,_Asia%E2%80%99s_only_Diamond_mine._Is_is_a_centre_of_a_Volcano_that_erupted_millions_of_years_ago.jpg",
     },
     'koh-i-noor': {
-      image: 'media/rocks-and-gems/koh-i-noor.jpg',
-      title: "The Koh-i-Noor (a copy)",
-      caption: "A glass copy of the <b>Koh-i-Noor</b>, probably dug from the Krishna gravels. The real one is in London.",
-      credit: "Photo: aiva., 2020 (cropped) · CC BY 2.0",
-      link: "https://commons.wikimedia.org/wiki/File:Replica_of_the_Koh-i-Noor_(cropped).jpg",
+      image: 'media/rocks-and-gems/koh-i-noor-crown.jpg',
+      title: "The Koh-i-Noor today (a copy)",
+      caption: "The <b>Koh-i-Noor</b>, probably dug from the Krishna gravels, now sits in the front cross of a British crown made in 1937. This is an exact copy; the real crown is in London.",
+      credit: "Photo: AlinavdMeulen, 2013 · CC BY-SA 4.0",
+      link: "https://commons.wikimedia.org/wiki/File:Crown_of_the_Queen_Mother_replica_at_Royal_Coster_Diamonds_exhibition.jpg",
+    },
+    'jewel-house': {
+      image: 'media/rocks-and-gems/jewel-house.jpg',
+      title: "The Jewel House, Tower of London",
+      caption: "The real crown with the <b>Koh-i-Noor</b> is kept in a vault in this building at the Tower of London. Visitors may look but not take photos.",
+      credit: "Photo: Oleg Yunakov, 2026 · CC BY-SA 4.0",
+      link: "https://commons.wikimedia.org/wiki/File:Waterloo_Block_main_entrance_facade_at_the_Tower_of_London.jpg",
     },
     'jaisalmer-fort': {
       image: 'media/rocks-and-gems/jaisalmer-fort.jpg',
@@ -593,7 +600,7 @@ Atlas.addScenario({
     },
     {
       id: 'diamonds-from-deep-down',
-      media: ['majhgawan', 'diamond-kimberlite', 'koh-i-noor'],
+      media: ['majhgawan', 'diamond-kimberlite', 'koh-i-noor', 'jewel-house'],
       year: 'c. 1,100 million years ago',
       meanwhile: false,
       title: 'Diamonds from deep down',
