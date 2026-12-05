@@ -778,8 +778,6 @@
 
   function renderRecorder() {
     if (!who || el('recorder').hidden) return;
-    el('rec-who').textContent = who.signedIn ? `Signed in as ${who.name}` : who.admin ? 'Recording with the admin key' : `Recording as ${who.name}`;
-    el('rec-forget').textContent = who.signedIn ? 'sign out' : 'forget this link';
     const here = mayRecordHere();
     el('rec-here').hidden = !here;
     el('rec-elsewhere').hidden = here;
@@ -971,7 +969,6 @@
   el('rec-go').onclick = () => (rec.recorder ? stopRecording() : startRecording());
   el('rec-again').onclick = () => { discard(); setRecState('idle'); };
   el('rec-send').onclick = send;
-  el('rec-forget').onclick = () => { if (localStorage.getItem(KEY_TOKEN)) forgetLink(); };
   el('signin-btn').onclick = signIn;
   el('auto-btn').onclick = (ev) => { ev.currentTarget.blur(); toggleAuto(); };
   setRecState('idle');

@@ -666,7 +666,7 @@ body.finding #map { cursor: crosshair; }
 #recorder h4 { margin: 0; font-size: 1.05em; }
 #recorder p { margin: 0; }
 #recorder .close { position: absolute; right: 8px; top: 4px; border: 0; background: none; color: var(--muted); font-size: 1.3em; }
-#recorder .rec-who, #recorder .rec-hint { color: var(--muted); font-size: 0.9em; }
+#recorder .rec-hint { color: var(--muted); font-size: 0.9em; }
 #help button.link { border: 0; background: none; color: var(--accent); text-decoration: underline; padding: 0; font-size: inherit; cursor: pointer; }
 #recorder button.link { border: 0; background: none; color: var(--muted); text-decoration: underline; padding: 0; font-size: inherit; }
 #rec-here { display: flex; flex-direction: column; gap: 0.55em; }
