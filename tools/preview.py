@@ -61,6 +61,8 @@ def main():
     url = a.site.rstrip('/') + '/'
     try:
         urllib.request.urlopen(url, timeout=3)
+    except urllib.error.HTTPError:
+        pass  # it answered (the live site turns away scripts like this one, but the browser below is let in)
     except Exception:
         sys.exit(f'The site is not running at {url}: start it with  npm run dev-site  (and keep it running).')
     problems = []  # (step, text) in the order they happened

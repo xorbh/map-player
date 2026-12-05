@@ -5,6 +5,9 @@
 //   npm run build-cards -- coffee beer  only these maps (making their pictures again)
 //   npm run build-cards -- --pictures   every map, making every picture again
 //   npm run build-cards -- --site       the site's own card (cards/walkthemap.jpg): a few maps' cards together
+//   npm run build-cards -- mughals-for-kids   a map made on the site (through Claude and the MCP server), not
+//                                       in the files: a screenshot of its first step on the live site, so its
+//                                       pictures and the maker's own picture are there
 //
 // The pictures are cards/<map-id>.jpg. The site's Worker writes the rest of the card (title and text)
 // into the page for each address from the map itself (site/card.js), so a card never goes out of
@@ -88,14 +91,23 @@ function siteCard() {
   return encode(out, W, H);
 }
 
-function screenshot(id) {
+function screenshot(id, site) {
   const png = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'card-')), 'card.png');
-  execFileSync('python3', [path.join(ROOT, 'tools/preview.py'), id, '--size', `${CARD.width}x${CARD.height}`, '--out', png],
+  execFileSync('python3', [path.join(ROOT, 'tools/preview.py'), id, '--size', `${CARD.width}x${CARD.height}`, '--out', png, ...(site ? ['--site', site] : [])],
     { cwd: ROOT, stdio: ['ignore', 'pipe', 'inherit'] });
   return png;
 }
 
-function main() {
+// The maps on the live site, for maps made there (their pictures are only on the live site too).
+const LIVE_SITE = 'https://walkthemap.app';
+async function liveSiteMaps() {
+  try {
+    const res = await fetch(`${LIVE_SITE}/api/maps`);
+    return res.ok ? (await res.json()).maps || [] : [];
+  } catch { return []; }
+}
+
+async function main() {
   const args = process.argv.slice(2);
   const redo = args.includes('--pictures');
   const only = args.filter((a) => !a.startsWith('--'));
@@ -109,10 +121,19 @@ function main() {
 
   const atlas = loadAtlas();
   const known = new Set(atlas.scenarios.map((sc) => sc.id));
-  for (const id of only) if (!known.has(id)) { console.error(`No map "${id}".`); process.exit(1); }
+  const scenarios = [...atlas.scenarios];
+  const missing = only.filter((id) => !known.has(id));
+  if (missing.length) {
+    // Not in the files: a map made on the site, if it is live there.
+    const onSite = new Set((await liveSiteMaps()).map((m) => m.id));
+    for (const id of missing) {
+      if (!onSite.has(id)) { console.error(`No map "${id}" in the files or on ${LIVE_SITE}.`); process.exit(1); }
+      scenarios.push({ id, site: LIVE_SITE });
+    }
+  }
 
   let failed = 0;
-  for (const sc of atlas.scenarios) {
+  for (const sc of scenarios) {
     if (only.length && !only.includes(sc.id)) continue;
     const card = path.join(ROOT, cardPath(sc.id));
     if (!redo && !only.length && fs.existsSync(card)) continue;
@@ -121,7 +142,7 @@ function main() {
       const cover = sc.cover && !/^media\/private\//.test(sc.cover) && fs.existsSync(path.join(ROOT, sc.cover)) ? sc.cover : null;
       const img = cover && decode(path.join(ROOT, cover));
       from = img ? `its cover, ${cover}` : 'a screenshot of its first step';
-      fs.writeFileSync(card, toCard(img || decode(screenshot(sc.id))));
+      fs.writeFileSync(card, toCard(img || decode(screenshot(sc.id, sc.site))));
     } catch (e) {
       failed++;
       from = `NO PICTURE (${String(e.message).split('\n')[0]})`;
@@ -131,4 +152,4 @@ function main() {
   if (failed) { console.error(`${failed} card picture${failed > 1 ? 's' : ''} could not be made.`); process.exit(1); }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) main();
+if (process.argv[1] === fileURLToPath(import.meta.url)) await main();
