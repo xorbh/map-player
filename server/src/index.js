@@ -22,7 +22,7 @@ import { draftRoutes, adminMapRoutes } from './map-drafts.js';
 import { pictureRoutes } from './pictures.js';
 import { accessRequestRoutes } from './access-requests.js';
 import { peopleRoutes, noteSeen } from './people.js';
-import { creatorRoutes, personCard, unreadCount, allStats, emailOwner } from './creators.js';
+import { creatorRoutes, personCard, unreadCount, allStats, emailOwner, nameFromEmail, avatarPath } from './creators.js';
 
 const MAX_BYTES = 6 * 1024 * 1024;   // about 10 minutes of voice; a step needs one or two
 const MAX_SECONDS = 300;
@@ -296,10 +296,11 @@ async function listClips(url, env, who) {
   if (!ID_RE.test(map)) throw httpError(400, 'Which map?');
   const family = who.family || who.admin;
   const { results } = await env.DB.prepare(
-    `SELECT id, target, by_name, lang, duration, trim_start, trim_end, gain, auto, source, family_only, created_at FROM clips
+    `SELECT id, target, by_name, invite_id, lang, duration, trim_start, trim_end, gain, auto, source, family_only, created_at FROM clips
      WHERE map = ? AND status = 'approved' ${family ? '' : 'AND family_only = 0'} ORDER BY created_at`,
   ).bind(map).all();
-  return json({ map, clips: results.map(publicClip) }, 200, family ? 'private, no-store' : 'public, max-age=60');
+  const picture = await speakerPictures(env, results);
+  return json({ map, clips: results.map((c) => publicClip(c, picture(c))) }, 200, family ? 'private, no-store' : 'public, max-age=60');
 }
 
 // The newest notes from every map, for the row of faces on the list of maps: each says which
@@ -310,21 +311,41 @@ async function feed(env, who) {
   const family = who.family || who.admin;
   const open = family ? '' : 'AND family_only = 0';
   const { results } = await env.DB.prepare(
-    `SELECT id, map, target, target_label, by_name, lang, duration, trim_start, trim_end, gain, auto, source, family_only, created_at FROM clips
+    `SELECT id, map, target, target_label, by_name, invite_id, lang, duration, trim_start, trim_end, gain, auto, source, family_only, created_at FROM clips
      WHERE status = 'approved' ${open} ORDER BY created_at DESC LIMIT ${FEED_SIZE}`,
   ).all();
   // Who can be heard on each map, counted over every note and not only the newest.
   const { results: voices } = await env.DB.prepare(
-    `SELECT map, source, by_name, COUNT(*) AS n FROM clips WHERE status = 'approved' ${open} GROUP BY map, source, by_name`,
+    `SELECT map, source, by_name, invite_id, COUNT(*) AS n FROM clips WHERE status = 'approved' ${open} GROUP BY map, source, by_name, invite_id`,
   ).all();
+  const picture = await speakerPictures(env, [...results, ...voices]);
   return json({
-    clips: results.map((c) => ({ ...publicClip(c), map: c.map, label: c.target_label || null, at: c.created_at })),
-    voices: voices.map((v) => ({ map: v.map, source: v.source || null, by: v.by_name, n: v.n })),
+    clips: results.map((c) => ({ ...publicClip(c, picture(c)), map: c.map, label: c.target_label || null, at: c.created_at })),
+    voices: voices.map((v) => ({ map: v.map, source: v.source || null, by: v.by_name, picture: picture(v), n: v.n })),
   }, 200, family ? 'private, no-store' : 'public, max-age=60');
 }
 
-const publicClip = (c) => ({
-  id: c.id, target: c.target, by: c.by_name, lang: c.lang || null, duration: c.duration || null,
+// The picture of whoever recorded a note, from their profile as it is now (README "Map makers"), for a
+// note recorded by someone signed in (invite_id access:<email>) that still carries their name: a note
+// the owner credited to someone else, or one from a source (a podcast has its own icon), gets none,
+// and neither do invite links. No emails leave the server.
+async function speakerPictures(env, rows) {
+  const emails = [...new Set(rows.map((r) => r.invite_id).filter((i) => i && i.startsWith('access:')).map((i) => i.slice(7)))];
+  if (!emails.length) return () => null;
+  const { results } = await env.DB.prepare(`SELECT email, name, avatar, photo FROM profiles WHERE email IN (${emails.map(() => '?').join(', ')})`)
+    .bind(...emails).all();
+  const byEmail = new Map(results.map((p) => [p.email, p]));
+  const same = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+  return (r) => {
+    if (r.source || !r.invite_id || !r.invite_id.startsWith('access:')) return null;
+    const p = byEmail.get(r.invite_id.slice(7));
+    if (!p || !same(r.by_name, p.name || nameFromEmail(p.email))) return null;
+    return p.photo || avatarPath(p.avatar);
+  };
+}
+
+const publicClip = (c, picture = null) => ({
+  id: c.id, target: c.target, by: c.by_name, ...(picture ? { picture } : {}), lang: c.lang || null, duration: c.duration || null,
   family: !!c.family_only, source: c.source || null, ...tidy(c),
 });
 

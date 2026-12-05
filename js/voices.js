@@ -373,14 +373,16 @@
     try { localStorage.setItem(KEY_HEARD, JSON.stringify([...heard].slice(-600))); } catch { /* private window */ }
   }
 
-  // A person is known by name, a source by its id. A face is the source's icon, or the name's
-  // first letter on a colour that stays the same for that name.
+  // A person is known by name, a source by its id. A face is the source's icon, the person's picture
+  // from their profile (the server adds it to notes they recorded signed in), or the name's first
+  // letter on a colour that stays the same for that name.
   const FACE_COLORS = ['#c8412f', '#2f7fc4', '#7a5aa6', '#2e8b6f', '#b9770e', '#b5477a', '#4a6fa5', '#5c8a2e'];
   const whoKey = (c) => (c.source && sourceOf(c) ? `s:${c.source}` : `p:${String(c.by || '').trim().toLowerCase()}`);
   const whoName = (c) => (sourceOf(c) ? sourceOf(c).name : c.by || 'Someone');
   function faceHtml(c) {
     const icon = sourceIcon(sourceOf(c));
     if (icon) return `<span class="face"><img src="${esc(icon)}" alt=""></span>`;
+    if (c.picture) return `<span class="face"><img src="${esc(c.picture)}" alt=""></span>`;
     const name = whoName(c);
     let h = 0;
     for (const ch of name.toLowerCase()) h = (h * 31 + ch.codePointAt(0)) % 9973;
@@ -396,6 +398,7 @@
       if (!by.has(key)) by.set(key, { key, name: whoName(c), sample: c, notes: [], newest: c.at || 0 });
       const f = by.get(key);
       if (f.notes.length < STORY_MAX) f.notes.unshift(c);
+      if (!f.sample.picture && c.picture) f.sample = c;
     }
     const list = [...by.values()];
     for (const f of list) f.fresh = f.notes.filter((c) => !heard.has(c.id)).length;
@@ -534,6 +537,7 @@
       if (v.map !== mapId) continue;
       const key = whoKey(v);
       if (!by.has(key)) by.set(key, { sample: v, name: whoName(v), n: 0 });
+      if (!by.get(key).sample.picture && v.picture) by.get(key).sample = v;
       by.get(key).n += v.n;
     }
     const list = [...by.values()].sort((a, b) => b.n - a.n);
