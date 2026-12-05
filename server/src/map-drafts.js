@@ -19,7 +19,8 @@
 //   GET    /admin/maps/review            what was sent in, with the live map each would replace
 //   POST   /admin/maps/:map/:version     { action: 'approve' | 'reject', note }
 
-import { checkDraft, ID_PATTERN, MAX_MAP_BYTES } from './map-check.js';
+import { checkDraft, ID_PATTERN, MAX_MAP_BYTES, pictureIds } from './map-check.js';
+import { signPictures, PIC_FILE } from './pictures.js';
 import { splitMap, splitPlaces } from './maps.js';
 import { yearRange } from './years.js';
 import { prepare } from '../../tools/lib/names.mjs';
@@ -92,6 +93,12 @@ async function check(env, input) {
     fileOnSite: async (path) => {
       await load();
       if (files.has(path)) return true;
+      const pic = path.match(PIC_FILE);
+      if (pic) {   // added by web address: in R2, with a row in pictures
+        if (++lookups > MAX_FILE_LOOKUPS * 3) return false;
+        const row = await env.DB.prepare('SELECT ext FROM pictures WHERE id = ?').bind(pic[1]).first();
+        return !!row && row.ext === pic[2];
+      }
       if (++lookups > MAX_FILE_LOOKUPS) return false;
       const res = await fetch(new URL(path, env.SITE_URL || 'https://walkthemap.app/'), { method: 'HEAD' });
       return res.ok;
@@ -173,9 +180,10 @@ async function getDraft(env, who, author, mapId, version) {
     'SELECT v.*, m.version AS live_version FROM map_versions v LEFT JOIN maps m ON m.id = v.map_id WHERE v.map_id = ? AND v.version = ?')
     .bind(mapId, version).first();
   if (!row || (row.author !== author && !who.admin)) throw httpError(404, `There is no version ${version} of "${mapId}" of yours.`);
+  const { content, pending } = await signPictures(env, JSON.parse(row.content));
   return json({
     ...summary(row), author: who.admin ? row.author : undefined, live_version: row.live_version,
-    content: JSON.parse(row.content), places: JSON.parse(row.places || '{}'),
+    content, places: JSON.parse(row.places || '{}'), new_pictures: pending,
   });
 }
 
@@ -235,11 +243,12 @@ async function reviewList(env) {
   const { results: recent } = await env.DB.prepare(
     `SELECT map_id, version, status, json_extract(content, '$.title') AS title, author, note, review_note, reviewed_by, reviewed_at
      FROM map_versions WHERE reviewed_at IS NOT NULL AND author != 'files' ORDER BY reviewed_at DESC LIMIT 20`).all();
+  const signed = await Promise.all(results.map((r) => signPictures(env, JSON.parse(r.content))));
   return json({
-    submissions: results.map((r) => {
+    submissions: results.map((r, i) => {
       const l = liveOf.get(r.map_id);
       return {
-        ...summary(r), author: r.author, content: JSON.parse(r.content), places: JSON.parse(r.places || '{}'),
+        ...summary(r), author: r.author, content: signed[i].content, new_pictures: signed[i].pending, places: JSON.parse(r.places || '{}'),
         live: l ? { version: l.version, author: l.author, created: l.created_at, content: JSON.parse(l.content), places: JSON.parse(l.places || '{}') } : null,
       };
     }),
@@ -292,6 +301,9 @@ async function decide(request, env, reviewer, mapId, version) {
     env.DB.prepare('DELETE FROM map_steps WHERE map_id = ?').bind(mapId), ...insertRows(env, 'map_steps', rows.steps),
     env.DB.prepare('DELETE FROM map_media WHERE map_id = ?').bind(mapId), ...insertRows(env, 'map_media', rows.media),
     env.DB.prepare('DELETE FROM map_places WHERE map_id = ?').bind(mapId), ...insertRows(env, 'map_places', placeRows),
+    // Pictures added by web address that this map uses are open to everyone from now on.
+    env.DB.prepare("UPDATE pictures SET status = 'live', live_at = ? WHERE status != 'live' AND id IN (SELECT value FROM json_each(?))")
+      .bind(now, JSON.stringify(pictureIds(r.map))),
   ]);
   return json({ map: mapId, version, status: 'live', warnings: r.warnings, replaced: row.base_version });
 }

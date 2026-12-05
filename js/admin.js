@@ -376,6 +376,25 @@
     return items;
   }
 
+  // Pictures added from the web for this map that no approved map uses yet: approving shows them to everyone.
+  function newPictures(s) {
+    const ids = new Set(s.new_pictures || []);
+    if (!ids.size) return '';
+    const cards = [];
+    const seen = new Set();
+    const look = (card) => {
+      const m = card && typeof card.image === 'string' && card.image.match(/^pics\/s\/[^/]+\/([0-9a-f]{24})\./);
+      if (m && ids.has(m[1]) && !seen.has(m[1])) { seen.add(m[1]); cards.push(card); }
+    };
+    Object.values(s.content.media || {}).forEach(look);
+    for (const st of s.content.steps || []) for (const c of [].concat(st.media || [])) if (c && typeof c === 'object') look(c);
+    if (!cards.length) return '';
+    return `<div class="new-pics"><div class="muted">New pictures from the web (${cards.length}): approving shows them on the site.</div>
+      ${cards.map((c) => `<figure><a href="${esc(c.image)}" target="_blank" rel="noopener"><img src="${esc(c.image)}" alt="" loading="lazy"></a>
+        <figcaption>${esc(c.title || '')}${c.credit ? ` <span class="muted">· ${esc(c.credit)}</span>` : ''}${c.link ? ` · <a href="${esc(c.link)}" target="_blank" rel="noopener">source</a>` : ''}</figcaption></figure>`).join('')}
+    </div>`;
+  }
+
   function submissionRow(s) {
     const live = s.live;
     const items = live
@@ -392,6 +411,7 @@
       ${s.note ? `<div class="note">${esc(s.note)}</div>` : ''}
       ${behind ? `<div class="behind">Written from ${s.base_version ? `version ${s.base_version}` : 'scratch'}, but version ${live.version} is on the site now: approving it undoes the changes made since.</div>` : ''}
       ${s.warnings.length ? `<ul class="warnings">${s.warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}
+      ${newPictures(s)}
       <details class="diff"${live ? ' open' : ''}><summary>${summary}</summary><ul>${items.join('')}</ul></details>
       <div class="acts">
         <button class="approve">Approve: put it live</button>

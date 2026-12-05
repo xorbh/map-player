@@ -136,6 +136,11 @@ p.lead { color: var(--pico-muted-color); margin: 4px 0 0; }
 .sub .note { font-size: 0.88rem; background: #f3ede0; padding: 4px 9px; border-radius: 6px; margin-top: 6px; display: inline-block; }
 .sub .behind { font-size: 0.88rem; background: #fbe3d9; padding: 4px 9px; border-radius: 6px; margin-top: 6px; }
 .sub .warnings { font-size: 0.85rem; color: #7a4a12; margin: 6px 0 0; padding-left: 1.2em; }
+.new-pics { display: flex; flex-wrap: wrap; gap: 0.6rem; margin: 0.6rem 0; font-size: 0.85rem; }
+.new-pics > .muted { flex-basis: 100%; }
+.new-pics figure { margin: 0; width: 11rem; }
+.new-pics img { width: 11rem; height: 8rem; object-fit: cover; border-radius: 4px; display: block; background: #eee; }
+.new-pics figcaption { margin-top: 0.2rem; line-height: 1.3; word-break: break-word; }
 .diff { margin: 0.6rem 0; font-size: 0.9rem; }
 .diff > summary { font-weight: 600; }
 .diff ul { margin: 0.3rem 0 0; padding-left: 1.2em; }

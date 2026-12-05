@@ -7,8 +7,8 @@
 // Errors (a draft with errors is saved, but can't be sent in or approved):
 //   - the map and every step have an id (lower-case words joined by dashes), unique within the map
 //   - a link (link, href, url) is an https:// address; a picture (image, cover, photo, a file icon)
-//     is a file already on the site, such as media/coffee/kaldi.jpg: pictures can't be uploaded yet,
-//     so use one another map has ('coffee/kaldi')
+//     is a file already on the site, such as media/coffee/kaldi.jpg, or one added by web address
+//     (src/pictures.js: pics/<id>.jpg); or use one another map has ('coffee/kaldi')
 //   - every picture a step or marker names is in the map's media list, or is 'other-map/key' of a
 //     live map; every picture has a credit, and a source link unless it is the map maker's own
 //   - places are [longitude, latitude]
@@ -27,6 +27,8 @@ const ALLOWED_TAGS = new Set(['b', 'i', 'em', 'strong', 'br']);
 const URL_KEYS = new Set(['link', 'href', 'url', 'website']);
 const FILE_KEYS = new Set(['image', 'video', 'cover', 'photo', 'src', 'file']);
 const SITE_FILE = /^(media|icons)\/[A-Za-z0-9._\/-]+$/;
+const PIC_FILE = /^pics\/([0-9a-f]{24})\.(jpg|png|webp|gif)$/;              // added by web address (src/pictures.js)
+const SIGNED_PIC = /^pics\/s\/[A-Za-z0-9_-]+\/([0-9a-f]{24}\.(?:jpg|png|webp|gif))$/;  // the same, with a pass for the preview
 const WEB_LINK = /^https?:\/\/[^\s"<>`]+$/;  // no " < > or spaces, which could break out of href="…"
 // The same as tools/check.mjs: the map maker's own pictures need no source link or licence.
 const OWN_WORK = /\b(drawn|made|photographed|taken|painted) (for|by) (this|the) map|\bown (work|photo|drawing|picture)|\bwith (kind )?permission|\bby permission|\bcourtesy\b/i;
@@ -46,6 +48,11 @@ export function cleanText(s) {
     if (!ALLOWED_TAGS.has(t)) return '';
     return t === 'br' ? '<br>' : all.startsWith('</') ? `</${t}>` : `<${t}>`;
   });
+}
+
+// The ids of the pictures added by web address that a (cleaned) map uses.
+export function pictureIds(map) {
+  return [...new Set(filesOf(map).map(({ path }) => (path.match(PIC_FILE) || [])[1]).filter(Boolean))];
 }
 
 // Every picture file the map names, with where: [{ where, path }]
@@ -70,7 +77,10 @@ function clean(v, key, where, errors) {
       return v;
     }
     const looksLikeFile = FILE_KEYS.has(key) || (key === 'icon' && v.includes('/'));
-    if (looksLikeFile) return v;  // checked against the site's files separately
+    if (looksLikeFile) {           // checked against the site's files separately
+      const signed = v.match(SIGNED_PIC);   // a map read back from a draft has passes in its pictures' paths
+      return signed ? `pics/${signed[1]}` : v;
+    }
     return cleanText(v);
   }
   if (Array.isArray(v)) return v.map((x, i) => clean(x, key, `${where}[${i}]`, errors));
@@ -159,13 +169,13 @@ export async function checkDraft(input, { mediaOf, fileOnSite, names, livePlaces
   // Files: only ones already on the site
   const asked = new Map();
   for (const { where, path } of filesOf(map)) {
-    if (!SITE_FILE.test(path) || path.includes('..')) {
-      errors.push(`${name}, ${where}: "${short(path)}" is not a file on the site. Pictures can't be uploaded yet: use one another map has, as 'map-id/key'.`);
+    if (!(SITE_FILE.test(path) || PIC_FILE.test(path)) || path.includes('..')) {
+      errors.push(`${name}, ${where}: "${short(path)}" is not a file on the site. Add a picture from the web first (POST /pictures, or add_picture), or use one another map has, as 'map-id/key'.`);
       continue;
     }
     if (path.startsWith('media/private/')) { warnings.push(`${name}, ${where}: ${path} is private: the site never shows it.`); continue; }
     if (!asked.has(path)) asked.set(path, await fileOnSite(path));
-    if (!asked.get(path)) errors.push(`${name}, ${where}: the site has no file ${path}. Pictures can't be uploaded yet: use one another map has, as 'map-id/key'.`);
+    if (!asked.get(path)) errors.push(`${name}, ${where}: the site has no file ${path}. Add a picture from the web first (POST /pictures, or add_picture), or use one another map has, as 'map-id/key'.`);
   }
 
   // Places

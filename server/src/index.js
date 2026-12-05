@@ -19,6 +19,7 @@
 
 import { mapRoutes } from './maps.js';
 import { draftRoutes, adminMapRoutes } from './map-drafts.js';
+import { pictureRoutes } from './pictures.js';
 
 const MAX_BYTES = 6 * 1024 * 1024;   // about 10 minutes of voice; a step needs one or two
 const MAX_SECONDS = 300;
@@ -60,6 +61,8 @@ async function route(request, env) {
   if (maps) return maps;
   const drafts = await draftRoutes(path, m, request, env, who);  // writing maps (src/map-drafts.js)
   if (drafts) return drafts;
+  const pics = await pictureRoutes(path, m, request, env, who);  // pictures added by web address (src/pictures.js)
+  if (pics) return pics;
 
   let p;
   if ((p = path.match(/^\/audio\/([a-z0-9-]+)$/i)) && m === 'GET') return audio(p[1], request, env, who);

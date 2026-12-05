@@ -15,7 +15,7 @@
     "directory": "..",
     "binding": "ASSETS",
     // Only these go through worker.js; every other address is a file, served as it is.
-    "run_worker_first": ["/api", "/api/*"]
+    "run_worker_first": ["/api", "/api/*", "/pics/*"]
   },
   // The addresses it answers on. Cloudflare keeps their DNS records and certificates. The
   // workers.dev address stays on as a test address.

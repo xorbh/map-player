@@ -136,7 +136,7 @@ Steps:
 House rules:
 - Write for children (about 8 to 12): short sentences, concrete things to look at on the map. notes are for the grown-up.
 - Text may use <b>, <i>, <em>, <strong> and <br>; anything else is taken out.
-- Pictures can't be uploaded yet: use ones other maps have (find_media), as 'map-id/key' in a step's media list. Every picture needs a credit with a licence and a link.
+- Pictures: first look for ones other maps have (find_media), and use them as 'map-id/key' in a step's media list. If none fits, find one on Wikimedia Commons and add_picture with its address: the credit, licence and link are filled in, and you put the card it gives in the map's media list. A picture from another site needs a credit naming a free licence (CC BY…, CC0, public domain) and a link. Never add photos of children or of private people, or pictures that aren't free to share. The owner sees each new picture before it goes live.
 - Prefer library icons (icon: 'rock.fire'; icons.html on the site lists them) to emoji.
 - Names (places, countries, states, rivers, deserts, historical regions) must be ones the player knows: find_place and list_names help; check_map catches the rest.
 - Dated steps go from oldest to newest. year and rivers carry over to later steps: write year: null or rivers: false to drop them.
@@ -200,6 +200,26 @@ const TOOLS = [
         }
       }
       return hits.length ? hits.slice(0, 40) : `No pictures match "${words}". Try fewer or shorter words.`;
+    },
+  },
+  {
+    name: 'add_picture',
+    title: 'Add a picture from the web',
+    description: 'Adds a picture by its web address and gives a card for the map\'s media list: { image: "pics/….jpg", title, credit, link }. Best with a Wikimedia Commons address (a File: page, an upload.wikimedia.org file, or a Wikipedia page\'s #/media/File: link): the credit and licence come from Commons. Any other address needs credit (naming a free licence) and link. Try find_media first. The picture shows on the site once the owner approves a map that uses it; until then only in your drafts\' preview.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        url: { type: 'string', description: 'The picture\'s address, or its Wikimedia Commons page.' },
+        title: { type: 'string', description: 'A short title for the card (Commons gives one if left out).' },
+        credit: { type: 'string', description: 'Not from Commons: who made it and its licence, e.g. "Photo: Name, 2020 · CC BY-SA 4.0".' },
+        link: { type: 'string', description: 'Not from Commons: the page the picture is from.' },
+      },
+      required: ['url'],
+    },
+    run: async ({ url, title, credit, link }, ctx) => {
+      const r = await api(ctx, 'POST', '/pictures', { url: need(url, 'the picture\'s address'), title, credit, link });
+      if (r.error) throw new Error(r.error);
+      return r;
     },
   },
   {

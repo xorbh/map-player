@@ -112,6 +112,9 @@ const LICENCE = /\bCC[ -]?(BY|0)\b|\bCC[ -]?PD\b|\bpublic domain\b|\bFAL\b|\bfre
 
 function checkFile(sc, where, f, what = 'file') {
   if (fileExists(f)) return;
+  // Added by web address on the map server (server/src/pictures.js): in R2, not in the repo. A map
+  // pulled from the server (npm run maps-d1 -- pull) can have these.
+  if (/^pics\/[0-9a-f]{24}\.(jpg|png|webp|gif)$/.test(f)) return;
   if (isPrivate(f)) {
     // Kept out of git on purpose: it plays on this computer and the player hides it on the live site.
     // Someone else's copy won't have it, so a missing private file is only a warning.

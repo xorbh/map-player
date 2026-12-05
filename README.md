@@ -382,14 +382,22 @@ npm run maps-d1 -- verify                    # the live server serves exactly wh
 
 - Text keeps only `<b>`, `<i>`, `<em>`, `<strong>` and `<br>`. The player shows captions, titles and credits as HTML, so any other tag is taken out.
 - Links must be `http(s)://` addresses.
-- A picture must already be on the site (`media/…`, `icons/…`, or `'other-map/key'`), because pictures can't be uploaded yet.
+- A picture must be on the site (`media/…`, `icons/…`, `'other-map/key'`), or added from the web first (`pics/…`, below).
 - Every map and step needs an id, and every picture a credit.
 - Every name must be known, as `tools/check-names.mjs` checks: places (`js/places.js`, the live maps' places and the map's own), countries, states, rivers and the regions of the year in `history`. Both read `tools/lib/names.mjs`; the server's lists are `server/src/names-data.json`, made by `npm run build-names` (the check fails when it is out of date).
 - Places are `[longitude, latitude]`, and a map is at most about 90 KB.
 
-It reads years with `server/src/years.js`, which `npm run check` compares with the player's and the tools' on every year of every map. A database made before 5 Dec 2026 needs `server/migrations/0001-map-review.sql` run once (it is run on the live and local ones).
+It reads years with `server/src/years.js`, which `npm run check` compares with the player's and the tools' on every year of every map. A database made before 5 Dec 2026 needs `server/migrations/0001-map-review.sql` and `0002-pictures.sql` run once (they are run on the live and local ones).
 
-**Still to do:** pictures in R2, and share pages built by the server instead of `share/`.
+**Pictures from the web.** Someone signed in gives the address of a picture (`POST /pictures` with `{ url }`, or `add_picture` in the MCP server). The server fetches it, keeps a copy in R2 and a row in `pictures`, and answers with a card for the map's `media` list: `{ image: 'pics/<id>.jpg', title, credit, link }`. Maps name it like any file of the site; the site's Worker hands `walkthemap.app/pics/…` to the map server (`server/src/pictures.js`).
+
+- **From Wikimedia Commons** (a `File:` page, an `upload.wikimedia.org` file, or a Wikipedia page's `#/media/File:…` link) nothing else is needed: Commons gives a copy 1280 px across, and the author, licence and page for the credit. A file kept by one Wikipedia rather than Commons is refused, because it may not be free.
+- **From anywhere else** it needs a `credit` that names a free licence (CC BY…, CC0, public domain) and a `link`, and must be at most 4000 px and 5 MB (it isn't resized).
+- Only JPEG, PNG, WebP and GIF. Photo details (camera, place taken) are taken out of JPEGs and PNGs. The id is the start of the file's sha256, so a picture added twice is kept once.
+- **A new picture is pending until the owner approves a map that uses it.** Until then only its drafts show it: the server writes a pass into the picture's path (`pics/s/<pass>/<id>.jpg`, good for 6 to 12 hours) when a draft is read for the preview or the review, and **Maps sent in** shows the new pictures above the changes. Approving makes them open to everyone. A draft read back with passes in it is saved without them.
+- Each person can have 150 pictures that no approved map uses yet. Pictures are never in the repo; `npm run check` accepts `pics/…` in a map pulled from the server.
+
+**Still to do:** an upload page for people's own photos (shrunk in the browser, photo details taken out), clearing out pictures no map uses, and share pages built by the server instead of `share/`.
 
 ## The MCP server
 
@@ -401,7 +409,7 @@ It reads years with `server/src/years.js`, which `npm run check` compares with t
 
 **How signing in works.** The Access application **Walk the Map MCP** guards all of `mcp.walkthemap.app`, with **Managed OAuth** on: Access does the OAuth that MCP clients expect (it registers each client and gives it a short-lived token), so the Worker has no sign-in code of its own. Allowed sign-in addresses: localhost and 127.0.0.1 (Claude Code) and `https://claude.ai/api/mcp/auth_callback` and `https://claude.com/api/mcp/auth_callback` (connectors). Access passes each request on with a signed `Cf-Access-Jwt-Assertion`; the Worker hands it to the map server as `Authorization: Bearer a.<jwt>`, and the map server checks the signature and that it was made for this application (`ACCESS_MCP_AUD` in `server/wrangler.toml`, the application's AUD tag). So a person can only see and change their own drafts, as on the site. The Worker has no `workers.dev` address, so Access is the only way in.
 
-**The code** is `mcp/src/index.js` (`mcp/wrangler.jsonc`): MCP over plain HTTP without sessions, talking to the map server through a service binding. The tools are `get_guide`, `list_maps`, `get_map`, `find_media`, `find_place`, `list_names`, `check_map`, `save_draft`, `my_drafts`, `get_draft`, `preview_link`, `submit_draft` and `delete_draft`. `get_guide` gives sections of this README (`mcp/src/guide-sections.json`, made by `tools/build-mcp-guide.mjs`; the check fails when it is out of date), so the headings it reads ("Making a new scenario", "Building blocks", "Animations", "Meanwhile: linking maps in time", "Pictures", "Historical borders") should keep their names. The house rules for Claude (children aged about 8–12, no scores in quizzes, …) are at the top of `mcp/src/index.js`.
+**The code** is `mcp/src/index.js` (`mcp/wrangler.jsonc`): MCP over plain HTTP without sessions, talking to the map server through a service binding. The tools are `get_guide`, `list_maps`, `get_map`, `find_media`, `add_picture`, `find_place`, `list_names`, `check_map`, `save_draft`, `my_drafts`, `get_draft`, `preview_link`, `submit_draft` and `delete_draft`. `get_guide` gives sections of this README (`mcp/src/guide-sections.json`, made by `tools/build-mcp-guide.mjs`; the check fails when it is out of date), so the headings it reads ("Making a new scenario", "Building blocks", "Animations", "Meanwhile: linking maps in time", "Pictures", "Historical borders") should keep their names. The house rules for Claude (children aged about 8–12, no scores in quizzes, …) are at the top of `mcp/src/index.js`.
 
 ```
 npm run deploy-mcp     # rebuilds the guide from README.md, then deploys
